@@ -1,4 +1,4 @@
-const CACHE_NAME = "sparrow-analytics-v6";
+const CACHE_NAME = "sparrow-analytics-v7";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -19,7 +19,6 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = event.request.url || "";
-  // Always bypass cache for live broker, Telegram, and Supabase license calls
   if (
     url.includes("api.upstox.com") ||
     url.includes("api.telegram.org") ||
