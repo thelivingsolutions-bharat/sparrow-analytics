@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v16</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v18</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -298,6 +298,11 @@
           <button id="ndp-toggle-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;">Hide</button>
         </div>
       </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+        <span class="mono" style="font-size:10.5px;color:#8a8377;">Expected Open / GIFT:</span>
+        <input id="ndp-gap-inp" type="number" step="0.5" placeholder="Optional pre-mkt open" class="inp mono" style="width:138px;font-size:11px;padding:3px 7px;" />
+        <span id="ndp-gap-badge" class="mono" style="font-size:10.5px;color:#8a8377;"></span>
+      </div>
       <div id="ndp-body" class="mono" style="font-size:11px;line-height:1.45;color:#c8c2b6;">
         Builds tomorrow's complete strategy automatically from the latest completed session (CPR, OI walls, Straddle range, SuperTrend, VIX &amp; FII/DII flow) — works after-hours and on weekends.
       </div>
@@ -313,6 +318,9 @@
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
           <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c8c2b6;background:#161a20;border:1px solid #2b313b;border-radius:6px;padding:3px 6px;cursor:pointer;">
             <input id="pt-auto-chk" type="checkbox" checked style="accent-color:#3fa88a;" /> Auto
+          </label>
+          <label class="mono" title="Skip 12:00-13:15 IST chop & after 15:10 IST" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c8c2b6;background:#161a20;border:1px solid #2b313b;border-radius:6px;padding:3px 6px;cursor:pointer;">
+            <input id="pt-chop-chk" type="checkbox" checked style="accent-color:#c9a15a;" /> Chop Guard
           </label>
           <input id="pt-qty-inp" type="number" min="1" step="1" value="75" title="Paper Qty / Lot size" class="inp mono" style="width:54px;font-size:10.5px;padding:3px 5px;" />
           <button id="pt-bt-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a66;">Backtest 5m</button>
@@ -1096,10 +1104,10 @@
       function renderBreadthROC() {
         const box = el("breadth-roc-box");
         if (!breadthHistory.length) return;
-        const latest = breadthHistory[breadthHistory.length - 1];
+        const latest = _bh[_bh.length - 1];
         const targetTs = latest.ts - 5 * 60 * 1000;
-        let ref = breadthHistory[0];
-        for (const item of breadthHistory) {
+        let ref = _bh[0];
+        for (const item of _bh) {
           if (item.ts <= targetTs) ref = item;
         }
         const delta = latest.ad - ref.ad;
@@ -2690,11 +2698,20 @@
             ctx.textAlign = "left";
             ctx.fillStyle = "#6fd1b4";
             const tLabel = `T ${tpPx.toFixed(1)} (${isLong ? "+" : "-"}${tpPct}%)`;
-            ctx.fillText(tLabel, x1 + 4, isLong ? Math.min(yE - 4, tyTop + 11) : Math.max(yE + 11, tyTop + tyH - 4));
+            const tY = isLong ? Math.min(yE - 6, tyTop + 12) : Math.max(yE + 13, tyTop + tyH - 5);
+            const tW = Math.min(bw - 4, ctx.measureText(tLabel).width + 6);
+            ctx.fillStyle = "rgba(17,24,22,0.88)";
+            ctx.fillRect(x1 + 2, tY - 9, tW, 12);
+            ctx.fillStyle = "#6fd1b4";
+            ctx.fillText(tLabel, x1 + 5, tY);
 
-            ctx.fillStyle = "#f28a8a";
             const sLabel = `SL ${slPx.toFixed(1)} (${isLong ? "-" : "+"}${slPct}%)`;
-            ctx.fillText(sLabel, x1 + 4, isLong ? Math.max(yE + 11, syTop + syH - 4) : Math.min(yE - 4, syTop + 11));
+            const sY = isLong ? Math.max(yE + 13, syTop + syH - 5) : Math.min(yE - 6, syTop + 12);
+            const sW = Math.min(bw - 4, ctx.measureText(sLabel).width + 6);
+            ctx.fillStyle = "rgba(28,17,19,0.88)";
+            ctx.fillRect(x1 + 2, sY - 9, sW, 12);
+            ctx.fillStyle = "#f28a8a";
+            ctx.fillText(sLabel, x1 + 5, sY);
 
             const pillTxt = `R:R 1:1.8 · ${dir}`;
             const pw = ctx.measureText(pillTxt).width + 10;
@@ -3597,6 +3614,7 @@
         const putAddTotal = win3.reduce((s, r) => s + Math.max(0, getPutChgDisp(r)), 0);
 
         // Store live snapshot for the Top Quick Snapshot Table
+        try {
         window.__sparrowSnapshot = {
           spotNum,
           spotPctChg,
@@ -3647,6 +3665,7 @@
           fmtStr: fmt,
           ts: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }),
         };
+        } catch (_snapErr) { console.error("snapshot build err:", _snapErr); }
         try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
 
         const invLevel = owtExtras.st5mLevel != null ? Math.round(owtExtras.st5mLevel) : (pivots ? Math.round(pivots.p) : null);
@@ -4909,7 +4928,9 @@
       })();
 
       window.__sparrowOwtExtras = () => owtExtras;
-      renderAll();
+      window.__sparrowBreadth = () => (typeof breadthHistory !== "undefined" ? breadthHistory : []);
+      window.__sparrowSectors = () => (typeof sectorQuotesCache !== "undefined" ? sectorQuotesCache : []);
+      try { renderAll(); } catch (_bootErr) { console.error('renderAll boot error:', _bootErr); }
     })();
   
       // ---- Standalone Early Trigger Desk Engine (Non-Repainting Renko + ALMA + 9:16/5m ORB + Order Block + CPR Width) ----
@@ -5177,6 +5198,8 @@
       }, 1500);
 
 
+</script>
+<script id="sparrow-v17-widgets">
       // ---- FII / DII & F&O Participant Flow (localStorage) ----
       const FII_STORE_KEY = "sparrow_fii_dii_v1";
       window.getFiiDiiFlow = function getFiiDiiFlow() {
@@ -5326,13 +5349,14 @@
         let adHtml = `<span style="color:#8a8377;">—</span>`;
         let bAlertHtml = `<span style="color:#8a8377;">—</span>`;
         try {
-          if (typeof breadthHistory !== "undefined" && breadthHistory.length) {
-            const latest = breadthHistory[breadthHistory.length - 1];
+          const _bh = typeof window.__sparrowBreadth === "function" ? window.__sparrowBreadth() : [];
+          if (_bh.length) {
+            const latest = _bh[_bh.length - 1];
             const adDiff = latest.ad != null ? latest.ad : (latest.adv - latest.dec);
             adHtml = `<b style="color:#3fa88a;">Adv ${latest.adv}</b> / <b style="color:#e05252;">Dec ${latest.dec}</b> <span style="color:${adDiff >= 0 ? "#3fa88a" : "#e05252"};">(A-D ${adDiff >= 0 ? "+" : ""}${adDiff})</span>`;
             const targetTs = latest.ts - 5 * 60 * 1000;
-            let ref = breadthHistory[0];
-            for (const item of breadthHistory) { if (item.ts <= targetTs) ref = item; }
+            let ref = _bh[0];
+            for (const item of _bh) { if (item.ts <= targetTs) ref = item; }
             const delta = latest.ad - ref.ad;
             let bStatus = "NEUTRAL", bCol = "#c9a15a";
             if (delta >= 4) { bStatus = "BULLISH SHIFT"; bCol = "#3fa88a"; }
@@ -5368,8 +5392,9 @@
         let secHtml = `<span style="color:#8a8377;">—</span>`;
         let secSub = "";
         try {
-          if (typeof sectorQuotesCache !== "undefined" && sectorQuotesCache.length) {
-            const sorted = [...sectorQuotesCache].sort((a, b) => b.pct - a.pct);
+          const _sc = typeof window.__sparrowSectors === "function" ? window.__sparrowSectors() : [];
+          if (_sc.length) {
+            const sorted = [..._sc].sort((a, b) => b.pct - a.pct);
             const up = sorted.filter((x) => x.pct > 0).length;
             const dn = sorted.filter((x) => x.pct < 0).length;
             const top = sorted[0], bot = sorted[sorted.length - 1];
@@ -5563,6 +5588,36 @@
 
         const atm = s.atmStrike || Math.round(spot / 50) * 50;
 
+        // Pre-market Expected Open / GIFT Nifty gap analysis
+        let gapHtml = "", gapSummary = "";
+        const gapRaw = document.getElementById("ndp-gap-inp")?.value?.trim();
+        const gapBadge = document.getElementById("ndp-gap-badge");
+        if (gapRaw && Number.isFinite(Number(gapRaw)) && Number(gapRaw) > 0) {
+          const expOpen = Number(gapRaw);
+          const gPts = expOpen - spot;
+          const gPct = (gPts / spot) * 100;
+          const gCol = gPts >= 0 ? "#6fd1b4" : "#f28a8a";
+          let gAdvice = "";
+          if (tc != null && expOpen > tc) {
+            gAdvice = Math.abs(gPct) > 0.8
+              ? `Large GAP UP (+${gPct.toFixed(2)}%) above TC (${f0(tc)}) — do NOT chase 9:15 spike; wait for pullback/15m ORB.`
+              : `GAP UP above CPR TC (${f0(tc)}) — bullish continuation if first 15m holds above ${f0(tc)}.`;
+          } else if (bc != null && expOpen < bc) {
+            gAdvice = Math.abs(gPct) > 0.8
+              ? `Large GAP DOWN (${gPct.toFixed(2)}%) below BC (${f0(bc)}) — watch for short-covering bounce; wait for 15m ORB.`
+              : `GAP DOWN below CPR BC (${f0(bc)}) — bearish continuation if first 15m stays below ${f0(bc)}.`;
+          } else {
+            gAdvice = `FLAT / INSIDE CPR (${f0(bc)}–${f0(tc)}) — chop zone; wait for clean 15m close outside.`;
+          }
+          if (gapBadge) {
+            gapBadge.innerHTML = `<b style="color:${gCol};">${gPts >= 0 ? "+" : ""}${gPts.toFixed(0)} pts (${gPct >= 0 ? "+" : ""}${gPct.toFixed(2)}%)</b>`;
+          }
+          gapHtml = `<div style="margin-top:6px;background:#161a20;border:1px solid ${gCol}66;border-radius:7px;padding:6px 9px;color:#e7e2d8;"><b style="color:${gCol};">PRE-MARKET OPEN (${f0(expOpen)}):</b> ${gAdvice}</div>`;
+          gapSummary = `PRE-MKT OPEN ${f0(expOpen)} (${gPts >= 0 ? "+" : ""}${gPts.toFixed(0)} pts / ${gPct >= 0 ? "+" : ""}${gPct.toFixed(2)}%): ${gAdvice}`;
+        } else if (gapBadge) {
+          gapBadge.textContent = "";
+        }
+
         body.innerHTML = `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-bottom:8px;">
             <div style="background:#161a20;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;">
@@ -5596,8 +5651,9 @@
           <div style="margin-top:7px;font-size:10px;color:#8a8377;">
             <b>Drivers:</b> ${reasons.length ? reasons.slice(0, 5).join(" · ") : "Prev session close & OI walls"} &nbsp;|&nbsp; <b>Vol:</b> ${vixNote}.
           </div>
+          ${gapHtml}
           <div style="margin-top:3px;font-size:9.5px;color:#666b73;">
-            Built from last completed session data — always verify opening news/gap-up/gap-down &amp; GIFT Nifty before entry. Zero averaging down.
+            Built from last completed session data — enter Expected Open / GIFT above before 9:15 AM to auto-adjust for gaps. Zero averaging down.
           </div>
         `;
 
@@ -5609,6 +5665,7 @@
           `BEARISH: Hold below ${f0(bearTrig)} -> ${atm} PE | T1 ${f0(bearT1)} / T2 ${f0(bearT2)} | SL ${f0(bearSl)}`,
           `CHOP ZONE: ${f0(bc)}-${f0(tc)} (wait for 15m close outside).`,
           `Drivers: ${reasons.join(", ") || "EOD session levels"} | ${vixNote}`,
+          ...(gapSummary ? [gapSummary] : []),
         ].join("\n");
       };
 
@@ -5623,6 +5680,7 @@
         }
       });
 
+      document.getElementById("ndp-gap-inp")?.addEventListener("input", () => { try { window.renderNextDayPlan(); } catch (_e) {} });
       document.getElementById("ndp-toggle-btn")?.addEventListener("click", () => {
         const body = document.getElementById("ndp-body");
         const btn = document.getElementById("ndp-toggle-btn");
@@ -5640,8 +5698,27 @@
       }, 1500);
 
 
-      // ---- Automated Paper Trade & Performance Report Card Engine (localStorage) ----
+      // ---- Automated Paper Trade & Performance Report Card Engine v18 (SuperTrend + EMA + Chop Guard + Costs + Auto Lot) ----
       const PT_STORE_KEY = "sparrow_paper_ledger_v1";
+      const PT_SLIPPAGE_PTS = 1.5;   // realistic round-trip slippage in index points
+      const PT_BROKERAGE_INR = 50;   // flat brokerage + STT/charges per round-trip
+
+      const PT_DEFAULT_LOTS = {
+        NIFTY: 75,
+        BANKNIFTY: 30,
+        SENSEX: 20,
+        FINNIFTY: 65,
+        MIDCPNIFTY: 120,
+      };
+      function ptDefaultLotFor(sym) {
+        const u = String(sym || "").toUpperCase();
+        if (u.includes("BANK")) return PT_DEFAULT_LOTS.BANKNIFTY;
+        if (u.includes("SENSEX")) return PT_DEFAULT_LOTS.SENSEX;
+        if (u.includes("FIN")) return PT_DEFAULT_LOTS.FINNIFTY;
+        if (u.includes("MID")) return PT_DEFAULT_LOTS.MIDCPNIFTY;
+        return PT_DEFAULT_LOTS.NIFTY;
+      }
+
       function ptLoad() {
         try {
           const raw = localStorage.getItem(PT_STORE_KEY);
@@ -5659,10 +5736,48 @@
         if (!values.length) return [];
         const k = 2 / (period + 1);
         const out = [values[0]];
-        for (let i = 1; i < values.length; i++) {
-          out.push(values[i] * k + out[i - 1] * (1 - k));
-        }
+        for (let i = 1; i < values.length; i++) out.push(values[i] * k + out[i - 1] * (1 - k));
         return out;
+      }
+      // Fast non-repainting SuperTrend (7, 2.0) on 5m bars
+      function ptCalcSuperTrend(bars, period = 7, mult = 2.0) {
+        const n = bars.length;
+        const dir = new Array(n).fill(1);
+        const upper = new Array(n).fill(0);
+        const lower = new Array(n).fill(0);
+        const tr = new Array(n).fill(0);
+        for (let i = 0; i < n; i++) {
+          const h = Number(bars[i][2]), l = Number(bars[i][3]);
+          const pc = i > 0 ? Number(bars[i - 1][4]) : Number(bars[i][1]);
+          tr[i] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+        }
+        const atr = ptCalcEma(tr, period);
+        for (let i = 0; i < n; i++) {
+          const h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
+          const hl2 = (h + l) / 2;
+          let bu = hl2 + mult * atr[i];
+          let bl = hl2 - mult * atr[i];
+          if (i === 0) { upper[i] = bu; lower[i] = bl; dir[i] = 1; continue; }
+          const pc = Number(bars[i - 1][4]);
+          upper[i] = (bu < upper[i - 1] || pc > upper[i - 1]) ? bu : upper[i - 1];
+          lower[i] = (bl > lower[i - 1] || pc < lower[i - 1]) ? bl : lower[i - 1];
+          if (dir[i - 1] === 1) dir[i] = c < lower[i] ? -1 : 1;
+          else dir[i] = c > upper[i] ? 1 : -1;
+        }
+        return dir; // +1 = Bullish, -1 = Bearish
+      }
+      function ptGetHhMm(barTs) {
+        const m = String(barTs || "").match(/T?(\d{2}):(\d{2})/);
+        if (!m) return null;
+        return Number(m[1]) * 100 + Number(m[2]);
+      }
+      function ptIsChopBlocked(barTs) {
+        const on = Boolean(document.getElementById("pt-chop-chk")?.checked);
+        if (!on) return false;
+        const hm = ptGetHhMm(barTs);
+        if (hm == null) return false;
+        // Skip opening 5m noise (< 09:20), midday chop (12:00-13:15), and late session (> 15:10)
+        return hm < 920 || (hm >= 1200 && hm <= 1315) || hm > 1510;
       }
       function ptGetQty() {
         const v = Number(document.getElementById("pt-qty-inp")?.value || 75);
@@ -5680,12 +5795,26 @@
           cnt++;
         }
         const atr = cnt ? (sum / cnt) : (entry * 0.002);
-        const minR = entry * 0.0012;
-        const maxR = entry * 0.0055;
-        return Math.max(minR, Math.min(maxR, atr * 1.2));
+        return Math.max(entry * 0.0012, Math.min(entry * 0.0055, atr * 1.2));
+      }
+      function ptNetCalc(rawPts, qty) {
+        const netPts = rawPts - PT_SLIPPAGE_PTS;
+        const netPnl = netPts * qty - PT_BROKERAGE_INR;
+        return { rawPts, netPts, netPnl };
       }
 
-      // Honest, conservative backtest on currently loaded 5m bars (SL checked before TP!)
+      // Auto-sync lot size when user changes index dropdown
+      document.getElementById("upstox-symbol")?.addEventListener("change", () => {
+        const inp = document.getElementById("pt-qty-inp");
+        if (inp) inp.value = String(ptDefaultLotFor(ptGetSym()));
+      });
+      // Initial sync on load
+      (() => {
+        const inp = document.getElementById("pt-qty-inp");
+        if (inp) inp.value = String(ptDefaultLotFor(ptGetSym()));
+      })();
+
+      // Honest, conservative backtest on currently loaded 5m bars (EMA 9/21 + SuperTrend(7,2) + Chop Guard + SL-first + Costs)
       window.runPaperBacktest5m = function runPaperBacktest5m() {
         const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
         const bars = (owt && Array.isArray(owt.candles5m)) ? owt.candles5m : [];
@@ -5696,38 +5825,44 @@
         const closes = bars.map((b) => Number(b[4]));
         const e9 = ptCalcEma(closes, 9);
         const e21 = ptCalcEma(closes, 21);
+        const stDir = ptCalcSuperTrend(bars, 7, 2.0);
         const sym = ptGetSym();
         const qty = ptGetQty();
         const btTrades = [];
         let open = null;
 
         for (let i = 21; i < bars.length; i++) {
-          const ts = String(bars[i][0]).slice(5, 16).replace("T", " ");
-          const h = Number(bars[i][2]);
-          const l = Number(bars[i][3]);
-          const c = Number(bars[i][4]);
-          const prevBull = e9[i - 2] <= e21[i - 2] && e9[i - 1] > e21[i - 1];
-          const prevBear = e9[i - 2] >= e21[i - 2] && e9[i - 1] < e21[i - 1];
+          const rawTs = String(bars[i][0]);
+          const ts = rawTs.slice(5, 16).replace("T", " ");
+          const hm = ptGetHhMm(rawTs);
+          const h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
+          const bullCross = e9[i - 2] <= e21[i - 2] && e9[i - 1] > e21[i - 1] && stDir[i - 1] === 1;
+          const bearCross = e9[i - 2] >= e21[i - 2] && e9[i - 1] < e21[i - 1] && stDir[i - 1] === -1;
+          const stFlipBear = stDir[i - 1] === -1;
+          const stFlipBull = stDir[i - 1] === 1;
 
           if (open) {
             let exitPx = null, reason = "";
             if (open.side === "BUY") {
               if (l <= open.sl) { exitPx = open.sl; reason = "SL"; }
               else if (h >= open.tp) { exitPx = open.tp; reason = "TP"; }
-              else if (prevBear) { exitPx = c; reason = "FLIP"; }
+              else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
+              else if (bearCross || (stFlipBear && e9[i - 1] < e21[i - 1])) { exitPx = c; reason = "FLIP"; }
             } else {
               if (h >= open.sl) { exitPx = open.sl; reason = "SL"; }
               else if (l <= open.tp) { exitPx = open.tp; reason = "TP"; }
-              else if (prevBull) { exitPx = c; reason = "FLIP"; }
+              else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
+              else if (bullCross || (stFlipBull && e9[i - 1] > e21[i - 1])) { exitPx = c; reason = "FLIP"; }
             }
             if (exitPx != null) {
-              const pts = open.side === "BUY" ? (exitPx - open.entry) : (open.entry - exitPx);
-              btTrades.push({ ...open, exitTime: ts, exit: exitPx, reason, pts, pnl: pts * open.qty });
+              const rawPts = open.side === "BUY" ? (exitPx - open.entry) : (open.entry - exitPx);
+              const { netPts, netPnl } = ptNetCalc(rawPts, open.qty);
+              btTrades.push({ ...open, exitTime: ts, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
               open = null;
             }
           }
-          if (!open && (prevBull || prevBear)) {
-            const side = prevBull ? "BUY" : "SELL";
+          if (!open && !ptIsChopBlocked(rawTs) && (bullCross || bearCross)) {
+            const side = bullCross ? "BUY" : "SELL";
             const risk = ptRiskFor(bars, i, c);
             const sl = side === "BUY" ? (c - risk) : (c + risk);
             const tp = side === "BUY" ? (c + risk * 1.8) : (c - risk * 1.8);
@@ -5737,8 +5872,9 @@
         if (open) {
           const last = bars[bars.length - 1];
           const lastC = Number(last[4]);
-          const pts = open.side === "BUY" ? (lastC - open.entry) : (open.entry - lastC);
-          btTrades.push({ ...open, exitTime: String(last[0]).slice(5, 16).replace("T", " "), exit: lastC, reason: "EOD", pts, pnl: pts * open.qty });
+          const rawPts = open.side === "BUY" ? (lastC - open.entry) : (open.entry - lastC);
+          const { netPts, netPnl } = ptNetCalc(rawPts, open.qty);
+          btTrades.push({ ...open, exitTime: String(last[0]).slice(5, 16).replace("T", " "), exit: lastC, reason: "EOD", rawPts, pts: netPts, pnl: netPnl });
         }
 
         const state = ptLoad();
@@ -5748,7 +5884,7 @@
         window.renderPaperReport();
       };
 
-      // Live automatic paper-trading step (runs on each fresh bar / tick)
+      // Live automatic paper-trading step (same EMA 9/21 + SuperTrend(7,2) + Chop Guard + Costs)
       window.tickPaperAutoTrade = function tickPaperAutoTrade() {
         const autoOn = Boolean(document.getElementById("pt-auto-chk")?.checked);
         if (!autoOn) return;
@@ -5759,16 +5895,16 @@
         const state = ptLoad();
         const last = bars[bars.length - 1];
         const barTs = String(last[0]);
-        const h = Number(last[2]);
-        const l = Number(last[3]);
-        const c = Number(last[4]);
+        const hm = ptGetHhMm(barTs);
+        const h = Number(last[2]), l = Number(last[3]), c = Number(last[4]);
         const tsDisp = barTs.slice(5, 16).replace("T", " ");
         const closes = bars.map((b) => Number(b[4]));
         const e9 = ptCalcEma(closes, 9);
         const e21 = ptCalcEma(closes, 21);
+        const stDir = ptCalcSuperTrend(bars, 7, 2.0);
         const i = bars.length - 1;
-        const freshBull = e9[i - 2] <= e21[i - 2] && e9[i - 1] > e21[i - 1];
-        const freshBear = e9[i - 2] >= e21[i - 2] && e9[i - 1] < e21[i - 1];
+        const bullCross = e9[i - 2] <= e21[i - 2] && e9[i - 1] > e21[i - 1] && stDir[i - 1] === 1;
+        const bearCross = e9[i - 2] >= e21[i - 2] && e9[i - 1] < e21[i - 1] && stDir[i - 1] === -1;
         let changed = false;
 
         if (state.open) {
@@ -5776,22 +5912,25 @@
           if (state.open.side === "BUY") {
             if (l <= state.open.sl) { exitPx = state.open.sl; reason = "SL"; }
             else if (h >= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
-            else if (freshBear && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
+            else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
+            else if (bearCross && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
           } else {
             if (h >= state.open.sl) { exitPx = state.open.sl; reason = "SL"; }
             else if (l <= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
-            else if (freshBull && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
+            else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
+            else if (bullCross && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
           }
           if (exitPx != null) {
-            const pts = state.open.side === "BUY" ? (exitPx - state.open.entry) : (state.open.entry - exitPx);
-            state.trades.push({ ...state.open, exitTime: tsDisp, exit: exitPx, reason, pts, pnl: pts * state.open.qty });
+            const rawPts = state.open.side === "BUY" ? (exitPx - state.open.entry) : (state.open.entry - exitPx);
+            const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
+            state.trades.push({ ...state.open, exitTime: tsDisp, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
             state.open = null;
             changed = true;
           }
         }
 
-        if (!state.open && state.lastBarTs !== barTs && (freshBull || freshBear)) {
-          const side = freshBull ? "BUY" : "SELL";
+        if (!state.open && state.lastBarTs !== barTs && !ptIsChopBlocked(barTs) && (bullCross || bearCross)) {
+          const side = bullCross ? "BUY" : "SELL";
           const risk = ptRiskFor(bars, i, c);
           const sl = side === "BUY" ? (c - risk) : (c + risk);
           const tp = side === "BUY" ? (c + risk * 1.8) : (c - risk * 1.8);
@@ -5844,8 +5983,8 @@
           card("Trades", String(total), "#e7e2d8"),
           card("Win Rate", total ? `${wr.toFixed(1)}%` : "—", wr >= 50 ? "#3fa88a" : (total ? "#f2c464" : "#8a8377")),
           card("Profit Factor", total ? pf.toFixed(2) : "—", pf >= 1.3 ? "#3fa88a" : (total ? "#f2c464" : "#8a8377")),
-          card("Net Pts", total ? `${netPts >= 0 ? "+" : ""}${netPts.toFixed(1)}` : "—", netPts >= 0 ? "#3fa88a" : "#e05252"),
-          card("Est. P&amp;L", total ? `${netPnl >= 0 ? "+" : "-"}₹${Math.abs(Math.round(netPnl)).toLocaleString("en-IN")}` : "—", netPnl >= 0 ? "#3fa88a" : "#e05252"),
+          card("Net Pts*", total ? `${netPts >= 0 ? "+" : ""}${netPts.toFixed(1)}` : "—", netPts >= 0 ? "#3fa88a" : "#e05252"),
+          card("Net P&amp;L*", total ? `${netPnl >= 0 ? "+" : "-"}₹${Math.abs(Math.round(netPnl)).toLocaleString("en-IN")}` : "—", netPnl >= 0 ? "#3fa88a" : "#e05252"),
           card("Max DD", total ? `-${maxDD.toFixed(1)} pts` : "—", maxDD > 0 ? "#f28a8a" : "#8a8377"),
         ].join("");
 
@@ -5895,7 +6034,7 @@
         }
 
         if (!trades.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">No paper trades yet. Live auto-entries trigger on fresh 5m EMA(9/21) crossovers with strict 1:1.8 R:R &amp; hard SL.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">No paper trades yet. Triggers on 5m EMA(9/21) + SuperTrend(7,2) alignment with Chop Guard &amp; 1:1.8 R:R (*after 1.5 pt slippage &amp; ₹50 brokerage).</td></tr>`;
           return;
         }
         const recent = [...trades].reverse().slice(0, 40);
@@ -5922,7 +6061,7 @@
       document.getElementById("pt-csv-btn")?.addEventListener("click", () => {
         const { trades } = ptLoad();
         if (!trades.length) return;
-        const header = "Source,Time,ExitTime,Symbol,Side,Qty,Entry,SL,Target,Exit,Reason,Points,PnL_INR";
+        const header = "Source,Time,ExitTime,Symbol,Side,Qty,Entry,SL,Target,Exit,Reason,NetPoints_AfterSlippage,NetPnL_INR_AfterBrokerage";
         const rows = trades.map((t) => [t.src, t.time, t.exitTime, t.sym, t.side, t.qty, Number(t.entry).toFixed(2), Number(t.sl).toFixed(2), Number(t.tp).toFixed(2), Number(t.exit).toFixed(2), t.reason, Number(t.pts).toFixed(2), Number(t.pnl).toFixed(2)].join(","));
         const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" });
         const a = document.createElement("a");
@@ -5944,30 +6083,63 @@
         try { window.tickPaperAutoTrade(); window.renderPaperReport(); } catch (_e) {}
       }, 2500);
 
-
-      // ---- Tap/Click Candle OHLC Inspector (All Charts: Main 5m/15m, ATM CE, ATM PE, Fullscreen) ----
+      // ---- Hover / Tap Candle OHLC Inspector + Crosshair Price Scale (All Charts) ----
       (function initCandleInspector() {
         const tooltip = document.createElement("div");
         tooltip.id = "candle-inspect-tip";
         tooltip.className = "mono";
-        tooltip.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:rgba(16,20,26,0.96);border:1px solid #c9a15a;border-radius:8px;padding:6px 10px;font-size:11px;color:#e7e2d8;pointer-events:none;display:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,0.55);";
+        tooltip.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;background:rgba(16,20,26,0.97);border:1px solid #c9a15a;border-radius:8px;padding:6px 10px;font-size:11px;color:#e7e2d8;pointer-events:none;display:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,0.6);";
         document.body.appendChild(tooltip);
         let hideTimer = null;
+
+        // Reusable overlay canvas per chart so we never mutate underlying chart rendering
+        const overlays = {};
+        function getOverlay(cv) {
+          const id = cv.id;
+          if (!cv.parentElement) return null;
+          if (getComputedStyle(cv.parentElement).position === "static") {
+            cv.parentElement.style.position = "relative";
+          }
+          if (!overlays[id]) {
+            const ov = document.createElement("canvas");
+            ov.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;";
+            cv.parentElement.appendChild(ov);
+            overlays[id] = ov;
+          }
+          const rect = cv.getBoundingClientRect();
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const ov = overlays[id];
+          if (ov.width !== Math.round(rect.width * dpr) || ov.height !== Math.round(rect.height * dpr)) {
+            ov.width = Math.round(rect.width * dpr);
+            ov.height = Math.round(rect.height * dpr);
+          }
+          const ctx = ov.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          return { ov, ctx, W: rect.width, H: rect.height };
+        }
+        function clearOverlay(canvasId) {
+          const ov = overlays[canvasId];
+          if (!ov) return;
+          const ctx = ov.getContext("2d");
+          ctx.clearRect(0, 0, ov.width, ov.height);
+        }
 
         function getBarsForCanvas(canvasId) {
           const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
           if (!owt) return { bars: [], title: "" };
-          const is15 = (typeof chartTimeframe !== "undefined" && chartTimeframe === "15m");
-          const agg = (arr) => (typeof aggregateTo15Min === "function" ? aggregateTo15Min(arr || []) : (arr || []));
-          if (canvasId === "chart-5m-candles") {
-            return { bars: is15 ? agg(owt.candles5m) : (owt.candles5m || []), title: is15 ? "15m" : "5m" };
-          }
-          if (canvasId === "chart-atm-ce") {
-            return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
-          }
-          if (canvasId === "chart-atm-pe") {
-            return { bars: is15 ? agg(owt.atmPeBars) : (owt.atmPeBars || []), title: "ATM PE" };
-          }
+          const is15 = Boolean(document.querySelector(".tf-btn[data-tf='15m']")?.classList?.contains("active"));
+          const agg = (arr) => {
+            if (!arr || arr.length < 3) return [];
+            const out = [];
+            for (let i = 0; i < arr.length; i += 3) {
+              const ch = arr.slice(i, i + 3);
+              out.push([ch[0][0], ch[0][1], Math.max(...ch.map((x) => +x[2])), Math.min(...ch.map((x) => +x[3])), ch[ch.length - 1][4]]);
+            }
+            return out;
+          };
+          if (canvasId === "chart-5m-candles") return { bars: is15 ? agg(owt.candles5m) : (owt.candles5m || []), title: is15 ? "15m" : "5m" };
+          if (canvasId === "chart-atm-ce") return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
+          if (canvasId === "chart-atm-pe") return { bars: is15 ? agg(owt.atmPeBars) : (owt.atmPeBars || []), title: "ATM PE" };
           if (canvasId === "chart-fs-canvas") {
             const ft = (document.getElementById("chart-fs-title")?.textContent || "").toUpperCase();
             if (ft.includes("CE")) return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
@@ -5977,22 +6149,22 @@
           return { bars: [], title: "" };
         }
 
-        function inspectAt(ev, canvasId) {
+        function inspectAt(ev, canvasId, autoHide = true) {
           const cv = document.getElementById(canvasId);
           if (!cv) return;
           const { bars, title } = getBarsForCanvas(canvasId);
           if (!bars || !bars.length) return;
           const rect = cv.getBoundingClientRect();
-          const clientX = ev.touches && ev.touches.length ? ev.touches[0].clientX : ev.clientX;
-          if (clientX == null) return;
-          const padL = 6, padR = canvasId === "chart-fs-canvas" ? 86 : 64;
+          const pt = ev.touches && ev.touches.length ? ev.touches[0] : ev;
+          if (pt.clientX == null) return;
+          const padL = 6, padR = canvasId === "chart-fs-canvas" ? 86 : 64, padT = 14, padB = 22;
           const plotW = Math.max(10, rect.width - padL - padR);
-          const relX = clientX - rect.left - padL;
-          if (relX < 0 || relX > plotW) return;
+          const relX = pt.clientX - rect.left - padL;
+          if (relX < 0 || relX > plotW) { clearOverlay(canvasId); return; }
 
-          // Match visible slice (~last 60-80 bars or all if smaller)
           const vis = bars.slice(-Math.min(bars.length, canvasId === "chart-fs-canvas" ? 80 : 60));
-          const idx = Math.max(0, Math.min(vis.length - 1, Math.floor((relX / plotW) * vis.length)));
+          const step = plotW / vis.length;
+          const idx = Math.max(0, Math.min(vis.length - 1, Math.floor(relX / step)));
           const b = vis[idx];
           if (!b) return;
           const ts = String(b[0] || "").slice(11, 16) || String(b[0] || "").slice(0, 10);
@@ -6001,17 +6173,54 @@
           const chg = o ? (((c - o) / o) * 100).toFixed(2) : "0.00";
           const col = isUp ? "#3fa88a" : "#e05252";
           const fp = (v) => v >= 1000 ? v.toFixed(1) : v.toFixed(2);
-          tooltip.innerHTML = `<b style="color:#f2c464;">${title} · ${ts}</b> &nbsp;O <b>${fp(o)}</b> H <b style="color:#6fd1b4;">${fp(h)}</b> L <b style="color:#f28a8a;">${fp(l)}</b> C <b style="color:${col};">${fp(c)} (${isUp ? "+" : ""}${chg}%)</b>`;
+
+          // Draw crosshair + Close price pill on the right axis
+          const ovInfo = getOverlay(cv);
+          if (ovInfo) {
+            const { ctx, W, H } = ovInfo;
+            ctx.clearRect(0, 0, W, H);
+            const cx = padL + idx * step + step / 2;
+            const cy = Math.max(padT, Math.min(H - padB, pt.clientY - rect.top));
+            ctx.strokeStyle = "rgba(201,161,90,0.65)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(cx, padT); ctx.lineTo(cx, H - padB);
+            ctx.moveTo(padL, cy); ctx.lineTo(W - padR, cy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Right-scale pill showing exact candle Close (and Open/Close badge)
+            const tag = `${fp(c)}`;
+            ctx.font = "bold 10px monospace";
+            const tw = ctx.measureText(tag).width + 8;
+            const py = Math.max(padT, Math.min(H - padB - 14, cy - 7));
+            ctx.fillStyle = "#c9a15a";
+            ctx.fillRect(W - padR + 1, py, Math.min(padR - 2, tw), 14);
+            ctx.fillStyle = "#111418";
+            ctx.textAlign = "left";
+            ctx.fillText(tag, W - padR + 4, py + 10);
+          }
+
+          tooltip.innerHTML = `<b style="color:#f2c464;">${title} · ${ts}</b> &nbsp;O <b>${fp(o)}</b> &nbsp;H <b style="color:#6fd1b4;">${fp(h)}</b> &nbsp;L <b style="color:#f28a8a;">${fp(l)}</b> &nbsp;C <b style="color:${col};">${fp(c)} (${isUp ? "+" : ""}${chg}%)</b>`;
           tooltip.style.display = "block";
           if (hideTimer) clearTimeout(hideTimer);
-          hideTimer = setTimeout(() => { tooltip.style.display = "none"; }, 5500);
+          if (autoHide) {
+            hideTimer = setTimeout(() => {
+              tooltip.style.display = "none";
+              clearOverlay(canvasId);
+            }, 5000);
+          }
         }
 
         ["chart-5m-candles", "chart-atm-ce", "chart-atm-pe", "chart-fs-canvas"].forEach((id) => {
           const el = document.getElementById(id);
           if (!el) return;
-          el.addEventListener("click", (e) => inspectAt(e, id));
-          el.addEventListener("touchstart", (e) => inspectAt(e, id), { passive: true });
+          el.addEventListener("mousemove", (e) => inspectAt(e, id, false));
+          el.addEventListener("mouseleave", () => { tooltip.style.display = "none"; clearOverlay(id); });
+          el.addEventListener("click", (e) => inspectAt(e, id, true));
+          el.addEventListener("touchstart", (e) => inspectAt(e, id, true), { passive: true });
+          el.addEventListener("touchmove", (e) => inspectAt(e, id, true), { passive: true });
         });
       })();
 
@@ -6019,7 +6228,7 @@
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v16") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v18") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
