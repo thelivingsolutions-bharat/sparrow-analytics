@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v16</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -5943,6 +5943,86 @@
       setInterval(() => {
         try { window.tickPaperAutoTrade(); window.renderPaperReport(); } catch (_e) {}
       }, 2500);
+
+
+      // ---- Tap/Click Candle OHLC Inspector (All Charts: Main 5m/15m, ATM CE, ATM PE, Fullscreen) ----
+      (function initCandleInspector() {
+        const tooltip = document.createElement("div");
+        tooltip.id = "candle-inspect-tip";
+        tooltip.className = "mono";
+        tooltip.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:rgba(16,20,26,0.96);border:1px solid #c9a15a;border-radius:8px;padding:6px 10px;font-size:11px;color:#e7e2d8;pointer-events:none;display:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,0.55);";
+        document.body.appendChild(tooltip);
+        let hideTimer = null;
+
+        function getBarsForCanvas(canvasId) {
+          const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+          if (!owt) return { bars: [], title: "" };
+          const is15 = (typeof chartTimeframe !== "undefined" && chartTimeframe === "15m");
+          const agg = (arr) => (typeof aggregateTo15Min === "function" ? aggregateTo15Min(arr || []) : (arr || []));
+          if (canvasId === "chart-5m-candles") {
+            return { bars: is15 ? agg(owt.candles5m) : (owt.candles5m || []), title: is15 ? "15m" : "5m" };
+          }
+          if (canvasId === "chart-atm-ce") {
+            return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
+          }
+          if (canvasId === "chart-atm-pe") {
+            return { bars: is15 ? agg(owt.atmPeBars) : (owt.atmPeBars || []), title: "ATM PE" };
+          }
+          if (canvasId === "chart-fs-canvas") {
+            const ft = (document.getElementById("chart-fs-title")?.textContent || "").toUpperCase();
+            if (ft.includes("CE")) return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
+            if (ft.includes("PE")) return { bars: is15 ? agg(owt.atmPeBars) : (owt.atmPeBars || []), title: "ATM PE" };
+            return { bars: is15 ? agg(owt.candles5m) : (owt.candles5m || []), title: is15 ? "15m" : "5m" };
+          }
+          return { bars: [], title: "" };
+        }
+
+        function inspectAt(ev, canvasId) {
+          const cv = document.getElementById(canvasId);
+          if (!cv) return;
+          const { bars, title } = getBarsForCanvas(canvasId);
+          if (!bars || !bars.length) return;
+          const rect = cv.getBoundingClientRect();
+          const clientX = ev.touches && ev.touches.length ? ev.touches[0].clientX : ev.clientX;
+          if (clientX == null) return;
+          const padL = 6, padR = canvasId === "chart-fs-canvas" ? 86 : 64;
+          const plotW = Math.max(10, rect.width - padL - padR);
+          const relX = clientX - rect.left - padL;
+          if (relX < 0 || relX > plotW) return;
+
+          // Match visible slice (~last 60-80 bars or all if smaller)
+          const vis = bars.slice(-Math.min(bars.length, canvasId === "chart-fs-canvas" ? 80 : 60));
+          const idx = Math.max(0, Math.min(vis.length - 1, Math.floor((relX / plotW) * vis.length)));
+          const b = vis[idx];
+          if (!b) return;
+          const ts = String(b[0] || "").slice(11, 16) || String(b[0] || "").slice(0, 10);
+          const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]);
+          const isUp = c >= o;
+          const chg = o ? (((c - o) / o) * 100).toFixed(2) : "0.00";
+          const col = isUp ? "#3fa88a" : "#e05252";
+          const fp = (v) => v >= 1000 ? v.toFixed(1) : v.toFixed(2);
+          tooltip.innerHTML = `<b style="color:#f2c464;">${title} · ${ts}</b> &nbsp;O <b>${fp(o)}</b> H <b style="color:#6fd1b4;">${fp(h)}</b> L <b style="color:#f28a8a;">${fp(l)}</b> C <b style="color:${col};">${fp(c)} (${isUp ? "+" : ""}${chg}%)</b>`;
+          tooltip.style.display = "block";
+          if (hideTimer) clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => { tooltip.style.display = "none"; }, 5500);
+        }
+
+        ["chart-5m-candles", "chart-atm-ce", "chart-atm-pe", "chart-fs-canvas"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener("click", (e) => inspectAt(e, id));
+          el.addEventListener("touchstart", (e) => inspectAt(e, id), { passive: true });
+        });
+      })();
+
+      // Unregister stale SW caches automatically when v16 boots
+      try {
+        if ("caches" in window) {
+          caches.keys().then((keys) => {
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v16") caches.delete(k); });
+          }).catch(() => {});
+        }
+      } catch (_e) {}
 
 </script>
 </body>
