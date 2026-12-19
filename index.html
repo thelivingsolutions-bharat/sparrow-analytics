@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <!--
   Sparrow Analytics v1.0 (Commercial Trial Edition)
@@ -4562,8 +4563,8 @@
         }, 300000);
       })();
 
-     window.__sparrowOwtExtras = () => owtExtras;
-     renderAll();
+      window.__sparrowOwtExtras = () => owtExtras;
+      renderAll();
     })();
   
       // ---- Standalone Early Trigger Desk Engine (Non-Repainting Renko + ALMA + 9:16/5m ORB + Order Block + CPR Width) ----
@@ -4676,11 +4677,9 @@
 
       function renderEarlyTriggerDesk() {
         const card = document.getElementById("early-trigger-card");
-        const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
-if (!card || !_owt) return;
-const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
-
-        const bars = Array.isArray(owtExtras.candles5m) ? owtExtras.candles5m : [];
+        const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : (typeof owtExtras !== "undefined" ? owtExtras : null);
+        if (!card || !_owt) return;
+        const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
         if (bars.length < 10) return;
 
         const closes = bars.map((b) => Number(b[4]));
@@ -4729,10 +4728,11 @@ const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
         const obs = etdFindOrderBlocks(bars);
 
         // CPR Width Regime
-        const pv = owtExtras.pivotsLive || null;
+        const pv = _owt.pivotsLive || null;
         let cprLbl = "N/A", cprSub = "No pivot data", cprCol = "#8a8377", cprOk = true;
-        if (pv && (pv.p ?? pv.pivot) > 0 && pv.tc != null && pv.bc != null) {
-          const wPct = Math.abs(pv.tc - pv.bc) / pv.pivot * 100;
+        const _pVal = pv ? (pv.p ?? pv.pivot) : 0;
+        if (pv && _pVal > 0 && pv.tc != null && pv.bc != null) {
+          const wPct = Math.abs(pv.tc - pv.bc) / _pVal * 100;
           if (wPct < 0.15) { cprLbl = `NARROW (${wPct.toFixed(2)}%)`; cprSub = "Trending Day — Breakouts favored"; cprCol = "#6fd1b4"; }
           else if (wPct <= 0.30) { cprLbl = `NORMAL (${wPct.toFixed(2)}%)`; cprSub = "Balanced — Key levels only"; cprCol = "#f2c464"; }
           else { cprLbl = `WIDE (${wPct.toFixed(2)}%)`; cprSub = "Sideways / Choppy — Stay selective"; cprCol = "#f28a8a"; cprOk = false; }
@@ -4743,7 +4743,7 @@ const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
         if (renko && renko.dir === 1) bull++; else if (renko && renko.dir === -1) bear++;
         if (almaUp) bull++; else if (almaDn) bear++;
         if (ltp > orbH) bull++; else if (ltp < orbL) bear++;
-        if (owtExtras.st5m === "BULL" || owtExtras.st5m === "BULLISH") bull++; else if (owtExtras.st5m === "BEAR" || owtExtras.st5m === "BEARISH") bear++;
+        if (_owt.st5m === "BULL" || _owt.st5m === "BULLISH") bull++; else if (_owt.st5m === "BEAR" || _owt.st5m === "BEARISH") bear++;
         if (ltp >= dema) bull++; else bear++;
 
         let verdict = "WAIT (CHOP)", vCol = "#f2c464", vBg = "#2a2315", vBd = "#c9a15a66";
@@ -4813,7 +4813,7 @@ const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
         const slPx = isBuy ? ltp - risk : ltp + risk;
         const t1Px = isBuy ? ltp + risk * 1.6 : ltp - risk * 1.6;
         const t2Px = isBuy ? ltp + risk * 2.5 : ltp - risk * 2.5;
-        const atm = owtExtras.atmStrikeLive || Math.round(ltp / 50) * 50;
+        const atm = _owt.atmStrikeLive || Math.round(ltp / 50) * 50;
         const plan = document.getElementById("etd-plan");
         if (plan) {
           if (isBuy || isSell) {
@@ -4825,10 +4825,12 @@ const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
       }
 
       // Auto-refresh Early Trigger Desk whenever live candles update (zero extra API calls)
+      try { renderEarlyTriggerDesk(); } catch (_e) {}
       setInterval(() => {
         try { renderEarlyTriggerDesk(); } catch (_e) {}
-      }, 2500);
+      }, 1500);
 
 </script>
 </body>
 </html>
+```
