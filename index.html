@@ -265,6 +265,27 @@
       </details>
     </div>
 
+    <!-- All-in-One Executive Snapshot Table (Top Compact View) -->
+    <div id="exec-snapshot-card" style="background:#1e232b;border:1px solid #c9a15a88;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">Quick Snapshot — All Widgets</span>
+          <span id="snap-verdict-pill" class="mono" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#8a8377;">Waiting for live data</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="snap-updated-ts" class="mono" style="font-size:10px;color:#666b73;"></span>
+          <button id="snap-toggle-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;">Hide</button>
+        </div>
+      </div>
+      <div id="exec-snapshot-body" style="overflow-x:auto;">
+        <table class="mono" style="width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.35;">
+          <tbody id="exec-snapshot-tbody">
+            <tr><td colspan="2" style="padding:8px;color:#8a8377;text-align:center;">Tap <b>Fetch Live</b> above to populate all widget highlights on one screen.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
         <!-- Live 5m Candlestick Chart & Auto Pattern Detector -->
     <div id="candle-card" style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
@@ -310,68 +331,6 @@
       <div id="etd-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;"></div>
       <div id="etd-plan" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11.5px;color:#c8c2b6;" class="mono">
         Waiting for live candles to compute tight intraday levels &amp; ATM strike…
-      </div>
-    </div>
-
-    <!-- TANDAV Desk (Standalone Multi-Script Widget: NIFTY · BANKNIFTY · SENSEX · CRUDEOIL · NATURALGAS · GOLD · SILVER) -->
-    <div id="tandav-desk-card" style="background:#1e232b;border:1px solid #c9a15a88;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <div>
-          <span style="font-size:14px;font-weight:700;color:#e7e2d8;">🔥 TANDAV v2 Desk</span>
-          <span class="mono" style="font-size:10px;color:#c9a15a;margin-left:6px;padding:2px 7px;border-radius:999px;border:1px solid #c9a15a66;background:#262117;">RENKO · SMC · R:R</span>
-          <span id="tandav-verdict-pill" class="mono" style="margin-left:6px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#8a8377;">Idle</span>
-        </div>
-        <span id="tandav-contract-lbl" class="mono" style="font-size:10.5px;color:#8a8377;">Select script &amp; tap Load</span>
-      </div>
-
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-        <select id="tandav-symbol" style="background:#161a20;color:#e7e2d8;border:1px solid #2b313b;border-radius:7px;padding:7px 10px;font-size:12px;font-weight:600;font-family:inherit;">
-          <option value="NIFTY">NIFTY (Index)</option>
-          <option value="BANKNIFTY">BANKNIFTY (Index)</option>
-          <option value="SENSEX">SENSEX (Index)</option>
-          <option value="CRUDEOIL">CRUDEOIL (MCX Fut)</option>
-          <option value="NATURALGAS">NG / NATURALGAS (MCX Fut)</option>
-          <option value="GOLD">GOLD (MCX Fut)</option>
-          <option value="SILVER">SILVER (MCX Fut)</option>
-        </select>
-        <select id="tandav-tf" style="background:#161a20;color:#e7e2d8;border:1px solid #2b313b;border-radius:7px;padding:7px 8px;font-size:12px;font-family:inherit;">
-          <option value="5m">5m</option>
-          <option value="15m">15m</option>
-        </select>
-        <select id="tandav-rr" style="background:#161a20;color:#e7e2d8;border:1px solid #2b313b;border-radius:7px;padding:7px 8px;font-size:12px;font-family:inherit;">
-          <option value="1.5">R:R 1:1.5</option>
-          <option value="1.8" selected>R:R 1:1.8</option>
-          <option value="2.5">R:R 1:2.5</option>
-        </select>
-        <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#c8c2b6;background:#161a20;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;cursor:pointer;">
-          <input id="tandav-show-box" type="checkbox" checked style="accent-color:#c9a15a;" /> R:R Box
-        </label>
-        <button id="tandav-load-btn" type="button" style="background:#c9a15a;color:#111418;border:none;border-radius:7px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">Load TANDAV</button>
-      </div>
-
-      <div id="tandav-status" class="mono" style="font-size:10.5px;color:#8a8377;margin-bottom:8px;">
-        Supports NIFTY, BANKNIFTY, SENSEX, CRUDEOIL, NG, GOLD &amp; SILVER (auto-loads latest session history when market is closed).
-      </div>
-
-      <div style="background:#111418;border:1px solid #2b313b;border-radius:8px;overflow:hidden;margin-bottom:8px;">
-        <canvas id="tandav-canvas" style="width:100%;height:260px;display:block;"></canvas>
-      </div>
-
-      <div class="mono" style="display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:#8a8377;margin-bottom:8px;">
-        <span><span style="color:#f2c464;">&#9473;</span> ALMA(9)</span>
-        <span><span style="color:#6fd1b4;">&#9473;</span> EMA(20)</span>
-        <span><span style="color:#9b87f5;">&#9473;</span> DEMA(20)</span>
-        <span><span style="color:#3fa88a;">&#9632;</span> Target / Demand OB</span>
-        <span><span style="color:#e05252;">&#9632;</span> Hard SL / Supply OB</span>
-        <span><span style="color:#f2c464;">&#9650;</span> Trap</span>
-      </div>
-
-      <div id="tandav-renko-strip" class="mono" style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;margin-bottom:10px;min-height:42px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8a8377;">
-        Tap Load TANDAV above to draw non-repainting Renko bricks, Order Blocks, Traps &amp; R:R Trade Box.
-      </div>
-      <div id="tandav-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;"></div>
-      <div id="tandav-plan" class="mono" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11.5px;color:#c8c2b6;">
-        Analytical &amp; educational research tool only — strict hard SL, zero martingale, zero automated orders.
       </div>
     </div>
 
@@ -1064,6 +1023,7 @@
           <div>Momentum: <span style="color:${sColor};">${momentum}</span> · Status: <span style="color:${sColor};font-weight:700;">${status}</span></div>
         `;
 
+        try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
         if (el("tg-auto").checked && Math.abs(delta) >= 4) {
           const msg = `<b>BREADTH ROC ALERT</b>\nTime: ${latest.timeLabel}\n${mins}m ago (${ref.timeLabel}): Adv ${ref.adv} | Dec ${ref.dec} | A-D ${ref.ad}\nNow (${latest.timeLabel}): Adv ${latest.adv} | Dec ${latest.dec} | A-D ${latest.ad}\nA-D Change: ${delta >= 0 ? "+" : ""}${delta}\nMomentum: ${momentum}\nStatus: ${status}`;
           if (msg !== lastRocSig) {
@@ -1567,6 +1527,8 @@
               el("index-ma-title").textContent = `${instLabel} Daily EMA (DEMA) & Weekly EMA (WEMA)`;
               el("index-ma-alert-badge").textContent = alerts.length ? `ALERT: ${alerts.join(" · ")}` : "No MA proximity alert (±0.4%)";
               el("index-ma-alert-badge").style.color = alerts.length ? "#f2c464" : "#8a8377";
+              window.__sparrowMaSummary = { alerts: [...alerts], nearCount: alerts.length, maRows: maRows.map((m) => ({ p: m.p, dema: m.dema, wema: m.wema, demaNear: m.demaNear, wemaNear: m.wemaNear })) };
+              try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
               if (el("tg-auto").checked && alerts.length) {
                 const maMsg = `<b>${instLabel} DEMA/WEMA Alert</b> (Spot: ${curPrice})\n• ${alerts.join("\n• ")}`;
                 if (maMsg !== lastMaSig) {
@@ -3446,6 +3408,50 @@
         const callAddTotal = win3.reduce((s, r) => s + Math.max(0, getCallChgDisp(r)), 0);
         const putAddTotal = win3.reduce((s, r) => s + Math.max(0, getPutChgDisp(r)), 0);
 
+        // Store live snapshot for the Top Quick Snapshot Table
+        window.__sparrowSnapshot = {
+          spotNum,
+          spotPctChg,
+          expiry,
+          winPCR,
+          pcrVol,
+          vix: owtExtras.vix,
+          vixChg: owtExtras.vixChg,
+          posTrend,
+          chainPosTrend,
+          intraTrend,
+          peWriterPct,
+          ceWriterPct,
+          topSup,
+          topRes,
+          chainMaxSup,
+          chainMaxRes,
+          dayHigh: owtExtras.dayHigh,
+          dayLow: owtExtras.dayLow,
+          pivotP: pivots ? pivots.p : null,
+          callUnwindTotal,
+          putUnwindTotal,
+          callUnwindStrikes,
+          putUnwindStrikes,
+          callAddTotal,
+          putAddTotal,
+          atmStrike: atmRowObj ? atmRowObj.strike : null,
+          callIV: atmRowObj ? atmRowObj.callIV : null,
+          putIV: atmRowObj ? atmRowObj.putIV : null,
+          atmIV,
+          straddle: (atmRowObj && atmRowObj.callLTP != null && atmRowObj.putLTP != null) ? (atmRowObj.callLTP + atmRowObj.putLTP) : null,
+          mp,
+          synthFut,
+          st5m: owtExtras.st5m,
+          st5mLevel: owtExtras.st5mLevel,
+          rsi5m: owtExtras.rsi5m,
+          sentiment: sentiment || null,
+          intradayLean: intradayLean || null,
+          fmtStr: fmt,
+          ts: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }),
+        };
+        try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
+
         const invLevel = owtExtras.st5mLevel != null ? Math.round(owtExtras.st5mLevel) : (pivots ? Math.round(pivots.p) : null);
 
         // Auto Fibonacci Retracement (uses live Day High/Low if available, else Prev Day H/L)
@@ -4973,507 +4979,179 @@
         try { renderEarlyTriggerDesk(); } catch (_e) {}
       }, 1500);
 
-      // ---- TANDAV Desk Engine (Standalone Multi-Script: Renko + ALMA/EMA/DEMA + OB + Liquidity Traps + R:R Trade Box) ----
-      const TANDAV_INDEX_KEYS = {
-        NIFTY: "NSE_INDEX|Nifty 50",
-        BANKNIFTY: "NSE_INDEX|Nifty Bank",
-        SENSEX: "BSE_INDEX|SENSEX",
-      };
-      const TANDAV_MCX_QUERY = {
-        CRUDEOIL: "CRUDEOIL",
-        NATURALGAS: "NATURALGAS",
-        GOLD: "GOLD",
-        SILVER: "SILVER",
-      };
-      let tandavState = { symbol: "NIFTY", label: "NIFTY", key: TANDAV_INDEX_KEYS.NIFTY, bars5m: [], tf: "5m", rr: 1.8 };
-      const tandavKeyCache = {};
 
-      function tandavAuthHeaders() {
-        const inp = document.getElementById("upstox-token");
-        const raw = (inp && inp.value ? inp.value : "").trim();
-        if (raw) return { "Accept": "application/json", "Authorization": `Bearer ${raw}` };
-        try {
-          if ((localStorage.getItem("sparrow-license-key") || "").trim()) {
-            return { "Accept": "application/json", "Authorization": "Bearer SPARROW_TRIAL_PROXY" };
-          }
-        } catch (_e) {}
-        return null;
-      }
+      // ---- Top Compact Quick Snapshot Table (All Widgets in One Screen) ----
+      window.renderExecSnapshot = function renderExecSnapshot() {
+        const tbody = document.getElementById("exec-snapshot-tbody");
+        if (!tbody) return;
+        const s = window.__sparrowSnapshot || null;
+        const pill = document.getElementById("snap-verdict-pill");
+        const tsEl = document.getElementById("snap-updated-ts");
 
-      async function tandavResolveInstrument(sym, headers) {
-        if (TANDAV_INDEX_KEYS[sym]) {
-          return { key: TANDAV_INDEX_KEYS[sym], label: sym };
-        }
-        if (tandavKeyCache[sym]) return tandavKeyCache[sym];
-        const q = TANDAV_MCX_QUERY[sym] || sym;
-        const url = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(q)}&exchanges=MCX&segments=FO&records=30`;
-        const resp = await fetch(url, { headers });
-        if (!resp.ok) throw new Error(`Instrument search failed (HTTP ${resp.status})`);
-        const json = await resp.json();
-        const items = Array.isArray(json.data) ? json.data : [];
-        const todayMs = Date.now() - 12 * 3600 * 1000;
-        const futs = items
-          .filter((x) => {
-            const it = String(x.instrument_type || "").toUpperCase();
-            const ts = String(x.trading_symbol || "").toUpperCase();
-            const nm = String(x.name || "").toUpperCase();
-            const isExactSym =
-              sym === "CRUDEOIL" ? (ts.startsWith("CRUDEOIL") && !ts.startsWith("CRUDEOILM")) :
-              sym === "NATURALGAS" ? (ts.startsWith("NATURALGAS") && !ts.startsWith("NATGASMINI")) :
-              sym === "GOLD" ? (ts.startsWith("GOLD ") || /^GOLD\d/.test(ts) || nm === "GOLD") && !ts.startsWith("GOLDM") && !ts.startsWith("GOLDPETAL") && !ts.startsWith("GOLDGUINEA") :
-              sym === "SILVER" ? (ts.startsWith("SILVER ") || /^SILVER\d/.test(ts) || nm === "SILVER") && !ts.startsWith("SILVERM") && !ts.startsWith("SILVERMIC") :
-              true;
-            const exp = x.expiry ? Number(new Date(x.expiry)) : 0;
-            return it === "FUT" && isExactSym && (!exp || exp >= todayMs);
-          })
-          .sort((a, b) => {
-            const ea = a.expiry ? Number(new Date(a.expiry)) : 9e15;
-            const eb = b.expiry ? Number(new Date(b.expiry)) : 9e15;
-            return ea - eb;
-          });
-        // Fallback: allow mini/first matching FUT if strict filter returned empty
-        const pick = futs[0] || items.find((x) => String(x.instrument_type || "").toUpperCase() === "FUT" && String(x.trading_symbol || "").toUpperCase().includes(q));
-        if (!pick || !pick.instrument_key) {
-          throw new Error(`No active MCX futures contract found for ${sym}`);
-        }
-        const out = { key: pick.instrument_key, label: pick.trading_symbol || sym };
-        tandavKeyCache[sym] = out;
-        return out;
-      }
+        const row = (label, valHtml, subHtml = "") =>
+          `<tr style="border-bottom:1px solid #262c36;">
+            <td style="padding:5px 6px;color:#b8b2a6;white-space:nowrap;width:40%;vertical-align:top;">${label}</td>
+            <td style="padding:5px 6px;color:#e7e2d8;text-align:right;vertical-align:top;">${valHtml}${subHtml ? `<div style="font-size:9.5px;color:#8a8377;margin-top:1px;">${subHtml}</div>` : ""}</td>
+          </tr>`;
 
-      function tandavAgg(bars1m, mins) {
-        if (!bars1m || !bars1m.length) return [];
-        const bucketMs = mins * 60 * 1000;
-        const map = new Map();
-        for (const c of bars1m) {
-          const ts = new Date(c[0]).getTime();
-          if (!Number.isFinite(ts)) continue;
-          const bTs = Math.floor(ts / bucketMs) * bucketMs;
-          const o = Number(c[1]), h = Number(c[2]), l = Number(c[3]), cl = Number(c[4]), v = Number(c[5] || 0);
-          if (!map.has(bTs)) {
-            map.set(bTs, [new Date(bTs).toISOString(), o, h, l, cl, v]);
-          } else {
-            const ex = map.get(bTs);
-            ex[2] = Math.max(ex[2], h);
-            ex[3] = Math.min(ex[3], l);
-            ex[4] = cl;
-            ex[5] += v;
-          }
-        }
-        return Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
-      }
-
-      function tandavFindTrapsAndOBs(bars) {
-        const obs = [];
-        const traps = [];
-        if (bars.length < 15) return { obs, traps, lastBullOB: null, lastBearOB: null, lastTrap: null };
-        const trs = [];
-        for (let i = 1; i < bars.length; i++) {
-          trs.push(Math.max(Number(bars[i][2]) - Number(bars[i][3]), Math.abs(Number(bars[i][2]) - Number(bars[i - 1][4])), Math.abs(Number(bars[i][3]) - Number(bars[i - 1][4]))));
-        }
-        const atr = trs.slice(-14).reduce((a, b) => a + b, 0) / Math.max(1, Math.min(14, trs.length));
-
-        let lastBullOB = null, lastBearOB = null, lastTrap = null;
-        for (let i = 6; i < bars.length; i++) {
-          const o = Number(bars[i][1]), h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
-          const po = Number(bars[i - 1][1]), ph = Number(bars[i - 1][2]), pl = Number(bars[i - 1][3]), pc = Number(bars[i - 1][4]);
-          const imp = Math.abs(c - o);
-          if (pc < po && c > o && imp >= atr * 1.2) {
-            const ob = { idx: i - 1, dir: 1, low: pl, high: ph };
-            obs.push(ob);
-            lastBullOB = ob;
-          } else if (pc > po && c < o && imp >= atr * 1.2) {
-            const ob = { idx: i - 1, dir: -1, low: pl, high: ph };
-            obs.push(ob);
-            lastBearOB = ob;
-          }
-          // Prior 5-bar swing sweep trap
-          const prevSlice = bars.slice(Math.max(0, i - 6), i);
-          const swH = Math.max(...prevSlice.map((b) => Number(b[2])));
-          const swL = Math.min(...prevSlice.map((b) => Number(b[3])));
-          if (l < swL && c > swL && c > o) {
-            const tr = { idx: i, dir: 1, price: l, label: "BULL TRAP (Sweep Low)" };
-            traps.push(tr);
-            lastTrap = tr;
-          } else if (h > swH && c < swH && c < o) {
-            const tr = { idx: i, dir: -1, price: h, label: "BEAR TRAP (Sweep High)" };
-            traps.push(tr);
-            lastTrap = tr;
-          }
-        }
-        return { obs: obs.slice(-4), traps: traps.slice(-5), lastBullOB, lastBearOB, lastTrap, atr };
-      }
-
-      function tandavFmtPx(v) {
-        if (!Number.isFinite(v)) return "--";
-        return v >= 1000 ? v.toFixed(1) : v.toFixed(2);
-      }
-
-      function tandavRender() {
-        const canvas = document.getElementById("tandav-canvas");
-        const statusEl = document.getElementById("tandav-status");
-        const rawBars = tandavState.bars5m || [];
-        if (!canvas || rawBars.length < 12) return;
-
-        const bars = tandavState.tf === "15m" ? tandavAgg(rawBars, 15) : rawBars;
-        const view = bars.slice(-56);
-        const closesAll = bars.map((b) => Number(b[4]));
-        const almaAll = etdCalcALMA(closesAll, 9, 0.85, 6);
-        const emaAll = etdCalcEMA(closesAll, 20);
-        const demaAll = etdCalcDEMA(closesAll, 20);
-        const offset = bars.length - view.length;
-        const almaV = almaAll.slice(offset);
-        const emaV = emaAll.slice(offset);
-        const demaV = demaAll.slice(offset);
-
-        const renko = etdBuildRenko(bars);
-        const { obs, traps, lastBullOB, lastBearOB, lastTrap, atr } = tandavFindTrapsAndOBs(view);
-
-        const ltp = Number(view[view.length - 1][4]);
-        const almaNow = almaV[almaV.length - 1], almaPrev = almaV[Math.max(0, almaV.length - 2)];
-        const emaNow = emaV[emaV.length - 1], demaNow = demaV[demaV.length - 1];
-        const almaUp = almaNow >= emaNow && almaNow >= almaPrev;
-        const almaDn = almaNow <= emaNow && almaNow <= almaPrev;
-
-        // First 5m/15m ORB of latest session
-        const lastDay = String(bars[bars.length - 1][0] || "").slice(0, 10);
-        const orbBar = (lastDay && bars.find((b) => String(b[0] || "").slice(0, 10) === lastDay)) || bars[0];
-        const orbH = Number(orbBar[2]), orbL = Number(orbBar[3]);
-
-        // TANDAV v2 Upgrades: 15m MTF EMA50 + Volume Expansion + IST Session/Chop Guard + ATR% Volatility Regime
-        const bars15m = tandavAgg(rawBars, 15);
-        const c15 = bars15m.map((b) => Number(b[4]));
-        const e15 = etdCalcEMA(c15, Math.min(50, Math.max(10, c15.length)));
-        const mtfBull = c15.length >= 3 ? c15[c15.length - 1] >= e15[e15.length - 1] : true;
-        const mtfLbl = c15.length >= 3 ? (mtfBull ? "15m BULL ▲" : "15m BEAR ▼") : "N/A";
-
-        // Volume expansion ratio (auto-skips on zero-volume index spot)
-        const vols = view.map((b) => Number(b[5] || 0));
-        const volTail = vols.slice(-21, -1);
-        const avgVol = volTail.length ? (volTail.reduce((a, b) => a + b, 0) / volTail.length) : 0;
-        const lastVol = vols[vols.length - 1] || 0;
-        const hasVol = avgVol > 0;
-        const volRatio = hasVol ? (lastVol / avgVol) : 0;
-        const volOk = !hasVol || volRatio >= 1.25;
-        const volLbl = hasVol ? `${volRatio.toFixed(2)}× (${volOk ? "OK" : "LOW"})` : "INDEX (N/A)";
-
-        // IST Session & Midday Chop Guard
-        const isMCX = Boolean(TANDAV_MCX_QUERY[tandavState.symbol]);
-        const istParts = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).split(":");
-        const istMin = Number(istParts[0] || 0) * 60 + Number(istParts[1] || 0);
-        const istDay = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" })).getDay();
-        const isWeekend = istDay === 0 || istDay === 6;
-        let sessLbl = "CLOSED", sessOk = false;
-        if (!isWeekend) {
-          if (isMCX) {
-            sessOk = istMin >= 545 && istMin <= 1390; // 09:05 - 23:10 IST
-            sessLbl = sessOk ? "MCX ACTIVE" : "MCX CLOSED";
-          } else {
-            if (istMin >= 720 && istMin <= 795) { sessLbl = "MIDDAY CHOP"; sessOk = false; }
-            else if (istMin >= 560 && istMin <= 905) { sessLbl = "NSE ACTIVE"; sessOk = true; }
-            else { sessLbl = "NSE CLOSED"; sessOk = false; }
-          }
-        } else {
-          sessLbl = "WEEKEND (HIST)";
-        }
-
-        // Volatility Regime (ATR% of price) auto-scales Target R:R
-        const atrPct = ltp > 0 && atr ? (atr / ltp) * 100 : 0.2;
-        const regime = atrPct < 0.14 ? "LOW" : (atrPct > 0.36 ? "HIGH" : "NORMAL");
-        const baseRr = Number(tandavState.rr || 1.8);
-        const rr = regime === "LOW" ? Math.max(1.2, Number((baseRr - 0.3).toFixed(1))) : (regime === "HIGH" ? Math.min(3.0, Number((baseRr + 0.4).toFixed(1))) : baseRr);
-
-        // 7-Point TANDAV v2 Confluence Score (strictly non-repainting, hard SL)
-        let bull = 0, bear = 0;
-        if (renko && renko.dir === 1) bull++; else if (renko && renko.dir === -1) bear++;
-        if (almaUp) bull++; else if (almaDn) bear++;
-        if (ltp > orbH) bull++; else if (ltp < orbL) bear++;
-        if (ltp >= demaNow) bull++; else bear++;
-        if (mtfBull) bull++; else bear++;
-        if (hasVol && volOk) { if (ltp >= Number(view[view.length - 1][1])) bull++; else bear++; }
-        if (lastTrap && lastTrap.idx >= view.length - 6) {
-          if (lastTrap.dir === 1) bull++; else bear++;
-        }
-
-        let dir = bull > bear ? 1 : (bear > bull ? -1 : 0);
-        let verdict = "WAIT (CHOP)", vCol = "#f2c464", vBg = "#2a2315", vBd = "#c9a15a66";
-        if (bull >= 5 && bull > bear && mtfBull) { verdict = "TANDAV v2 BUY ▲"; vCol = "#6fd1b4"; vBg = "#142620"; vBd = "#3fa88a88"; }
-        else if (bear >= 5 && bear > bull && !mtfBull) { verdict = "TANDAV v2 SELL ▼"; vCol = "#f28a8a"; vBg = "#2a1719"; vBd = "#e0525288"; }
-        else if (bull >= 4 && bull > bear) { verdict = "WATCH BUY"; vCol = "#6fd1b4"; }
-        else if (bear >= 4 && bear > bull) { verdict = "WATCH SELL"; vCol = "#f28a8a"; }
-
-        const minPct = isMCX ? 0.0030 : 0.0020;
-        const maxPct = isMCX ? 0.0085 : 0.0042;
-        const risk = Math.min(ltp * maxPct, Math.max(ltp * minPct, (atr || ltp * 0.0025) * (regime === "HIGH" ? 1.55 : 1.35)));
-        const isBuy = dir >= 0;
-        const entryPx = ltp;
-        const slPx = isBuy ? entryPx - risk : entryPx + risk;
-        const tpPx = isBuy ? entryPx + risk * rr : entryPx - risk * rr;
-        const showBox = Boolean(document.getElementById("tandav-show-box") && document.getElementById("tandav-show-box").checked);
-
-        // Draw Canvas Chart
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const W = Math.max(300, canvas.clientWidth || 360);
-        const H = 260;
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        const ctx = canvas.getContext("2d");
-        ctx.scale(dpr, dpr);
-        ctx.fillStyle = "#111418";
-        ctx.fillRect(0, 0, W, H);
-
-        const padL = 8, padR = 58, padT = 16, padB = 22;
-        const plotW = W - padL - padR;
-        const plotH = H - padT - padB;
-
-        let lo = Math.min(...view.map((b) => Number(b[3])));
-        let hi = Math.max(...view.map((b) => Number(b[2])));
-        if (showBox) {
-          lo = Math.min(lo, slPx, tpPx);
-          hi = Math.max(hi, slPx, tpPx);
-        }
-        const span = Math.max(1e-6, hi - lo);
-        lo -= span * 0.06;
-        hi += span * 0.06;
-        const yOf = (p) => padT + ((hi - p) / (hi - lo)) * plotH;
-
-        // Horizontal grid + right-axis price ticks
-        ctx.strokeStyle = "#1e232b";
-        ctx.lineWidth = 1;
-        ctx.fillStyle = "#8a8377";
-        ctx.font = "10px monospace";
-        ctx.textAlign = "left";
-        for (let g = 0; g <= 4; g++) {
-          const pv = hi - (g / 4) * (hi - lo);
-          const gy = yOf(pv);
-          ctx.beginPath();
-          ctx.moveTo(padL, gy);
-          ctx.lineTo(W - padR, gy);
-          ctx.stroke();
-          ctx.fillText(tandavFmtPx(pv), W - padR + 4, gy + 3);
-        }
-
-        const totalSlots = view.length + (showBox ? 10 : 1);
-        const stepX = plotW / totalSlots;
-        const xOf = (i) => padL + i * stepX + stepX * 0.5;
-
-        // Order Block zones
-        for (const ob of obs) {
-          const x1 = xOf(ob.idx) - stepX * 0.4;
-          const x2 = W - padR;
-          const y1 = yOf(ob.high), y2 = yOf(ob.low);
-          ctx.fillStyle = ob.dir === 1 ? "rgba(63,168,138,0.14)" : "rgba(224,82,82,0.14)";
-          ctx.fillRect(x1, y1, Math.max(6, x2 - x1), Math.max(2, y2 - y1));
-          ctx.strokeStyle = ob.dir === 1 ? "rgba(63,168,138,0.45)" : "rgba(224,82,82,0.45)";
-          ctx.strokeRect(x1, y1, Math.max(6, x2 - x1), Math.max(2, y2 - y1));
-        }
-
-        // Candles
-        const cw = Math.max(2, Math.min(8, stepX * 0.65));
-        for (let i = 0; i < view.length; i++) {
-          const o = Number(view[i][1]), h = Number(view[i][2]), l = Number(view[i][3]), c = Number(view[i][4]);
-          const x = xOf(i);
-          const col = c >= o ? "#3fa88a" : "#e05252";
-          ctx.strokeStyle = col;
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(x, yOf(h));
-          ctx.lineTo(x, yOf(l));
-          ctx.stroke();
-          const top = yOf(Math.max(o, c)), bot = yOf(Math.min(o, c));
-          ctx.fillStyle = col;
-          ctx.fillRect(x - cw / 2, top, cw, Math.max(1.5, bot - top));
-        }
-
-        // Plot ALMA / EMA20 / DEMA20
-        const plotLine = (arr, col, lw) => {
-          ctx.strokeStyle = col;
-          ctx.lineWidth = lw;
-          ctx.beginPath();
-          arr.forEach((v, i) => {
-            const x = xOf(i), y = yOf(v);
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          });
-          ctx.stroke();
+        const fmtN = (v) => {
+          if (s && typeof s.fmtStr === "function") return s.fmtStr(v);
+          const n = Number(v);
+          if (!Number.isFinite(n)) return "—";
+          if (Math.abs(n) >= 1e5) return (n / 1e5).toFixed(2) + "L";
+          if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + "K";
+          return String(Math.round(n));
         };
-        plotLine(emaV, "rgba(111,209,180,0.85)", 1.2);
-        plotLine(demaV, "rgba(155,135,245,0.85)", 1.2);
-        plotLine(almaV, "#f2c464", 1.8);
 
-        // Liquidity Trap markers
-        for (const tr of traps) {
-          const x = xOf(tr.idx);
-          const y = tr.dir === 1 ? yOf(tr.price) + 9 : yOf(tr.price) - 9;
-          ctx.fillStyle = "#f2c464";
-          ctx.beginPath();
-          if (tr.dir === 1) {
-            ctx.moveTo(x, y - 5); ctx.lineTo(x - 4, y + 3); ctx.lineTo(x + 4, y + 3);
-          } else {
-            ctx.moveTo(x, y + 5); ctx.lineTo(x - 4, y - 3); ctx.lineTo(x + 4, y - 3);
+        // 1. Spot
+        const spotHtml = s && s.spotNum != null
+          ? `<b style="color:#e7e2d8;">${Number(s.spotNum).toFixed(2)}</b>${s.spotPctChg != null ? ` <span style="color:${s.spotPctChg >= 0 ? "#3fa88a" : "#e05252"};font-weight:700;">(${s.spotPctChg >= 0 ? "+" : ""}${s.spotPctChg.toFixed(2)}%)</span>` : ""}`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // 2. PCR (OI) & PCR (Vol)
+        const pcrHtml = s && s.winPCR != null
+          ? `OI <b style="color:${s.winPCR >= 1 ? "#3fa88a" : "#e05252"};">${s.winPCR.toFixed(2)}</b> · Vol <b style="color:${s.pcrVol != null ? (s.pcrVol >= 1 ? "#6fd1b4" : "#f28a8a") : "#8a8377"};">${s.pcrVol != null ? s.pcrVol.toFixed(2) : "—"}</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // 3. India VIX with ±
+        const vixHtml = s && s.vix != null
+          ? `<b style="color:#c9a15a;">${s.vix.toFixed(2)}</b>${s.vixChg != null ? ` <span style="color:${s.vixChg >= 0 ? "#e05252" : "#3fa88a"};font-weight:700;">(${s.vixChg >= 0 ? "+" : ""}${s.vixChg.toFixed(2)}%)</span>` : ""}`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // 4. Positional & Intraday Trend
+        const trendHtml = s && s.posTrend != null && s.intraTrend != null
+          ? `Pos <b style="color:${s.posTrend >= 0 ? "#3fa88a" : "#e05252"};">${s.posTrend >= 0 ? "BULL" : "BEAR"} (${s.posTrend >= 0 ? "+" : ""}${fmtN(s.posTrend)})</b> · Intra <b style="color:${s.intraTrend >= 0 ? "#3fa88a" : "#e05252"};">${s.intraTrend >= 0 ? "BULL" : "BEAR"} (${s.intraTrend >= 0 ? "+" : ""}${fmtN(s.intraTrend)})</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // 5. PE / CE Writers
+        const writersHtml = s && s.peWriterPct != null
+          ? `<b style="color:#3fa88a;">PE ${s.peWriterPct}%</b> / <b style="color:#e05252;">CE ${s.ceWriterPct}%</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // 6. Advance / Decline
+        let adHtml = `<span style="color:#8a8377;">—</span>`;
+        let bAlertHtml = `<span style="color:#8a8377;">—</span>`;
+        if (typeof breadthHistory !== "undefined" && breadthHistory.length) {
+          const latest = breadthHistory[breadthHistory.length - 1];
+          const adDiff = latest.ad != null ? latest.ad : (latest.adv - latest.dec);
+          adHtml = `<b style="color:#3fa88a;">Adv ${latest.adv}</b> / <b style="color:#e05252;">Dec ${latest.dec}</b> <span style="color:${adDiff >= 0 ? "#3fa88a" : "#e05252"};">(A-D ${adDiff >= 0 ? "+" : ""}${adDiff})</span>`;
+          // 7. Breadth Alert (ROC)
+          const targetTs = latest.ts - 5 * 60 * 1000;
+          let ref = breadthHistory[0];
+          for (const item of breadthHistory) { if (item.ts <= targetTs) ref = item; }
+          const delta = latest.ad - ref.ad;
+          let bStatus = "NEUTRAL", bCol = "#c9a15a";
+          if (delta >= 4) { bStatus = "BULLISH SHIFT"; bCol = "#3fa88a"; }
+          else if (delta > 0) { bStatus = "MILD BULLISH"; bCol = "#6fd1b4"; }
+          else if (delta <= -4) { bStatus = "BEARISH SHIFT"; bCol = "#e05252"; }
+          else if (delta < 0) { bStatus = "MILD BEARISH"; bCol = "#e0a3a3"; }
+          bAlertHtml = `<b style="color:${bCol};">${bStatus}</b> (${delta >= 0 ? "+" : ""}${delta} Δ)`;
+        } else {
+          const bs = document.getElementById("breadth-summary");
+          if (bs && /Adv\s+\d+/i.test(bs.textContent || "")) adHtml = bs.textContent.trim().slice(0, 60);
+        }
+
+        // 8. Intraday Support / Resistance
+        const srHtml = s && (s.topSup != null || s.topRes != null)
+          ? `Sup <b style="color:#3fa88a;">${s.topSup ?? "—"}</b> · Res <b style="color:#e05252;">${s.topRes ?? "—"}</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+        const srSub = s && (s.dayLow != null || s.dayHigh != null)
+          ? `Day L ${s.dayLow != null ? s.dayLow.toFixed(0) : "—"} – H ${s.dayHigh != null ? s.dayHigh.toFixed(0) : "—"}${s.pivotP != null ? ` · CPR P ${s.pivotP.toFixed(0)}` : ""}`
+          : "";
+
+        // 9. Nearing DEMA / WEMA
+        let maHtml = `<span style="color:#8a8377;">No ±0.4% alert</span>`;
+        if (window.__sparrowMaSummary && window.__sparrowMaSummary.alerts && window.__sparrowMaSummary.alerts.length) {
+          maHtml = `<b style="color:#f2c464;">${window.__sparrowMaSummary.alerts.slice(0, 2).join(" · ")}</b>${window.__sparrowMaSummary.alerts.length > 2 ? ` (+${window.__sparrowMaSummary.alerts.length - 2})` : ""}`;
+        } else {
+          const badge = document.getElementById("index-ma-alert-badge");
+          if (badge && /ALERT:/i.test(badge.textContent || "")) {
+            maHtml = `<b style="color:#f2c464;">${badge.textContent.replace(/^ALERT:\s*/i, "").slice(0, 75)}</b>`;
           }
-          ctx.closePath();
-          ctx.fill();
         }
 
-        // Auto TradingView-style R:R Trade Box (Green Target + Red Hard SL)
-        if (showBox) {
-          const bx1 = xOf(view.length - 1);
-          const bx2 = W - padR - 2;
-          const bw = Math.max(24, bx2 - bx1);
-          const yEnt = yOf(entryPx), yTp = yOf(tpPx), ySl = yOf(slPx);
-
-          // Green Target box
-          ctx.fillStyle = "rgba(63,168,138,0.28)";
-          ctx.fillRect(bx1, Math.min(yEnt, yTp), bw, Math.max(2, Math.abs(yTp - yEnt)));
-          ctx.strokeStyle = "#3fa88a";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(bx1, Math.min(yEnt, yTp), bw, Math.max(2, Math.abs(yTp - yEnt)));
-
-          // Red Stop-Loss box
-          ctx.fillStyle = "rgba(224,82,82,0.28)";
-          ctx.fillRect(bx1, Math.min(yEnt, ySl), bw, Math.max(2, Math.abs(ySl - yEnt)));
-          ctx.strokeStyle = "#e05252";
-          ctx.strokeRect(bx1, Math.min(yEnt, ySl), bw, Math.max(2, Math.abs(ySl - yEnt)));
-
-          // Dashed entry line + R:R pill
-          ctx.setLineDash([3, 3]);
-          ctx.strokeStyle = "#e7e2d8";
-          ctx.beginPath();
-          ctx.moveTo(bx1, yEnt);
-          ctx.lineTo(bx2, yEnt);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.fillStyle = "#161a20";
-          ctx.fillRect(bx1 - 2, yEnt - 8, 52, 16);
-          ctx.strokeStyle = "#c9a15a";
-          ctx.strokeRect(bx1 - 2, yEnt - 8, 52, 16);
-          ctx.fillStyle = "#f2c464";
-          ctx.font = "bold 9px monospace";
-          ctx.fillText(`R:R 1:${rr.toFixed(1)}`, bx1 + 2, yEnt + 3);
+        // 10. Nifty Sector Movers
+        let secHtml = `<span style="color:#8a8377;">—</span>`;
+        let secSub = "";
+        if (typeof sectorQuotesCache !== "undefined" && sectorQuotesCache.length) {
+          const sorted = [...sectorQuotesCache].sort((a, b) => b.pct - a.pct);
+          const up = sorted.filter((x) => x.pct > 0).length;
+          const dn = sorted.filter((x) => x.pct < 0).length;
+          const top = sorted[0], bot = sorted[sorted.length - 1];
+          const sCol = up > dn ? "#3fa88a" : (dn > up ? "#e05252" : "#c9a15a");
+          secHtml = `<b style="color:${sCol};">${up} Green / ${dn} Red</b>`;
+          secSub = `Top: ${top.name.replace(/^Nifty\s+/i, "")} (${top.pct >= 0 ? "+" : ""}${top.pct.toFixed(2)}%) · Lag: ${bot.name.replace(/^Nifty\s+/i, "")} (${bot.pct >= 0 ? "+" : ""}${bot.pct.toFixed(2)}%)`;
         }
 
-        // Bottom time ticks
-        ctx.fillStyle = "#8a8377";
-        ctx.font = "9.5px monospace";
-        ctx.textAlign = "center";
-        const tickIdxs = [0, Math.floor(view.length * 0.33), Math.floor(view.length * 0.66), view.length - 1];
-        for (const ti of tickIdxs) {
-          const dt = new Date(view[ti][0]);
-          const lbl = Number.isFinite(dt.getTime()) ? dt.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
-          ctx.fillText(lbl, xOf(ti), H - 6);
+        // 11. Call / Put Unwinding (±1 ATM)
+        const unHtml = s
+          ? `CE <b style="color:${s.callUnwindTotal < 0 ? "#3fa88a" : "#8a8377"};">${s.callUnwindTotal < 0 ? fmtN(s.callUnwindTotal) : "0"}</b> · PE <b style="color:${s.putUnwindTotal < 0 ? "#e05252" : "#8a8377"};">${s.putUnwindTotal < 0 ? fmtN(s.putUnwindTotal) : "0"}</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+        const unSub = s && (s.callUnwindStrikes?.length || s.putUnwindStrikes?.length)
+          ? [s.callUnwindStrikes?.[0] ? `CE ${s.callUnwindStrikes[0]}` : "", s.putUnwindStrikes?.[0] ? `PE ${s.putUnwindStrikes[0]}` : ""].filter(Boolean).join(" · ")
+          : "";
+
+        // 12. Call / Put Adding (±1 ATM)
+        const addHtml = s
+          ? `CE <b style="color:#e05252;">+${fmtN(s.callAddTotal)}</b> · PE <b style="color:#3fa88a;">+${fmtN(s.putAddTotal)}</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // 13. IV of Strike Price (ATM)
+        const ivHtml = s && (s.callIV != null || s.putIV != null || s.atmIV != null)
+          ? `${s.atmStrike ? `<span style="color:#8a8377;">${s.atmStrike}</span> ` : ""}CE <b style="color:#e7e2d8;">${s.callIV != null ? s.callIV.toFixed(1) : "—"}</b> · PE <b style="color:#e7e2d8;">${s.putIV != null ? s.putIV.toFixed(1) : "—"}</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+        const ivSub = s && s.atmIV != null ? `ATM Avg IV: ${s.atmIV.toFixed(2)}%` : "";
+
+        // Bonus High-Value Rows
+        const stHtml = s && s.st5m
+          ? `<b style="color:${s.st5m === "Bullish" ? "#3fa88a" : "#e05252"};">${s.st5m}${s.st5mLevel != null ? ` (${s.st5mLevel.toFixed(0)})` : ""}</b> · RSI <b style="color:#e7e2d8;">${s.rsi5m != null ? s.rsi5m.toFixed(1) : "—"}</b>`
+          : `<span style="color:#8a8377;">—</span>`;
+        const mpHtml = s && (s.mp != null || s.synthFut != null)
+          ? `MP <b style="color:#c9a15a;">${s.mp ?? "—"}</b>${s.synthFut != null ? ` · Synth <b>${s.synthFut.toFixed(0)}</b>` : ""}${s.straddle != null ? ` · Strd <b>₹${s.straddle.toFixed(0)}</b>` : ""}`
+          : `<span style="color:#8a8377;">—</span>`;
+
+        // Verdict pill
+        if (pill && s) {
+          const leanLbl = s.intradayLean ? s.intradayLean.label : (s.sentiment ? s.sentiment.label : "Neutral");
+          const leanCol = s.intradayLean ? s.intradayLean.color : (s.sentiment ? s.sentiment.color : "#8a8377");
+          pill.textContent = leanLbl.toUpperCase();
+          pill.style.color = leanCol;
+          pill.style.borderColor = leanCol + "88";
+          pill.style.background = leanCol === "#3fa88a" ? "#142620" : (leanCol === "#e05252" ? "#2a1719" : "#262117");
         }
+        if (tsEl && s && s.ts) tsEl.textContent = s.ts;
 
-        // Update Verdict Pill
-        const vp = document.getElementById("tandav-verdict-pill");
-        if (vp) { vp.textContent = verdict; vp.style.color = vCol; vp.style.background = vBg; vp.style.borderColor = vBd; }
+        tbody.innerHTML = [
+          row("1. Spot Price", spotHtml),
+          row("2. PCR (OI / Vol)", pcrHtml),
+          row("3. India VIX (±)", vixHtml),
+          row("4. Pos. / Intra Trend", trendHtml),
+          row("5. PE / CE Writers", writersHtml),
+          row("6. Advance / Decline", adHtml),
+          row("7. Breadth Alert", bAlertHtml),
+          row("8. Intraday S / R", srHtml, srSub),
+          row("9. Near DEMA / WEMA", maHtml),
+          row("10. Sector Movers", secHtml, secSub),
+          row("11. Call / Put Unwind", unHtml, unSub),
+          row("12. Call / Put Adding", addHtml),
+          row("13. Strike IV (ATM)", ivHtml, ivSub),
+          row("14. SuperTrend / RSI", stHtml),
+          row("15. MaxPain / Straddle", mpHtml),
+        ].join("");
+      };
 
-        // Renko SVG strip
-        const strip = document.getElementById("tandav-renko-strip");
-        if (strip && renko && renko.bricks.length) {
-          const tail = renko.bricks.slice(-20);
-          const RW = 440, RH = 38;
-          const rbw = Math.min(18, Math.floor((RW - 20) / Math.max(1, tail.length)) - 3);
-          let yLv = 18;
-          const ys = [yLv];
-          for (let i = 1; i < tail.length; i++) { yLv += tail[i].dir === 1 ? -2.2 : 2.2; ys.push(yLv); }
-          const minY = Math.min(...ys), maxY = Math.max(...ys), spanY = Math.max(1, maxY - minY);
-          const rects = tail.map((b, i) => {
-            const x = 10 + i * (rbw + 3);
-            const y = 5 + ((ys[i] - minY) / spanY) * (RH - 20);
-            return `<rect x="${x}" y="${y.toFixed(1)}" width="${rbw}" height="12" rx="2" fill="${b.dir === 1 ? "#3fa88a" : "#e05252"}" opacity="${i === tail.length - 1 ? 1 : 0.85}"/>`;
-          }).join("");
-          strip.innerHTML = `<svg viewBox="0 0 ${RW} ${RH}" width="100%" height="38" style="display:block;">${rects}</svg>`;
-        }
-
-        // Metric Grid
-        const cell = (k, v, sub, col = "#e7e2d8") =>
-          `<div style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:9px 10px;">
-            <div class="mono" style="font-size:9.5px;color:#8a8377;text-transform:uppercase;">${k}</div>
-            <div class="mono" style="font-size:12px;font-weight:700;color:${col};margin-top:3px;">${v}</div>
-            <div class="mono" style="font-size:9.5px;color:#8a8377;margin-top:2px;">${sub}</div>
-          </div>`;
-
-        const grid = document.getElementById("tandav-grid");
-        if (grid) {
-          grid.innerHTML = [
-            cell("Renko (Non-Repaint)", renko ? `${renko.dir === 1 ? "GREEN ▲" : (renko.dir === -1 ? "RED ▼" : "FLAT")} (${renko.streak})` : "--", renko ? `Brick ${tandavFmtPx(renko.brick)} · Flip @ ${tandavFmtPx(renko.flipPrice)}` : "--", renko && renko.dir === 1 ? "#6fd1b4" : (renko && renko.dir === -1 ? "#f28a8a" : "#e7e2d8")),
-            cell("ALMA(9) / EMA20", `${tandavFmtPx(almaNow)} / ${tandavFmtPx(emaNow)}`, `DEMA20: ${tandavFmtPx(demaNow)}`, almaUp ? "#6fd1b4" : (almaDn ? "#f28a8a" : "#f2c464")),
-            cell(`${tandavState.tf} ORB`, ltp > orbH ? "BREAKOUT ▲" : (ltp < orbL ? "BREAKDOWN ▼" : "INSIDE"), `H: ${tandavFmtPx(orbH)} · L: ${tandavFmtPx(orbL)}`, ltp > orbH ? "#6fd1b4" : (ltp < orbL ? "#f28a8a" : "#f2c464")),
-            cell("Demand OB", lastBullOB ? `${tandavFmtPx(lastBullOB.low)}–${tandavFmtPx(lastBullOB.high)}` : "None nearby", "Institutional buy zone", "#6fd1b4"),
-            cell("Supply OB", lastBearOB ? `${tandavFmtPx(lastBearOB.low)}–${tandavFmtPx(lastBearOB.high)}` : "None nearby", "Institutional sell zone", "#f28a8a"),
-            cell("Last Trap / Sweep", lastTrap ? (lastTrap.dir === 1 ? "BULL TRAP ▲" : "BEAR TRAP ▼") : "None recent", lastTrap ? `@ ${tandavFmtPx(lastTrap.price)}` : "No stop-hunt sweep", "#f2c464"),
-            cell("MTF Trend (15m)", mtfLbl, `Score: Bull ${bull} / Bear ${bear}`, mtfBull ? "#6fd1b4" : "#f28a8a"),
-            cell("Volume Expansion", volLbl, "Min 1.25× 20-bar avg", volOk ? "#6fd1b4" : "#f2c464"),
-            cell("Session / Regime", `${sessLbl}`, `${regime} ATR (${atrPct.toFixed(2)}%) · 1:${rr.toFixed(1)}`, sessOk ? "#6fd1b4" : "#f2c464"),
-          ].join("");
-        }
-
-        const plan = document.getElementById("tandav-plan");
-        if (plan) {
-          const slPct = (Math.abs(entryPx - slPx) / entryPx * 100).toFixed(2);
-          const tpPct = (Math.abs(tpPx - entryPx) / entryPx * 100).toFixed(2);
-          plan.innerHTML = `<b style="color:${isBuy ? "#6fd1b4" : "#f28a8a"};">${verdict}</b> (${tandavState.label} · ${tandavState.tf}) · Entry: <b>${tandavFmtPx(entryPx)}</b> · Hard SL: <b style="color:#f28a8a;">${tandavFmtPx(slPx)}</b> (${slPct}%) · Target (1:${rr.toFixed(1)}): <b style="color:#6fd1b4;">${tandavFmtPx(tpPx)}</b> (${tpPct}%)`;
-        }
-
-        if (statusEl) {
-          statusEl.textContent = `Loaded ${bars.length} ${tandavState.tf} bars for ${tandavState.label} · Latest session: ${lastDay || "--"} (Hard SL enforced, no averaging down).`;
-        }
-      }
-
-      async function tandavLoad() {
-        const sym = (document.getElementById("tandav-symbol") || {}).value || "NIFTY";
-        const tf = (document.getElementById("tandav-tf") || {}).value || "5m";
-        const rr = Number((document.getElementById("tandav-rr") || {}).value || 1.8);
-        const statusEl = document.getElementById("tandav-status");
-        const contractLbl = document.getElementById("tandav-contract-lbl");
-        const headers = tandavAuthHeaders();
-        if (!headers) {
-          if (statusEl) statusEl.textContent = "Activate 7-day trial or paste your Upstox token above first.";
-          return;
-        }
-        if (statusEl) statusEl.textContent = `Loading ${sym} (${tf}) candles…`;
-        try {
-          const info = await tandavResolveInstrument(sym, headers);
-          if (contractLbl) contractLbl.textContent = info.label;
-          const toD = new Date().toISOString().slice(0, 10);
-          const fromD = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
-          const [iResp, hResp] = await Promise.all([
-            fetch(`https://api.upstox.com/v2/historical-candle/intraday/${encodeURIComponent(info.key)}/1minute`, { headers }).catch(() => null),
-            fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(info.key)}/1minute/${toD}/${fromD}`, { headers }).catch(() => null),
-          ]);
-          const iJson = (iResp && iResp.ok) ? await iResp.json().catch(() => ({})) : {};
-          const hJson = (hResp && hResp.ok) ? await hResp.json().catch(() => ({})) : {};
-          const intra1m = ((iJson.data && iJson.data.candles) || []).slice().reverse();
-          const hist1m = ((hJson.data && hJson.data.candles) || []).slice().reverse();
-          const seen = new Set(intra1m.map((c) => c[0]));
-          const combined = [...hist1m.filter((c) => !seen.has(c[0])), ...intra1m]
-            .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-          const bars5m = tandavAgg(combined, 5);
-          if (bars5m.length < 12) {
-            if (statusEl) statusEl.textContent = `No recent candles returned for ${info.label}. Try again during market hours or check Upstox token.`;
-            return;
-          }
-          tandavState = { symbol: sym, label: info.label, key: info.key, bars5m, tf, rr };
-          tandavRender();
-        } catch (err) {
-          if (statusEl) statusEl.textContent = `TANDAV load error: ${err && err.message ? err.message : String(err)}`;
-        }
-      }
-
-      document.getElementById("tandav-load-btn")?.addEventListener("click", tandavLoad);
-      document.getElementById("tandav-tf")?.addEventListener("change", () => {
-        tandavState.tf = document.getElementById("tandav-tf").value;
-        tandavRender();
+      document.getElementById("snap-toggle-btn")?.addEventListener("click", () => {
+        const body = document.getElementById("exec-snapshot-body");
+        const btn = document.getElementById("snap-toggle-btn");
+        if (!body || !btn) return;
+        const hidden = body.style.display === "none";
+        body.style.display = hidden ? "" : "none";
+        btn.textContent = hidden ? "Hide" : "Show";
       });
-      document.getElementById("tandav-rr")?.addEventListener("change", () => {
-        tandavState.rr = Number(document.getElementById("tandav-rr").value || 1.8);
-        tandavRender();
-      });
-      document.getElementById("tandav-show-box")?.addEventListener("change", tandavRender);
-      document.getElementById("tandav-symbol")?.addEventListener("change", () => {
-        if (tandavAuthHeaders()) tandavLoad();
-      });
+
+      setInterval(() => {
+        try { window.renderExecSnapshot(); } catch (_e) {}
+      }, 2000);
 
 </script>
 </body>
