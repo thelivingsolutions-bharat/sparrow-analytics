@@ -317,7 +317,7 @@
     <div id="tandav-desk-card" style="background:#1e232b;border:1px solid #c9a15a88;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <div>
-          <span style="font-size:14px;font-weight:700;color:#e7e2d8;">🔥 TANDAV Desk</span>
+          <span style="font-size:14px;font-weight:700;color:#e7e2d8;">🔥 TANDAV v2 Desk</span>
           <span class="mono" style="font-size:10px;color:#c9a15a;margin-left:6px;padding:2px 7px;border-radius:999px;border:1px solid #c9a15a66;background:#262117;">RENKO · SMC · R:R</span>
           <span id="tandav-verdict-pill" class="mono" style="margin-left:6px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#8a8377;">Idle</span>
         </div>
@@ -2716,6 +2716,62 @@
           ctx.fillRect(cx - bodyW / 2, yTop, bodyW, Math.max(1.5, yBot - yTop));
         });
 
+        // Auto Long-Position Risk/Reward Trade Box on ATM CE / PE (matches TradingView screenshots)
+        if (lastC > 0) {
+          const optEntry = lastC;
+          const optSwLo = Math.min(...recent.slice(-8).map((b) => Number(b[3])));
+          const rawRisk = Math.max(optEntry * 0.08, Math.min(optEntry * 0.22, optEntry - optSwLo));
+          const optSl = Math.max(0.5, optEntry - rawRisk);
+          const optRr = 1.8;
+          const optTp = optEntry + rawRisk * optRr;
+          const slPct = ((optEntry - optSl) / optEntry * 100).toFixed(1);
+          const tpPct = ((optTp - optEntry) / optEntry * 100).toFixed(1);
+
+          const bxW = Math.min(92, Math.max(54, plotW * 0.30));
+          const bx1 = Math.max(padL + 2, W - padR - bxW - 2);
+          const yEnt = Math.min(H - padB - 6, Math.max(padT + 6, yOf(optEntry)));
+          const yTp  = Math.max(padT + 2, Math.min(yEnt - 14, yOf(optTp)));
+          const ySl  = Math.min(H - padB - 2, Math.max(yEnt + 14, yOf(optSl)));
+
+          // Green Target Zone
+          ctx.fillStyle = "rgba(63,168,138,0.24)";
+          ctx.fillRect(bx1, yTp, bxW, yEnt - yTp);
+          ctx.strokeStyle = "rgba(63,168,138,0.75)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx1, yTp, bxW, yEnt - yTp);
+
+          // Red Hard SL Zone
+          ctx.fillStyle = "rgba(224,82,82,0.24)";
+          ctx.fillRect(bx1, yEnt, bxW, ySl - yEnt);
+          ctx.strokeStyle = "rgba(224,82,82,0.75)";
+          ctx.strokeRect(bx1, yEnt, bxW, ySl - yEnt);
+
+          // Dashed Entry Line
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = "#e7e2d8";
+          ctx.beginPath();
+          ctx.moveTo(bx1, yEnt);
+          ctx.lineTo(bx1 + bxW, yEnt);
+          ctx.stroke();
+          ctx.restore();
+
+          // Labels
+          ctx.font = "bold 7.5px monospace";
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#6fd1b4";
+          ctx.fillText(`T ${optTp.toFixed(1)} (+${tpPct}%)`, bx1 + bxW - 3, Math.min(yEnt - 4, yTp + 9));
+          ctx.fillStyle = "#f28a8a";
+          ctx.fillText(`SL ${optSl.toFixed(1)} (-${slPct}%)`, bx1 + bxW - 3, Math.max(yEnt + 11, ySl - 3));
+          ctx.fillStyle = "#161a20";
+          ctx.fillRect(bx1 + 2, yEnt - 6, 46, 12);
+          ctx.strokeStyle = "#c9a15a";
+          ctx.strokeRect(bx1 + 2, yEnt - 6, 46, 12);
+          ctx.fillStyle = "#f2c464";
+          ctx.textAlign = "left";
+          ctx.fillText("R:R 1:1.8", bx1 + 4, yEnt + 3);
+        }
+
         // Time labels
         ctx.fillStyle = "#666b73";
         ctx.font = "9px monospace";
@@ -5084,28 +5140,71 @@
         const orbBar = (lastDay && bars.find((b) => String(b[0] || "").slice(0, 10) === lastDay)) || bars[0];
         const orbH = Number(orbBar[2]), orbL = Number(orbBar[3]);
 
-        // Confluence & Trade Box setup (strictly non-repainting, hard SL)
+        // TANDAV v2 Upgrades: 15m MTF EMA50 + Volume Expansion + IST Session/Chop Guard + ATR% Volatility Regime
+        const bars15m = tandavAgg(rawBars, 15);
+        const c15 = bars15m.map((b) => Number(b[4]));
+        const e15 = etdCalcEMA(c15, Math.min(50, Math.max(10, c15.length)));
+        const mtfBull = c15.length >= 3 ? c15[c15.length - 1] >= e15[e15.length - 1] : true;
+        const mtfLbl = c15.length >= 3 ? (mtfBull ? "15m BULL ▲" : "15m BEAR ▼") : "N/A";
+
+        // Volume expansion ratio (auto-skips on zero-volume index spot)
+        const vols = view.map((b) => Number(b[5] || 0));
+        const volTail = vols.slice(-21, -1);
+        const avgVol = volTail.length ? (volTail.reduce((a, b) => a + b, 0) / volTail.length) : 0;
+        const lastVol = vols[vols.length - 1] || 0;
+        const hasVol = avgVol > 0;
+        const volRatio = hasVol ? (lastVol / avgVol) : 0;
+        const volOk = !hasVol || volRatio >= 1.25;
+        const volLbl = hasVol ? `${volRatio.toFixed(2)}× (${volOk ? "OK" : "LOW"})` : "INDEX (N/A)";
+
+        // IST Session & Midday Chop Guard
+        const isMCX = Boolean(TANDAV_MCX_QUERY[tandavState.symbol]);
+        const istParts = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).split(":");
+        const istMin = Number(istParts[0] || 0) * 60 + Number(istParts[1] || 0);
+        const istDay = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" })).getDay();
+        const isWeekend = istDay === 0 || istDay === 6;
+        let sessLbl = "CLOSED", sessOk = false;
+        if (!isWeekend) {
+          if (isMCX) {
+            sessOk = istMin >= 545 && istMin <= 1390; // 09:05 - 23:10 IST
+            sessLbl = sessOk ? "MCX ACTIVE" : "MCX CLOSED";
+          } else {
+            if (istMin >= 720 && istMin <= 795) { sessLbl = "MIDDAY CHOP"; sessOk = false; }
+            else if (istMin >= 560 && istMin <= 905) { sessLbl = "NSE ACTIVE"; sessOk = true; }
+            else { sessLbl = "NSE CLOSED"; sessOk = false; }
+          }
+        } else {
+          sessLbl = "WEEKEND (HIST)";
+        }
+
+        // Volatility Regime (ATR% of price) auto-scales Target R:R
+        const atrPct = ltp > 0 && atr ? (atr / ltp) * 100 : 0.2;
+        const regime = atrPct < 0.14 ? "LOW" : (atrPct > 0.36 ? "HIGH" : "NORMAL");
+        const baseRr = Number(tandavState.rr || 1.8);
+        const rr = regime === "LOW" ? Math.max(1.2, Number((baseRr - 0.3).toFixed(1))) : (regime === "HIGH" ? Math.min(3.0, Number((baseRr + 0.4).toFixed(1))) : baseRr);
+
+        // 7-Point TANDAV v2 Confluence Score (strictly non-repainting, hard SL)
         let bull = 0, bear = 0;
         if (renko && renko.dir === 1) bull++; else if (renko && renko.dir === -1) bear++;
         if (almaUp) bull++; else if (almaDn) bear++;
         if (ltp > orbH) bull++; else if (ltp < orbL) bear++;
         if (ltp >= demaNow) bull++; else bear++;
+        if (mtfBull) bull++; else bear++;
+        if (hasVol && volOk) { if (ltp >= Number(view[view.length - 1][1])) bull++; else bear++; }
         if (lastTrap && lastTrap.idx >= view.length - 6) {
           if (lastTrap.dir === 1) bull++; else bear++;
         }
 
         let dir = bull > bear ? 1 : (bear > bull ? -1 : 0);
         let verdict = "WAIT (CHOP)", vCol = "#f2c464", vBg = "#2a2315", vBd = "#c9a15a66";
-        if (bull >= 4 && bull > bear) { verdict = "TANDAV BUY ▲"; vCol = "#6fd1b4"; vBg = "#142620"; vBd = "#3fa88a88"; }
-        else if (bear >= 4 && bear > bull) { verdict = "TANDAV SELL ▼"; vCol = "#f28a8a"; vBg = "#2a1719"; vBd = "#e0525288"; }
-        else if (bull >= 3 && bull > bear) { verdict = "WATCH BUY"; vCol = "#6fd1b4"; }
-        else if (bear >= 3 && bear > bull) { verdict = "WATCH SELL"; vCol = "#f28a8a"; }
+        if (bull >= 5 && bull > bear && mtfBull) { verdict = "TANDAV v2 BUY ▲"; vCol = "#6fd1b4"; vBg = "#142620"; vBd = "#3fa88a88"; }
+        else if (bear >= 5 && bear > bull && !mtfBull) { verdict = "TANDAV v2 SELL ▼"; vCol = "#f28a8a"; vBg = "#2a1719"; vBd = "#e0525288"; }
+        else if (bull >= 4 && bull > bear) { verdict = "WATCH BUY"; vCol = "#6fd1b4"; }
+        else if (bear >= 4 && bear > bull) { verdict = "WATCH SELL"; vCol = "#f28a8a"; }
 
-        const rr = Number(tandavState.rr || 1.8);
-        const isMCX = Boolean(TANDAV_MCX_QUERY[tandavState.symbol]);
         const minPct = isMCX ? 0.0030 : 0.0020;
         const maxPct = isMCX ? 0.0085 : 0.0042;
-        const risk = Math.min(ltp * maxPct, Math.max(ltp * minPct, (atr || ltp * 0.0025) * 1.4));
+        const risk = Math.min(ltp * maxPct, Math.max(ltp * minPct, (atr || ltp * 0.0025) * (regime === "HIGH" ? 1.55 : 1.35)));
         const isBuy = dir >= 0;
         const entryPx = ltp;
         const slPx = isBuy ? entryPx - risk : entryPx + risk;
@@ -5304,6 +5403,9 @@
             cell("Demand OB", lastBullOB ? `${tandavFmtPx(lastBullOB.low)}–${tandavFmtPx(lastBullOB.high)}` : "None nearby", "Institutional buy zone", "#6fd1b4"),
             cell("Supply OB", lastBearOB ? `${tandavFmtPx(lastBearOB.low)}–${tandavFmtPx(lastBearOB.high)}` : "None nearby", "Institutional sell zone", "#f28a8a"),
             cell("Last Trap / Sweep", lastTrap ? (lastTrap.dir === 1 ? "BULL TRAP ▲" : "BEAR TRAP ▼") : "None recent", lastTrap ? `@ ${tandavFmtPx(lastTrap.price)}` : "No stop-hunt sweep", "#f2c464"),
+            cell("MTF Trend (15m)", mtfLbl, `Score: Bull ${bull} / Bear ${bear}`, mtfBull ? "#6fd1b4" : "#f28a8a"),
+            cell("Volume Expansion", volLbl, "Min 1.25× 20-bar avg", volOk ? "#6fd1b4" : "#f2c464"),
+            cell("Session / Regime", `${sessLbl}`, `${regime} ATR (${atrPct.toFixed(2)}%) · 1:${rr.toFixed(1)}`, sessOk ? "#6fd1b4" : "#f2c464"),
           ].join("");
         }
 
