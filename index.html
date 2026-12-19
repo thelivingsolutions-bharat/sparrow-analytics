@@ -4562,7 +4562,8 @@
         }, 300000);
       })();
 
-      renderAll();
+     window.__sparrowOwtExtras = () => owtExtras;
+     renderAll();
     })();
   
       // ---- Standalone Early Trigger Desk Engine (Non-Repainting Renko + ALMA + 9:16/5m ORB + Order Block + CPR Width) ----
@@ -4675,7 +4676,10 @@
 
       function renderEarlyTriggerDesk() {
         const card = document.getElementById("early-trigger-card");
-        if (!card || typeof owtExtras === "undefined") return;
+        const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+if (!card || !_owt) return;
+const bars = Array.isArray(_owt.candles5m) ? _owt.candles5m : [];
+
         const bars = Array.isArray(owtExtras.candles5m) ? owtExtras.candles5m : [];
         if (bars.length < 10) return;
 
@@ -4727,7 +4731,7 @@
         // CPR Width Regime
         const pv = owtExtras.pivotsLive || null;
         let cprLbl = "N/A", cprSub = "No pivot data", cprCol = "#8a8377", cprOk = true;
-        if (pv && pv.pivot > 0 && pv.tc != null && pv.bc != null) {
+        if (pv && (pv.p ?? pv.pivot) > 0 && pv.tc != null && pv.bc != null) {
           const wPct = Math.abs(pv.tc - pv.bc) / pv.pivot * 100;
           if (wPct < 0.15) { cprLbl = `NARROW (${wPct.toFixed(2)}%)`; cprSub = "Trending Day — Breakouts favored"; cprCol = "#6fd1b4"; }
           else if (wPct <= 0.30) { cprLbl = `NORMAL (${wPct.toFixed(2)}%)`; cprSub = "Balanced — Key levels only"; cprCol = "#f2c464"; }
