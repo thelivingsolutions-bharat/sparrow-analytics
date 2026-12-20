@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v19</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v20</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -355,6 +355,42 @@
         </div>
         <div style="font-size:9.5px;color:#666b73;margin-top:5px;">
           Simulated paper-trading ledger stored locally in browser (1 trade at a time · zero martingale · zero real orders). <b>BT</b> = backtest on loaded 5m bars (conservative SL-first check). <b>LIVE</b> = forward auto paper trade.
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Page Alert Center (Toast + Sound Chime + Custom Price Alerts + Telegram Mirror) -->
+    <div id="inpage-alert-card" style="background:#1e232b;border:1px solid #c9a15a77;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">In-Page Alerts</span>
+          <span id="ipa-count-pill" class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#161a20;border:1px solid #c9a15a66;color:#f2c464;">0 alerts</span>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c8c2b6;background:#161a20;border:1px solid #2b313b;border-radius:6px;padding:3px 6px;cursor:pointer;">
+            <input id="ipa-on-chk" type="checkbox" checked style="accent-color:#3fa88a;" /> Popup
+          </label>
+          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c8c2b6;background:#161a20;border:1px solid #2b313b;border-radius:6px;padding:3px 6px;cursor:pointer;">
+            <input id="ipa-sound-chk" type="checkbox" checked style="accent-color:#c9a15a;" /> Sound
+          </label>
+          <button id="ipa-test-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a66;">Test</button>
+          <button id="ipa-clear-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#e05252;border-color:#e0525255;">Clear</button>
+          <button id="ipa-toggle-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;">Hide</button>
+        </div>
+      </div>
+      <div id="ipa-body">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+          <select id="ipa-cond" class="inp mono" style="font-size:11px;padding:4px 6px;">
+            <option value="ABOVE">Spot ≥</option>
+            <option value="BELOW">Spot ≤</option>
+          </select>
+          <input id="ipa-price" type="number" step="0.5" placeholder="Target price" class="inp mono" style="width:110px;font-size:11px;padding:4px 7px;" />
+          <input id="ipa-note" type="text" placeholder="Note (e.g. Breakout CE)" class="inp mono" style="flex:1;min-width:110px;font-size:11px;padding:4px 7px;" />
+          <button id="ipa-add-btn" type="button" style="background:#c9a15a;color:#111418;border:none;border-radius:6px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer;">+ Add Alert</button>
+        </div>
+        <div id="ipa-rules-list" class="mono" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px;font-size:10.5px;"></div>
+        <div id="ipa-log-list" class="mono" style="max-height:135px;overflow-y:auto;background:#161a20;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;font-size:10.5px;color:#8a8377;">
+          No alerts yet. Fires automatically on custom price hits, Paper Trade entries/exits, Breadth ROC shifts &amp; DEMA/WEMA proximity (Telegram remains active in parallel).
         </div>
       </div>
     </div>
@@ -1033,6 +1069,12 @@
       }
 
       async function sendTelegramAlert(message) {
+        try {
+          if (typeof window.pushInPageAlert === "function") {
+            const plain = String(message || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+            window.pushInPageAlert("Alert", plain.slice(0, 180), "info", false);
+          }
+        } catch (_e) {}
         const token = el("tg-token").value.trim();
         const chatId = el("tg-chat-id").value.trim();
         if (!token || !chatId) {
@@ -1098,6 +1140,13 @@
         `;
 
         try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
+        if (Math.abs(delta) >= 4) {
+          const ipMsg = `Breadth ${status}: A-D ${delta >= 0 ? "+" : ""}${delta} in ${mins}m (Adv ${latest.adv} / Dec ${latest.dec})`;
+          if (ipMsg !== window.__lastIpRocSig) {
+            window.__lastIpRocSig = ipMsg;
+            try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert("Breadth ROC", ipMsg, delta > 0 ? "bull" : "bear", false); } catch (_e) {}
+          }
+        }
         if (el("tg-auto").checked && Math.abs(delta) >= 4) {
           const msg = `<b>BREADTH ROC ALERT</b>\nTime: ${latest.timeLabel}\n${mins}m ago (${ref.timeLabel}): Adv ${ref.adv} | Dec ${ref.dec} | A-D ${ref.ad}\nNow (${latest.timeLabel}): Adv ${latest.adv} | Dec ${latest.dec} | A-D ${latest.ad}\nA-D Change: ${delta >= 0 ? "+" : ""}${delta}\nMomentum: ${momentum}\nStatus: ${status}`;
           if (msg !== lastRocSig) {
@@ -1603,6 +1652,13 @@
               el("index-ma-alert-badge").style.color = alerts.length ? "#f2c464" : "#8a8377";
               window.__sparrowMaSummary = { alerts: [...alerts], nearCount: alerts.length, maRows: maRows.map((m) => ({ p: m.p, dema: m.dema, wema: m.wema, demaNear: m.demaNear, wemaNear: m.wemaNear })) };
               try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
+              if (alerts.length) {
+                const ipMa = `${instLabel} (${curPrice}): ${alerts.join(" · ")}`;
+                if (ipMa !== window.__lastIpMaSig) {
+                  window.__lastIpMaSig = ipMa;
+                  try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert("DEMA / WEMA Proximity", ipMa, "warn", false); } catch (_e) {}
+                }
+              }
               if (el("tg-auto").checked && alerts.length) {
                 const maMsg = `<b>${instLabel} DEMA/WEMA Alert</b> (Spot: ${curPrice})\n• ${alerts.join("\n• ")}`;
                 if (maMsg !== lastMaSig) {
@@ -4911,6 +4967,7 @@
       window.__sparrowOwtExtras = () => owtExtras;
       window.__sparrowBreadth = () => (typeof breadthHistory !== "undefined" ? breadthHistory : []);
       window.__sparrowSectors = () => (typeof sectorQuotesCache !== "undefined" ? sectorQuotesCache : []);
+      window.__sparrowSendTelegram = (msg) => { try { if (el("tg-auto")?.checked) return sendTelegramAlert(msg); } catch (_e) {} };
       try { renderAll(); } catch (_bootErr) { console.error('renderAll boot error:', _bootErr); }
     })();
   
@@ -5799,6 +5856,7 @@
             const rawPts = state.open.side === "BUY" ? (exitPx - state.open.entry) : (state.open.entry - exitPx);
             const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
             state.trades.push({ ...state.open, exitTime: tsDisp, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
+            try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper Exit (${reason})`, `${state.open.sym} ${state.open.side} closed @ ${exitPx.toFixed(1)} · ${netPts >= 0 ? "+" : ""}${netPts.toFixed(1)} pts`, netPts >= 0 ? "bull" : "bear", true); } catch (_e) {}
             state.open = null;
             changed = true;
           }
@@ -5810,6 +5868,7 @@
           const sl = side === "BUY" ? (c - risk) : (c + risk);
           const tp = side === "BUY" ? (c + risk * 1.8) : (c - risk * 1.8);
           state.open = { src: "LIVE", time: tsDisp, sym: ptGetSym(), side, entry: c, sl, tp, qty: ptGetQty() };
+          try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${side}`, `${ptGetSym()} ${side} @ ${c.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, side === "BUY" ? "bull" : "bear", true); } catch (_e) {}
           state.lastBarTs = barTs;
           changed = true;
         }
@@ -6109,11 +6168,183 @@
         });
       })();
 
+      // ---- In-Page Alert Center Engine (Toast + Web Audio Chime + Custom Price Alerts + Telegram Mirror) ----
+      (function initInPageAlerts() {
+        const RULES_KEY = "sparrow_price_alerts_v1";
+        const LOG_KEY = "sparrow_alert_log_v1";
+
+        const toastWrap = document.createElement("div");
+        toastWrap.id = "ipa-toast-stack";
+        toastWrap.style.cssText = "position:fixed;top:14px;right:12px;left:12px;max-width:420px;margin:0 auto;z-index:99998;display:flex;flex-direction:column;gap:6px;pointer-events:none;";
+        document.body.appendChild(toastWrap);
+
+        function playChime(level) {
+          if (!document.getElementById("ipa-sound-chk")?.checked) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            const ctx = new AC();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(level === "bear" ? 520 : (level === "bull" ? 880 : 680), ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(level === "bear" ? 390 : 1040, ctx.currentTime + 0.14);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(); osc.stop(ctx.currentTime + 0.23);
+          } catch (_e) {}
+        }
+
+        function loadRules() {
+          try { const r = localStorage.getItem(RULES_KEY); return r ? JSON.parse(r) : []; } catch (_e) { return []; }
+        }
+        function saveRules(list) {
+          try { localStorage.setItem(RULES_KEY, JSON.stringify(list)); } catch (_e) {}
+        }
+        function loadLog() {
+          try { const r = localStorage.getItem(LOG_KEY); return r ? JSON.parse(r) : []; } catch (_e) { return []; }
+        }
+        function saveLog(list) {
+          try { localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(0, 40))); } catch (_e) {}
+        }
+
+        function renderRules() {
+          const box = document.getElementById("ipa-rules-list");
+          if (!box) return;
+          const rules = loadRules();
+          if (!rules.length) { box.innerHTML = ""; return; }
+          box.innerHTML = rules.map((r, idx) =>
+            `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:999px;background:#161a20;border:1px solid ${r.cond === "ABOVE" ? "#3fa88a77" : "#e0525277"};color:#e7e2d8;">
+              <b style="color:${r.cond === "ABOVE" ? "#6fd1b4" : "#f28a8a"};">${r.sym} ${r.cond === "ABOVE" ? "≥" : "≤"} ${r.price}</b>${r.note ? ` · ${r.note}` : ""}
+              <button type="button" data-del-rule="${idx}" style="background:none;border:none;color:#8a8377;cursor:pointer;font-size:11px;padding:0 2px;">×</button>
+            </span>`
+          ).join("");
+          box.querySelectorAll("[data-del-rule]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const list = loadRules();
+              list.splice(Number(btn.getAttribute("data-del-rule")), 1);
+              saveRules(list);
+              renderRules();
+            });
+          });
+        }
+
+        function renderLog() {
+          const box = document.getElementById("ipa-log-list");
+          const pill = document.getElementById("ipa-count-pill");
+          const log = loadLog();
+          if (pill) pill.textContent = `${log.length} alert${log.length === 1 ? "" : "s"}`;
+          if (!box) return;
+          if (!log.length) {
+            box.innerHTML = `No alerts yet. Fires automatically on custom price hits, Paper Trade entries/exits, Breadth ROC shifts &amp; DEMA/WEMA proximity (Telegram remains active in parallel).`;
+            return;
+          }
+          box.innerHTML = log.map((item) => {
+            const col = item.level === "bull" ? "#6fd1b4" : (item.level === "bear" ? "#f28a8a" : (item.level === "warn" ? "#f2c464" : "#5fa8e8"));
+            return `<div style="padding:4px 0;border-bottom:1px solid #262c36;color:#e7e2d8;">
+              <span style="color:#666b73;">[${item.ts}]</span> <b style="color:${col};">${item.title}:</b> ${item.body}
+            </div>`;
+          }).join("");
+        }
+
+        window.pushInPageAlert = function pushInPageAlert(title, body, level = "info", forwardToTelegram = false) {
+          const ts = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+          const log = loadLog();
+          // Deduplicate identical consecutive alerts within 5s
+          if (log.length && log[0].title === title && log[0].body === body && (Date.now() - (log[0].epoch || 0)) < 5000) return;
+          log.unshift({ ts, epoch: Date.now(), title, body, level });
+          saveLog(log);
+          renderLog();
+
+          if (document.getElementById("ipa-on-chk")?.checked) {
+            playChime(level);
+            const col = level === "bull" ? "#3fa88a" : (level === "bear" ? "#e05252" : (level === "warn" ? "#c9a15a" : "#5fa8e8"));
+            const toast = document.createElement("div");
+            toast.className = "mono";
+            toast.style.cssText = `pointer-events:auto;background:rgba(18,22,28,0.97);border:1px solid ${col};border-left:4px solid ${col};border-radius:8px;padding:8px 10px;font-size:11px;color:#e7e2d8;box-shadow:0 6px 20px rgba(0,0,0,0.6);display:flex;justify-content:space-between;gap:8px;align-items:flex-start;`;
+            toast.innerHTML = `<div><b style="color:${col};">${title}</b> <span style="font-size:9.5px;color:#8a8377;">${ts}</span><div style="margin-top:2px;color:#d6d0c4;">${body}</div></div><button type="button" style="background:none;border:none;color:#8a8377;cursor:pointer;font-size:13px;line-height:1;">×</button>`;
+            toast.querySelector("button").addEventListener("click", () => toast.remove());
+            toastWrap.appendChild(toast);
+            setTimeout(() => { try { toast.remove(); } catch (_e) {} }, 7000);
+          }
+
+          if (forwardToTelegram && typeof window.__sparrowSendTelegram === "function") {
+            window.__sparrowSendTelegram(`<b>${title}</b>\n${body}`);
+          }
+        };
+
+        // Check custom price alerts against live Spot every 2s
+        function checkPriceAlerts() {
+          const s = window.__sparrowSnapshot;
+          if (!s || s.spotNum == null) return;
+          const spot = Number(s.spotNum);
+          const sym = (s.symbolLabel || "INDEX").toUpperCase();
+          const rules = loadRules();
+          if (!rules.length) return;
+          const remaining = [];
+          let triggered = false;
+          for (const r of rules) {
+            const symMatch = !r.sym || sym.includes(r.sym.toUpperCase()) || r.sym.toUpperCase().includes(sym);
+            const hit = symMatch && ((r.cond === "ABOVE" && spot >= r.price) || (r.cond === "BELOW" && spot <= r.price));
+            if (hit) {
+              triggered = true;
+              const txt = `${r.sym} hit ${spot.toFixed(1)} (${r.cond === "ABOVE" ? "≥" : "≤"} ${r.price})${r.note ? " — " + r.note : ""}`;
+              window.pushInPageAlert("Price Alert Hit", txt, r.cond === "ABOVE" ? "bull" : "bear", true);
+            } else {
+              remaining.push(r);
+            }
+          }
+          if (triggered) {
+            saveRules(remaining);
+            renderRules();
+          }
+        }
+
+        document.getElementById("ipa-add-btn")?.addEventListener("click", () => {
+          const cond = document.getElementById("ipa-cond")?.value || "ABOVE";
+          const price = Number(document.getElementById("ipa-price")?.value);
+          const note = (document.getElementById("ipa-note")?.value || "").trim().slice(0, 40);
+          if (!Number.isFinite(price) || price <= 0) {
+            alert("Enter a valid target price first.");
+            return;
+          }
+          const sym = (document.getElementById("upstox-symbol")?.selectedOptions?.[0]?.text || "NIFTY").replace(/\s*\(.*\)/, "").trim();
+          const rules = loadRules();
+          rules.push({ sym, cond, price, note });
+          saveRules(rules);
+          document.getElementById("ipa-price").value = "";
+          document.getElementById("ipa-note").value = "";
+          renderRules();
+          window.pushInPageAlert("Price Alert Set", `${sym} ${cond === "ABOVE" ? "≥" : "≤"} ${price}${note ? " · " + note : ""}`, "info", false);
+        });
+
+        document.getElementById("ipa-test-btn")?.addEventListener("click", () => {
+          window.pushInPageAlert("Sparrow Test Alert", "In-page popup + chime working! (Telegram stays active in parallel when enabled.)", "bull", false);
+        });
+        document.getElementById("ipa-clear-btn")?.addEventListener("click", () => {
+          saveLog([]);
+          renderLog();
+        });
+        document.getElementById("ipa-toggle-btn")?.addEventListener("click", () => {
+          const body = document.getElementById("ipa-body");
+          const btn = document.getElementById("ipa-toggle-btn");
+          if (!body || !btn) return;
+          const hidden = body.style.display === "none";
+          body.style.display = hidden ? "" : "none";
+          btn.textContent = hidden ? "Hide" : "Show";
+        });
+
+        renderRules();
+        renderLog();
+        setInterval(checkPriceAlerts, 2000);
+      })();
+
       // Unregister stale SW caches automatically when v16 boots
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v19") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v20") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
