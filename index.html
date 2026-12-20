@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v18</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v19</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -355,35 +355,6 @@
         </div>
         <div style="font-size:9.5px;color:#666b73;margin-top:5px;">
           Simulated paper-trading ledger stored locally in browser (1 trade at a time · zero martingale · zero real orders). <b>BT</b> = backtest on loaded 5m bars (conservative SL-first check). <b>LIVE</b> = forward auto paper trade.
-        </div>
-      </div>
-    </div>
-
-    <!-- FII / DII Cash & F&O Flow Card (Editable EOD figures persisted in browser) -->
-    <div id="fii-dii-card" style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:13px;font-weight:700;color:#e7e2d8;">FII / DII &amp; F&amp;O Flow</span>
-          <span id="fii-date-pill" class="mono" style="font-size:10px;color:#c9a15a;padding:2px 7px;border-radius:999px;background:#262117;border:1px solid #c9a15a55;">EOD Manual</span>
-        </div>
-        <button id="fii-edit-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#c9a15a;border-color:#c9a15a55;">Edit</button>
-      </div>
-      <div id="fii-display-grid" class="mono" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;font-size:11px;"></div>
-      <div id="fii-edit-form" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed #2b313b;">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;font-size:11px;">
-          <label style="color:#8a8377;">Date Label<input id="fii-in-date" type="text" placeholder="e.g. 17 Dec" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">FII Cash (₹ Cr)<input id="fii-in-fii-cash" type="number" step="1" placeholder="e.g. 1472" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">DII Cash (₹ Cr)<input id="fii-in-dii-cash" type="number" step="1" placeholder="e.g. 1350" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">FII Idx Fut (₹ Cr)<input id="fii-in-idx-fut" type="number" step="1" placeholder="e.g. -415" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">FII Idx Opt (₹ Cr)<input id="fii-in-idx-opt" type="number" step="1" placeholder="e.g. 2593" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">FII Stk Fut (₹ Cr)<input id="fii-in-stk-fut" type="number" step="1" placeholder="e.g. -98" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">FII Stk Opt (₹ Cr)<input id="fii-in-stk-opt" type="number" step="1" placeholder="e.g. -944" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-          <label style="color:#8a8377;">Net Short/Long Contracts<input id="fii-in-net-short" type="number" step="1" placeholder="e.g. -12450" class="inp mono" style="width:100%;margin-top:2px;font-size:11.5px;padding:5px 7px;" /></label>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
-          <button id="fii-save-btn" type="button" style="background:#c9a15a;color:#111418;border:none;border-radius:6px;padding:5px 14px;font-size:11.5px;font-weight:700;cursor:pointer;">Save Flow</button>
-          <button id="fii-clear-btn" type="button" class="btn" style="padding:4px 10px;font-size:11px;color:#e05252;border-color:#e0525255;">Clear</button>
-          <span style="font-size:10px;color:#666b73;">Saved locally in browser · updates Quick Snapshot automatically.</span>
         </div>
       </div>
     </div>
@@ -2475,6 +2446,11 @@
           lo += shift;
         }
         const yOf = (p) => padT + ((hi - p) / (hi - lo)) * plotH;
+        window.__sparrowChartMeta = window.__sparrowChartMeta || {};
+        window.__sparrowChartMeta[overrideCanvasId || "chart-5m-candles"] = {
+          bars, padL, padR, padT, padB, plotW, plotH, hi, lo, W, H,
+          title: chartTimeframe === "15m" ? "15m" : "5m",
+        };
         if (isFs) {
           ctx.fillStyle = "#1b212a";
           ctx.fillRect(W - padR, 0, padR, H);
@@ -2797,6 +2773,11 @@
           pLo = Math.max(0, pLo + shift);
         }
         const yOf = (v) => padT + ((pHi - v) / Math.max(1, pHi - pLo)) * plotH;
+        window.__sparrowChartMeta = window.__sparrowChartMeta || {};
+        window.__sparrowChartMeta[canvasId] = {
+          bars: recent, padL, padR, padT, padB, plotW, plotH, hi: pHi, lo: pLo, W, H,
+          title: canvasId === "chart-atm-ce" ? "ATM CE" : (canvasId === "chart-atm-pe" ? "ATM PE" : (document.getElementById("chart-fs-title")?.textContent || "OPT")),
+        };
         if (isFs) {
           ctx.fillStyle = "#1b212a";
           ctx.fillRect(W - padR, 0, padR, H);
@@ -5200,94 +5181,6 @@
 
 </script>
 <script id="sparrow-v17-widgets">
-      // ---- FII / DII & F&O Participant Flow (localStorage) ----
-      const FII_STORE_KEY = "sparrow_fii_dii_v1";
-      window.getFiiDiiFlow = function getFiiDiiFlow() {
-        try {
-          const raw = localStorage.getItem(FII_STORE_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch (_e) { return null; }
-      };
-      function fmtCr(v) {
-        if (v === null || v === undefined || v === "" || !Number.isFinite(Number(v))) return "—";
-        const n = Number(v);
-        return `${n >= 0 ? "+" : ""}${n.toLocaleString("en-IN")}`;
-      }
-      function colCr(v) {
-        if (v === null || v === undefined || v === "" || !Number.isFinite(Number(v))) return "#8a8377";
-        return Number(v) >= 0 ? "#3fa88a" : "#e05252";
-      }
-      window.renderFiiDiiCard = function renderFiiDiiCard() {
-        const grid = document.getElementById("fii-display-grid");
-        const pill = document.getElementById("fii-date-pill");
-        if (!grid) return;
-        const d = window.getFiiDiiFlow();
-        if (!d) {
-          if (pill) pill.textContent = "Not set";
-          grid.innerHTML = `<div style="grid-column:1/-1;color:#8a8377;font-size:11px;">Tap <b>Edit</b> to enter daily EOD FII/DII Cash, F&amp;O &amp; Net Contract Short/Long (from NSE / CNBC Awaaz). Upstox API does not provide participant-wise FII/DII EOD data directly.</div>`;
-          return;
-        }
-        if (pill) pill.textContent = d.date ? `EOD · ${d.date}` : "EOD Saved";
-        const box = (lbl, val, suffix = " Cr") =>
-          `<div style="background:#161a20;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;">
-            <div style="font-size:9.5px;color:#8a8377;">${lbl}</div>
-            <div style="font-size:12px;font-weight:700;color:${colCr(val)};">${fmtCr(val)}${val !== null && val !== undefined && val !== "" && Number.isFinite(Number(val)) ? suffix : ""}</div>
-          </div>`;
-        grid.innerHTML = [
-          box("FII Cash", d.fiiCash, " Cr"),
-          box("DII Cash", d.diiCash, " Cr"),
-          box("FII Idx Fut", d.idxFut, " Cr"),
-          box("FII Idx Opt", d.idxOpt, " Cr"),
-          box("FII Stk Fut", d.stkFut, " Cr"),
-          box("FII Stk Opt", d.stkOpt, " Cr"),
-          box("Net Contracts", d.netShort, ""),
-        ].join("");
-      };
-      document.getElementById("fii-edit-btn")?.addEventListener("click", () => {
-        const form = document.getElementById("fii-edit-form");
-        if (!form) return;
-        const show = form.classList.contains("hidden");
-        form.classList.toggle("hidden", !show);
-        if (show) {
-          const d = window.getFiiDiiFlow() || {};
-          const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = (v !== undefined && v !== null) ? v : ""; };
-          set("fii-in-date", d.date || "");
-          set("fii-in-fii-cash", d.fiiCash);
-          set("fii-in-dii-cash", d.diiCash);
-          set("fii-in-idx-fut", d.idxFut);
-          set("fii-in-idx-opt", d.idxOpt);
-          set("fii-in-stk-fut", d.stkFut);
-          set("fii-in-stk-opt", d.stkOpt);
-          set("fii-in-net-short", d.netShort);
-        }
-      });
-      document.getElementById("fii-save-btn")?.addEventListener("click", () => {
-        const numOrNull = (id) => {
-          const v = document.getElementById(id)?.value?.trim();
-          return (v === "" || v === undefined) ? null : Number(v);
-        };
-        const payload = {
-          date: (document.getElementById("fii-in-date")?.value || "").trim(),
-          fiiCash: numOrNull("fii-in-fii-cash"),
-          diiCash: numOrNull("fii-in-dii-cash"),
-          idxFut: numOrNull("fii-in-idx-fut"),
-          idxOpt: numOrNull("fii-in-idx-opt"),
-          stkFut: numOrNull("fii-in-stk-fut"),
-          stkOpt: numOrNull("fii-in-stk-opt"),
-          netShort: numOrNull("fii-in-net-short"),
-        };
-        try { localStorage.setItem(FII_STORE_KEY, JSON.stringify(payload)); } catch (_e) {}
-        document.getElementById("fii-edit-form")?.classList.add("hidden");
-        window.renderFiiDiiCard();
-        window.renderExecSnapshot();
-      });
-      document.getElementById("fii-clear-btn")?.addEventListener("click", () => {
-        try { localStorage.removeItem(FII_STORE_KEY); } catch (_e) {}
-        document.getElementById("fii-edit-form")?.classList.add("hidden");
-        window.renderFiiDiiCard();
-        window.renderExecSnapshot();
-      });
-
       // ---- Top Compact Quick Snapshot Table (All Widgets in One Screen + DOM Fallback) ----
       window.renderExecSnapshot = function renderExecSnapshot() {
         const tbody = document.getElementById("exec-snapshot-tbody");
@@ -5301,7 +5194,7 @@
         const pick = (txt, re) => { const m = txt.match(re); return m ? m[1].trim() : null; };
         const hasAnyDom = /Spot:/i.test(owtText) || /LTP/i.test(optSumText);
 
-        if (!s && !hasAnyDom && !window.getFiiDiiFlow()) {
+        if (!s && !hasAnyDom) {
           return;
         }
 
@@ -5428,20 +5321,6 @@
           ? `MP <b style="color:#c9a15a;">${s.mp ?? "—"}</b>${s.synthFut != null ? ` · Synth <b>${s.synthFut.toFixed(0)}</b>` : ""}${s.straddle != null ? ` · Strd <b>₹${s.straddle.toFixed(0)}</b>` : ""}`
           : `<span style="color:#8a8377;">—</span>`;
 
-        const fii = window.getFiiDiiFlow();
-        const fiiCashHtml = fii
-          ? `FII <b style="color:${colCr(fii.fiiCash)};">${fmtCr(fii.fiiCash)}</b> · DII <b style="color:${colCr(fii.diiCash)};">${fmtCr(fii.diiCash)}</b>`
-          : `<span style="color:#8a8377;">Tap Edit below</span>`;
-        const fiiFoHtml = fii
-          ? `IdF <b style="color:${colCr(fii.idxFut)};">${fmtCr(fii.idxFut)}</b> · IdO <b style="color:${colCr(fii.idxOpt)};">${fmtCr(fii.idxOpt)}</b>`
-          : `<span style="color:#8a8377;">—</span>`;
-        const fiiFoSub = fii && (fii.stkFut != null || fii.stkOpt != null)
-          ? `StF ${fmtCr(fii.stkFut)} · StO ${fmtCr(fii.stkOpt)}${fii.date ? ` · ${fii.date}` : ""}`
-          : "";
-        const netShortHtml = fii && fii.netShort != null
-          ? `<b style="color:${colCr(fii.netShort)};">${fmtCr(fii.netShort)} ${fii.netShort < 0 ? "(NET SHORT)" : "(NET LONG)"}</b>`
-          : `<span style="color:#8a8377;">—</span>`;
-
         if (pill && s) {
           const leanLbl = s.intradayLean ? s.intradayLean.label : (s.sentiment ? s.sentiment.label : "Neutral");
           const leanCol = s.intradayLean ? s.intradayLean.color : (s.sentiment ? s.sentiment.color : "#8a8377");
@@ -5473,9 +5352,6 @@
           row("13. Strike IV (ATM)", ivHtml, ivSub),
           row("14. SuperTrend / RSI", stHtml),
           row("15. MaxPain / Straddle", mpHtml),
-          row("16. FII / DII Cash (Cr)", fiiCashHtml),
-          row("17. FII F&amp;O Flow (Cr)", fiiFoHtml, fiiFoSub),
-          row("18. Net Contract Pos.", netShortHtml),
         ].join("");
       };
 
@@ -5488,23 +5364,21 @@
         btn.textContent = hidden ? "Hide" : "Show";
       });
 
-      // ---- Next-Day Game Plan Engine (EOD -> Tomorrow Strategy) ----
+      // ---- Next-Day Game Plan Engine (Realistic Tight Intraday Targets & CPR Levels) ----
       window.__lastNextDayPlanText = "";
       window.renderNextDayPlan = function renderNextDayPlan() {
         const body = document.getElementById("ndp-body");
         const pill = document.getElementById("ndp-bias-pill");
         if (!body) return;
         const s = window.__sparrowSnapshot || null;
-        if (!s || s.spotNum == null) {
-          return;
-        }
-        const fii = (typeof window.getFiiDiiFlow === "function") ? window.getFiiDiiFlow() : null;
+        if (!s || s.spotNum == null) return;
+
         const sym = s.symbolLabel || "INDEX";
         const spot = Number(s.spotNum);
         const f1 = (v) => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(1) : "—";
         const f0 = (v) => (v != null && Number.isFinite(Number(v))) ? Math.round(Number(v)).toString() : "—";
 
-        // 1. Weighted directional score for tomorrow (using latest completed session!)
+        // Weighted directional score from live session data (no manual FII needed)
         let bull = 0, bear = 0;
         const reasons = [];
         if (s.posTrend != null) {
@@ -5516,8 +5390,8 @@
           else if (s.intraTrend < 0) { bear += 1; reasons.push("Intra ΔOI Bearish"); }
         }
         if (s.winPCR != null) {
-          if (s.winPCR >= 1.15) { bull += 1; reasons.push(`PCR ${s.winPCR.toFixed(2)} (Supportive)`); }
-          else if (s.winPCR <= 0.85) { bear += 1; reasons.push(`PCR ${s.winPCR.toFixed(2)} (Call Heavy)`); }
+          if (s.winPCR >= 1.10) { bull += 1; reasons.push(`PCR ${s.winPCR.toFixed(2)} (Supportive)`); }
+          else if (s.winPCR <= 0.90) { bear += 1; reasons.push(`PCR ${s.winPCR.toFixed(2)} (Call Heavy)`); }
         }
         if (s.st5m === "Bullish") { bull += 1; reasons.push("ST 5m Bullish"); }
         else if (s.st5m === "Bearish") { bear += 1; reasons.push("ST 5m Bearish"); }
@@ -5525,26 +5399,13 @@
           if (s.rsi5m >= 58) bull += 0.5;
           else if (s.rsi5m <= 42) bear += 0.5;
         }
-        if (fii) {
-          if (fii.fiiCash != null) {
-            if (fii.fiiCash >= 500) { bull += 1; reasons.push(`FII Cash +${Math.round(fii.fiiCash)}Cr`); }
-            else if (fii.fiiCash <= -500) { bear += 1; reasons.push(`FII Cash ${Math.round(fii.fiiCash)}Cr`); }
-          }
-          if (fii.idxFut != null) {
-            if (fii.idxFut >= 300) { bull += 1; reasons.push("FII IdxFut Long"); }
-            else if (fii.idxFut <= -300) { bear += 1; reasons.push("FII IdxFut Short"); }
-          }
-          if (fii.netShort != null && fii.netShort < -10000) {
-            bear += 0.5; reasons.push("Net Short Heavy");
-          }
-        }
 
         const diff = bull - bear;
         let bias = "RANGE / CHOP", bCol = "#c9a15a", bBg = "#262117";
-        if (diff >= 2.0) { bias = "BULLISH BIAS"; bCol = "#3fa88a"; bBg = "#142620"; }
-        else if (diff >= 0.8) { bias = "MILD BULLISH"; bCol = "#6fd1b4"; bBg = "#142620"; }
-        else if (diff <= -2.0) { bias = "BEARISH BIAS"; bCol = "#e05252"; bBg = "#2a1719"; }
-        else if (diff <= -0.8) { bias = "MILD BEARISH"; bCol = "#f28a8a"; bBg = "#2a1719"; }
+        if (diff >= 1.8) { bias = "BULLISH BIAS"; bCol = "#3fa88a"; bBg = "#142620"; }
+        else if (diff >= 0.7) { bias = "MILD BULLISH"; bCol = "#6fd1b4"; bBg = "#142620"; }
+        else if (diff <= -1.8) { bias = "BEARISH BIAS"; bCol = "#e05252"; bBg = "#2a1719"; }
+        else if (diff <= -0.7) { bias = "MILD BEARISH"; bCol = "#f28a8a"; bBg = "#2a1719"; }
 
         if (pill) {
           pill.textContent = `${sym} · ${bias}`;
@@ -5553,7 +5414,7 @@
           pill.style.background = bBg;
         }
 
-        // 2. CPR character
+        // CPR character
         const tc = s.cprTC != null && s.cprBC != null ? Math.max(s.cprTC, s.cprBC) : s.pivotP;
         const bc = s.cprTC != null && s.cprBC != null ? Math.min(s.cprTC, s.cprBC) : s.pivotP;
         const cw = s.cprWidthPct != null ? s.cprWidthPct : (tc != null && bc != null && spot ? (Math.abs(tc - bc) / spot) * 100 : null);
@@ -5561,30 +5422,44 @@
         if (cw != null) {
           if (cw < 0.20) { cprRegime = `NARROW (${cw.toFixed(2)}%)`; cprNote = "High breakout / trending day potential."; }
           else if (cw <= 0.45) { cprRegime = `AVERAGE (${cw.toFixed(2)}%)`; cprNote = "Normal swing / directional play."; }
-          else { cprRegime = `WIDE (${cw.toFixed(2)}%)`; cprNote = "Sideways / mean-reversion likely — sell edges or wait."; }
+          else { cprRegime = `WIDE (${cw.toFixed(2)}%)`; cprNote = "Sideways / mean-reversion likely — wait for edges."; }
         }
 
-        // 3. Volatility / VIX sizing note
+        // Volatility / VIX sizing note
         let vixNote = "Normal VIX";
         if (s.vix != null) {
-          if (s.vix < 13) vixNote = `Low VIX (${s.vix.toFixed(2)}) — slower swings, avoid chasing far OTM`;
+          if (s.vix < 13) vixNote = `Low VIX (${s.vix.toFixed(2)}) — tighter targets, avoid far OTM`;
           else if (s.vix <= 18) vixNote = `Normal VIX (${s.vix.toFixed(2)}) — standard ATM CE/PE setups`;
           else vixNote = `High VIX (${s.vix.toFixed(2)}) — wide swings, cut qty & respect hard SL`;
         }
 
-        // 4. Implied range & trigger levels
-        const upRange = s.straddle != null ? spot + s.straddle : (s.topRes || s.r1 || spot * 1.006);
-        const dnRange = s.straddle != null ? spot - s.straddle : (s.topSup || s.s1 || spot * 0.994);
+        // Realistic Intraday Expected Range & Tight Targets anchored close to spot
+        // Step 1 ~0.22% (~55 pts on NIFTY, ~180 pts on SENSEX), Step 2 ~0.42% (~105 pts on NIFTY)
+        const baseStep = Math.round(spot * 0.0022);
+        const maxSlDist = Math.round(spot * 0.0022);
+        const minSlDist = Math.round(spot * 0.0014);
 
-        const bullTrig = tc != null ? Math.max(tc, s.pivotP || tc) : (s.topRes || spot * 1.002);
-        const bullSl = bc != null ? bc : (bullTrig - spot * 0.0025);
-        const bullT1 = (s.topRes && s.topRes > bullTrig) ? s.topRes : (s.r1 && s.r1 > bullTrig ? s.r1 : bullTrig + spot * 0.004);
-        const bullT2 = bullT1 + Math.max(spot * 0.003, Math.abs(bullT1 - bullTrig) * 0.7);
+        const expHalf = Math.round(spot * 0.0055);
+        const upRange = Math.min(s.straddle != null ? spot + s.straddle * 0.75 : spot + expHalf, spot + spot * 0.008);
+        const dnRange = Math.max(s.straddle != null ? spot - s.straddle * 0.75 : spot - expHalf, spot - spot * 0.008);
 
-        const bearTrig = bc != null ? Math.min(bc, s.pivotP || bc) : (s.topSup || spot * 0.998);
-        const bearSl = tc != null ? tc : (bearTrig + spot * 0.0025);
-        const bearT1 = (s.topSup && s.topSup < bearTrig) ? s.topSup : (s.s1 && s.s1 < bearTrig ? s.s1 : bearTrig - spot * 0.004);
-        const bearT2 = bearT1 - Math.max(spot * 0.003, Math.abs(bearTrig - bearT1) * 0.7);
+        // Bullish Trigger: TC if within +0.25% of spot, else spot + 0.12%
+        const bullTrig = (tc != null && tc >= spot - spot * 0.0015 && tc <= spot + spot * 0.0030)
+          ? tc : Math.round(spot + spot * 0.0012);
+        const rawBullSl = (bc != null && bc < bullTrig) ? bc : (bullTrig - minSlDist);
+        const bullSl = Math.max(bullTrig - maxSlDist, Math.min(bullTrig - minSlDist, rawBullSl));
+        const bullT1 = (s.topRes && s.topRes > bullTrig + minSlDist && s.topRes <= bullTrig + spot * 0.0035)
+          ? s.topRes : (bullTrig + baseStep);
+        const bullT2 = bullT1 + Math.round(spot * 0.0020);
+
+        // Bearish Trigger: BC if within -0.25% of spot, else spot - 0.12%
+        const bearTrig = (bc != null && bc <= spot + spot * 0.0015 && bc >= spot - spot * 0.0030)
+          ? bc : Math.round(spot - spot * 0.0012);
+        const rawBearSl = (tc != null && tc > bearTrig) ? tc : (bearTrig + minSlDist);
+        const bearSl = Math.min(bearTrig + maxSlDist, Math.max(bearTrig + minSlDist, rawBearSl));
+        const bearT1 = (s.topSup && s.topSup < bearTrig - minSlDist && s.topSup >= bearTrig - spot * 0.0035)
+          ? s.topSup : (bearTrig - baseStep);
+        const bearT2 = bearT1 - Math.round(spot * 0.0020);
 
         const atm = s.atmStrike || Math.round(spot / 50) * 50;
 
@@ -5609,14 +5484,15 @@
           } else {
             gAdvice = `FLAT / INSIDE CPR (${f0(bc)}–${f0(tc)}) — chop zone; wait for clean 15m close outside.`;
           }
-          if (gapBadge) {
-            gapBadge.innerHTML = `<b style="color:${gCol};">${gPts >= 0 ? "+" : ""}${gPts.toFixed(0)} pts (${gPct >= 0 ? "+" : ""}${gPct.toFixed(2)}%)</b>`;
-          }
+          if (gapBadge) gapBadge.innerHTML = `<b style="color:${gCol};">${gPts >= 0 ? "+" : ""}${gPts.toFixed(0)} pts (${gPct >= 0 ? "+" : ""}${gPct.toFixed(2)}%)</b>`;
           gapHtml = `<div style="margin-top:6px;background:#161a20;border:1px solid ${gCol}66;border-radius:7px;padding:6px 9px;color:#e7e2d8;"><b style="color:${gCol};">PRE-MARKET OPEN (${f0(expOpen)}):</b> ${gAdvice}</div>`;
           gapSummary = `PRE-MKT OPEN ${f0(expOpen)} (${gPts >= 0 ? "+" : ""}${gPts.toFixed(0)} pts / ${gPct >= 0 ? "+" : ""}${gPct.toFixed(2)}%): ${gAdvice}`;
         } else if (gapBadge) {
           gapBadge.textContent = "";
         }
+
+        const bT1Pts = Math.round(bullT1 - bullTrig), bT2Pts = Math.round(bullT2 - bullTrig), bSlPts = Math.round(bullTrig - bullSl);
+        const sT1Pts = Math.round(bearTrig - bearT1), sT2Pts = Math.round(bearTrig - bearT2), sSlPts = Math.round(bearSl - bearTrig);
 
         body.innerHTML = `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-bottom:8px;">
@@ -5630,7 +5506,7 @@
               <div style="font-size:9.5px;color:#8a8377;">BC ${f0(bc)} · P ${f0(s.pivotP)} · TC ${f0(tc)}</div>
             </div>
             <div style="background:#161a20;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;">
-              <div style="font-size:9.5px;color:#8a8377;">Implied Range ${s.straddle != null ? "(Straddle)" : "(OI/Pivot)"}</div>
+              <div style="font-size:9.5px;color:#8a8377;">Intraday Range</div>
               <div style="font-weight:700;color:#e7e2d8;">${f0(dnRange)} – ${f0(upRange)}</div>
               <div style="font-size:9.5px;color:#8a8377;">Max Pain: ${s.mp ?? "—"} · Close: ${f1(spot)}</div>
             </div>
@@ -5638,10 +5514,10 @@
 
           <div style="display:grid;grid-template-columns:1fr;gap:6px;">
             <div style="background:#14262088;border:1px solid #3fa88a66;border-radius:7px;padding:7px 9px;">
-              <b style="color:#6fd1b4;">BULLISH PLAN (CE):</b> Sustain 5m/15m close above <b>${f0(bullTrig)}</b>${s.prevH ? ` (watch PDH ${f0(s.prevH)})` : ""} → Buy <b>${atm} CE</b> · T1 <b>${f0(bullT1)}</b> / T2 <b>${f0(bullT2)}</b> · Hard SL <b>${f0(bullSl)}</b>.
+              <b style="color:#6fd1b4;">BULLISH PLAN (CE):</b> Sustain 5m/15m above <b>${f0(bullTrig)}</b> → Buy <b>${atm} CE</b> · T1 <b>${f0(bullT1)}</b> (+${bT1Pts}) / T2 <b>${f0(bullT2)}</b> (+${bT2Pts}) · Hard SL <b>${f0(bullSl)}</b> (-${bSlPts}).
             </div>
             <div style="background:#2a171988;border:1px solid #e0525266;border-radius:7px;padding:7px 9px;">
-              <b style="color:#f28a8a;">BEARISH PLAN (PE):</b> Sustain 5m/15m close below <b>${f0(bearTrig)}</b>${s.prevL ? ` (watch PDL ${f0(s.prevL)})` : ""} → Buy <b>${atm} PE</b> · T1 <b>${f0(bearT1)}</b> / T2 <b>${f0(bearT2)}</b> · Hard SL <b>${f0(bearSl)}</b>.
+              <b style="color:#f28a8a;">BEARISH PLAN (PE):</b> Sustain 5m/15m below <b>${f0(bearTrig)}</b> → Buy <b>${atm} PE</b> · T1 <b>${f0(bearT1)}</b> (-${sT1Pts}) / T2 <b>${f0(bearT2)}</b> (-${sT2Pts}) · Hard SL <b>${f0(bearSl)}</b> (+${sSlPts}).
             </div>
             <div style="background:#26211788;border:1px solid #c9a15a55;border-radius:7px;padding:7px 9px;">
               <b style="color:#f2c464;">NO-TRADE / TRAP RULE:</b> Between <b>${f0(bc)}–${f0(tc)}</b> (CPR zone) = chop. Wait for <b>15m ORB / candle close</b> outside. ${cprNote}
@@ -5659,10 +5535,10 @@
 
         window.__lastNextDayPlanText = [
           `Sparrow Next-Day Game Plan (${sym}) — ${bias}`,
-          `Close: ${f1(spot)} | Implied Range: ${f0(dnRange)}-${f0(upRange)} | Max Pain: ${s.mp ?? "-"}`,
+          `Close: ${f1(spot)} | Intraday Range: ${f0(dnRange)}-${f0(upRange)} | Max Pain: ${s.mp ?? "-"}`,
           `CPR: ${cprRegime} (BC ${f0(bc)} / P ${f0(s.pivotP)} / TC ${f0(tc)})`,
-          `BULLISH: Hold above ${f0(bullTrig)} -> ${atm} CE | T1 ${f0(bullT1)} / T2 ${f0(bullT2)} | SL ${f0(bullSl)}`,
-          `BEARISH: Hold below ${f0(bearTrig)} -> ${atm} PE | T1 ${f0(bearT1)} / T2 ${f0(bearT2)} | SL ${f0(bearSl)}`,
+          `BULLISH: Above ${f0(bullTrig)} -> ${atm} CE | T1 ${f0(bullT1)} (+${bT1Pts}) / T2 ${f0(bullT2)} (+${bT2Pts}) | SL ${f0(bullSl)} (-${bSlPts})`,
+          `BEARISH: Below ${f0(bearTrig)} -> ${atm} PE | T1 ${f0(bearT1)} (-${sT1Pts}) / T2 ${f0(bearT2)} (-${sT2Pts}) | SL ${f0(bearSl)} (+${sSlPts})`,
           `CHOP ZONE: ${f0(bc)}-${f0(tc)} (wait for 15m close outside).`,
           `Drivers: ${reasons.join(", ") || "EOD session levels"} | ${vixNote}`,
           ...(gapSummary ? [gapSummary] : []),
@@ -5690,7 +5566,6 @@
         btn.textContent = hidden ? "Hide" : "Show";
       });
 
-      try { window.renderFiiDiiCard(); } catch (_e) {}
       try { window.renderExecSnapshot(); } catch (_e) {}
       setInterval(() => {
         try { window.renderExecSnapshot(); } catch (_e) {}
@@ -6083,7 +5958,7 @@
         try { window.tickPaperAutoTrade(); window.renderPaperReport(); } catch (_e) {}
       }, 2500);
 
-      // ---- Hover / Tap Candle OHLC Inspector + Crosshair Price Scale (All Charts) ----
+      // ---- Pixel-Exact Candle Crosshair + Right-Scale Open & Close Price Pills (All Charts) ----
       (function initCandleInspector() {
         const tooltip = document.createElement("div");
         tooltip.id = "candle-inspect-tip";
@@ -6092,27 +5967,24 @@
         document.body.appendChild(tooltip);
         let hideTimer = null;
 
-        // Reusable overlay canvas per chart so we never mutate underlying chart rendering
         const overlays = {};
         function getOverlay(cv) {
           const id = cv.id;
-          if (!cv.parentElement) return null;
-          if (getComputedStyle(cv.parentElement).position === "static") {
-            cv.parentElement.style.position = "relative";
-          }
+          const parent = cv.parentElement;
+          if (!parent) return null;
+          if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
           if (!overlays[id]) {
             const ov = document.createElement("canvas");
-            ov.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;";
-            cv.parentElement.appendChild(ov);
+            ov.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:20;";
+            parent.appendChild(ov);
             overlays[id] = ov;
           }
           const rect = cv.getBoundingClientRect();
           const dpr = Math.min(2, window.devicePixelRatio || 1);
           const ov = overlays[id];
-          if (ov.width !== Math.round(rect.width * dpr) || ov.height !== Math.round(rect.height * dpr)) {
-            ov.width = Math.round(rect.width * dpr);
-            ov.height = Math.round(rect.height * dpr);
-          }
+          const wPx = Math.max(1, Math.round(rect.width * dpr));
+          const hPx = Math.max(1, Math.round(rect.height * dpr));
+          if (ov.width !== wPx || ov.height !== hPx) { ov.width = wPx; ov.height = hPx; }
           const ctx = ov.getContext("2d");
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           return { ov, ctx, W: rect.width, H: rect.height };
@@ -6120,53 +5992,36 @@
         function clearOverlay(canvasId) {
           const ov = overlays[canvasId];
           if (!ov) return;
-          const ctx = ov.getContext("2d");
-          ctx.clearRect(0, 0, ov.width, ov.height);
-        }
-
-        function getBarsForCanvas(canvasId) {
-          const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
-          if (!owt) return { bars: [], title: "" };
-          const is15 = Boolean(document.querySelector(".tf-btn[data-tf='15m']")?.classList?.contains("active"));
-          const agg = (arr) => {
-            if (!arr || arr.length < 3) return [];
-            const out = [];
-            for (let i = 0; i < arr.length; i += 3) {
-              const ch = arr.slice(i, i + 3);
-              out.push([ch[0][0], ch[0][1], Math.max(...ch.map((x) => +x[2])), Math.min(...ch.map((x) => +x[3])), ch[ch.length - 1][4]]);
-            }
-            return out;
-          };
-          if (canvasId === "chart-5m-candles") return { bars: is15 ? agg(owt.candles5m) : (owt.candles5m || []), title: is15 ? "15m" : "5m" };
-          if (canvasId === "chart-atm-ce") return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
-          if (canvasId === "chart-atm-pe") return { bars: is15 ? agg(owt.atmPeBars) : (owt.atmPeBars || []), title: "ATM PE" };
-          if (canvasId === "chart-fs-canvas") {
-            const ft = (document.getElementById("chart-fs-title")?.textContent || "").toUpperCase();
-            if (ft.includes("CE")) return { bars: is15 ? agg(owt.atmCeBars) : (owt.atmCeBars || []), title: "ATM CE" };
-            if (ft.includes("PE")) return { bars: is15 ? agg(owt.atmPeBars) : (owt.atmPeBars || []), title: "ATM PE" };
-            return { bars: is15 ? agg(owt.candles5m) : (owt.candles5m || []), title: is15 ? "15m" : "5m" };
-          }
-          return { bars: [], title: "" };
+          ov.getContext("2d").clearRect(0, 0, ov.width, ov.height);
         }
 
         function inspectAt(ev, canvasId, autoHide = true) {
           const cv = document.getElementById(canvasId);
-          if (!cv) return;
-          const { bars, title } = getBarsForCanvas(canvasId);
-          if (!bars || !bars.length) return;
-          const rect = cv.getBoundingClientRect();
-          const pt = ev.touches && ev.touches.length ? ev.touches[0] : ev;
-          if (pt.clientX == null) return;
-          const padL = 6, padR = canvasId === "chart-fs-canvas" ? 86 : 64, padT = 14, padB = 22;
-          const plotW = Math.max(10, rect.width - padL - padR);
-          const relX = pt.clientX - rect.left - padL;
-          if (relX < 0 || relX > plotW) { clearOverlay(canvasId); return; }
+          const meta = window.__sparrowChartMeta && window.__sparrowChartMeta[canvasId];
+          if (!cv || !meta || !meta.bars || !meta.bars.length) return;
 
-          const vis = bars.slice(-Math.min(bars.length, canvasId === "chart-fs-canvas" ? 80 : 60));
-          const step = plotW / vis.length;
-          const idx = Math.max(0, Math.min(vis.length - 1, Math.floor(relX / step)));
-          const b = vis[idx];
+          const rect = cv.getBoundingClientRect();
+          const pt = (ev.touches && ev.touches.length) ? ev.touches[0] : ev;
+          if (pt.clientX == null) return;
+
+          const scaleX = rect.width / Math.max(1, meta.W);
+          const scaleY = rect.height / Math.max(1, meta.H);
+          const padL = meta.padL * scaleX;
+          const padR = meta.padR * scaleX;
+          const padT = meta.padT * scaleY;
+          const padB = meta.padB * scaleY;
+          const plotW = Math.max(10, rect.width - padL - padR);
+          const plotH = Math.max(10, rect.height - padT - padB);
+
+          const relX = pt.clientX - rect.left - padL;
+          if (relX < -4 || relX > plotW + 4) { clearOverlay(canvasId); return; }
+
+          const bars = meta.bars;
+          const step = plotW / bars.length;
+          const idx = Math.max(0, Math.min(bars.length - 1, Math.floor(relX / step)));
+          const b = bars[idx];
           if (!b) return;
+
           const ts = String(b[0] || "").slice(11, 16) || String(b[0] || "").slice(0, 10);
           const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]);
           const isUp = c >= o;
@@ -6174,48 +6029,78 @@
           const col = isUp ? "#3fa88a" : "#e05252";
           const fp = (v) => v >= 1000 ? v.toFixed(1) : v.toFixed(2);
 
-          // Draw crosshair + Close price pill on the right axis
+          const span = Math.max(1e-6, meta.hi - meta.lo);
+          const yOfPrice = (p) => Math.max(padT + 2, Math.min(rect.height - padB - 2, padT + ((meta.hi - p) / span) * plotH));
+          const yClose = yOfPrice(c);
+          const yOpen = yOfPrice(o);
+          const cx = padL + idx * step + step / 2;
+
           const ovInfo = getOverlay(cv);
           if (ovInfo) {
             const { ctx, W, H } = ovInfo;
             ctx.clearRect(0, 0, W, H);
-            const cx = padL + idx * step + step / 2;
-            const cy = Math.max(padT, Math.min(H - padB, pt.clientY - rect.top));
-            ctx.strokeStyle = "rgba(201,161,90,0.65)";
+
+            // Vertical candle crosshair + horizontal Close price line to right scale
+            ctx.strokeStyle = "rgba(201,161,90,0.75)";
             ctx.lineWidth = 1;
             ctx.setLineDash([3, 3]);
             ctx.beginPath();
             ctx.moveTo(cx, padT); ctx.lineTo(cx, H - padB);
-            ctx.moveTo(padL, cy); ctx.lineTo(W - padR, cy);
+            ctx.moveTo(padL, yClose); ctx.lineTo(W - padR, yClose);
+            ctx.stroke();
+
+            // Subtle Open line
+            ctx.strokeStyle = "rgba(231,226,216,0.38)";
+            ctx.beginPath();
+            ctx.moveTo(padL, yOpen); ctx.lineTo(W - padR, yOpen);
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Right-scale pill showing exact candle Close (and Open/Close badge)
-            const tag = `${fp(c)}`;
-            ctx.font = "bold 10px monospace";
-            const tw = ctx.measureText(tag).width + 8;
-            const py = Math.max(padT, Math.min(H - padB - 14, cy - 7));
-            ctx.fillStyle = "#c9a15a";
-            ctx.fillRect(W - padR + 1, py, Math.min(padR - 2, tw), 14);
-            ctx.fillStyle = "#111418";
+            // Right-scale Close pill (bright gold/green/red)
+            ctx.font = "bold 9.5px monospace";
             ctx.textAlign = "left";
-            ctx.fillText(tag, W - padR + 4, py + 10);
+            const cTxt = `C ${fp(c)}`;
+            const oTxt = `O ${fp(o)}`;
+            const pillX = W - padR + 1;
+            const pillW = Math.max(44, padR - 2);
+            const cY = Math.max(padT, Math.min(H - padB - 14, yClose - 7));
+            ctx.fillStyle = isUp ? "#236853" : "#8b2a2a";
+            ctx.fillRect(pillX, cY, pillW, 14);
+            ctx.strokeStyle = "#f2c464";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(pillX, cY, pillW, 14);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(cTxt, pillX + 3, cY + 10);
+
+            // Right-scale Open pill (offset so it never collides with Close pill)
+            let oY = Math.max(padT, Math.min(H - padB - 13, yOpen - 6));
+            if (Math.abs(oY - cY) < 15) {
+              oY = (cY + 16 <= H - padB - 13) ? (cY + 16) : Math.max(padT, cY - 15);
+            }
+            ctx.fillStyle = "#161a20";
+            ctx.fillRect(pillX, oY, pillW, 13);
+            ctx.strokeStyle = "#8a8377";
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(pillX, oY, pillW, 13);
+            ctx.fillStyle = "#e7e2d8";
+            ctx.fillText(oTxt, pillX + 3, oY + 9.5);
           }
 
-          tooltip.innerHTML = `<b style="color:#f2c464;">${title} · ${ts}</b> &nbsp;O <b>${fp(o)}</b> &nbsp;H <b style="color:#6fd1b4;">${fp(h)}</b> &nbsp;L <b style="color:#f28a8a;">${fp(l)}</b> &nbsp;C <b style="color:${col};">${fp(c)} (${isUp ? "+" : ""}${chg}%)</b>`;
+          tooltip.innerHTML = `<b style="color:#f2c464;">${meta.title} · ${ts}</b> &nbsp;O <b>${fp(o)}</b> &nbsp;H <b style="color:#6fd1b4;">${fp(h)}</b> &nbsp;L <b style="color:#f28a8a;">${fp(l)}</b> &nbsp;C <b style="color:${col};">${fp(c)} (${isUp ? "+" : ""}${chg}%)</b>`;
           tooltip.style.display = "block";
           if (hideTimer) clearTimeout(hideTimer);
           if (autoHide) {
             hideTimer = setTimeout(() => {
               tooltip.style.display = "none";
               clearOverlay(canvasId);
-            }, 5000);
+            }, 5500);
           }
         }
 
         ["chart-5m-candles", "chart-atm-ce", "chart-atm-pe", "chart-fs-canvas"].forEach((id) => {
           const el = document.getElementById(id);
           if (!el) return;
+          el.addEventListener("pointermove", (e) => inspectAt(e, id, e.pointerType === "touch"));
           el.addEventListener("mousemove", (e) => inspectAt(e, id, false));
           el.addEventListener("mouseleave", () => { tooltip.style.display = "none"; clearOverlay(id); });
           el.addEventListener("click", (e) => inspectAt(e, id, true));
@@ -6228,7 +6113,7 @@
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v18") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v19") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
