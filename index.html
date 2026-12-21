@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v21</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v22</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -1321,19 +1321,36 @@
       }
 
       function aggregateTo5Min(candles1m) {
-        const out = [];
-        for (let i = 0; i < candles1m.length; i += 5) {
-          const chunk = candles1m.slice(i, i + 5);
-          if (!chunk.length) continue;
-          const ts = chunk[0][0];
-          const o = chunk[0][1];
-          const h = Math.max(...chunk.map((c) => c[2]));
-          const l = Math.min(...chunk.map((c) => c[3]));
-          const c = chunk[chunk.length - 1][4];
-          const v = chunk.reduce((s, x) => s + (x[5] || 0), 0);
-          out.push([ts, o, h, l, c, v]);
+        if (!Array.isArray(candles1m) || !candles1m.length) return [];
+        const sorted = [...candles1m]
+          .filter((c) => Array.isArray(c) && c.length >= 5 && c[0])
+          .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+        const buckets = new Map();
+        for (const c of sorted) {
+          const tsStr = String(c[0]);
+          const m = tsStr.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(.*)$/);
+          let key, bucketTs;
+          if (m) {
+            const min5 = String(Math.floor(Number(m[3]) / 5) * 5).padStart(2, "0");
+            key = `${m[1]}T${m[2]}:${min5}`;
+            const suffix = m[4].replace(/^:\d{2}/, ":00");
+            bucketTs = `${key}${suffix || ":00+05:30"}`;
+          } else {
+            key = tsStr.slice(0, 16);
+            bucketTs = tsStr;
+          }
+          const o = Number(c[1]), h = Number(c[2]), l = Number(c[3]), cl = Number(c[4]), v = Number(c[5]) || 0;
+          if (!buckets.has(key)) {
+            buckets.set(key, [bucketTs, o, h, l, cl, v]);
+          } else {
+            const b = buckets.get(key);
+            if (h > b[2]) b[2] = h;
+            if (l < b[3]) b[3] = l;
+            b[4] = cl;
+            b[5] += v;
+          }
         }
-        return out;
+        return Array.from(buckets.values());
       }
 
       async function fetchUpstoxOptionChain() {
@@ -1484,46 +1501,67 @@
 
           statusEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
 
-          // Fetch Daily Candles (Prev H/L/C + Index DEMA/WEMA), 1m Intraday (5m RSI & SuperTrend), and India VIX
+          // Fetch Daily Candles (Prev H/L/C + Index DEMA/WEMA), 1m Intraday (5m RSI & SuperTrend), and Live Index + India VIX Quotes
           try {
-            const toD = new Date().toISOString().slice(0, 10);
-            const fromD = new Date(Date.now() - 900 * 86400000).toISOString().slice(0, 10);
-            const fromW = new Date(Date.now() - 3650 * 86400000).toISOString().slice(0, 10);
+            const istNow = Date.now() + 330 * 60000;
+            const toD = new Date(istNow).toISOString().slice(0, 10);
+            const fromD = new Date(istNow - 900 * 86400000).toISOString().slice(0, 10);
+            const fromW = new Date(istNow - 3650 * 86400000).toISOString().slice(0, 10);
+            const quoteKeys = `${instrumentKey},NSE_INDEX|India VIX`;
             const [dResp, wResp, iResp, vResp] = await Promise.all([
               fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/day/${toD}/${fromD}`, { headers }),
               fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/week/${toD}/${fromW}`, { headers }).catch(() => null),
               fetch(`https://api.upstox.com/v2/historical-candle/intraday/${encodeURIComponent(instrumentKey)}/1minute`, { headers }),
-              fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent("NSE_INDEX|India VIX")}`, { headers }),
+              fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(quoteKeys)}`, { headers }),
             ]);
             const dJson = await dResp.json();
             const wJson = (wResp && wResp.ok) ? await wResp.json().catch(() => ({})) : {};
             const iJson = await iResp.json();
             const vJson = await vResp.json();
 
+            let liveIndexQuote = null;
             if (vJson.status === "success" && vJson.data) {
-              const vq = Object.values(vJson.data)[0];
+              const qEntries = Object.entries(vJson.data);
+              const vqEntry = qEntries.find(([k, v]) => (v && v.instrument_token === "NSE_INDEX|India VIX") || /india\s*vix/i.test(k));
+              const vq = vqEntry ? vqEntry[1] : null;
               if (vq && vq.last_price) {
                 owtExtras.vix = vq.last_price;
-                if (vq.ohlc && vq.ohlc.close) owtExtras.vixChg = ((vq.last_price - vq.ohlc.close) / vq.ohlc.close) * 100;
+                const vNet = Number(vq.net_change);
+                if (Number.isFinite(vNet) && vq.last_price !== vNet) {
+                  const prevVix = vq.last_price - vNet;
+                  if (prevVix > 0) owtExtras.vixChg = (vNet / prevVix) * 100;
+                } else if (vq.ohlc && vq.ohlc.close) {
+                  owtExtras.vixChg = ((vq.last_price - vq.ohlc.close) / vq.ohlc.close) * 100;
+                }
               }
+              const idxNorm = instrumentKey.replace("|", ":").toLowerCase();
+              const iqEntry = qEntries.find(([k, v]) =>
+                (v && v.instrument_token === instrumentKey) || k.toLowerCase() === idxNorm
+              );
+              if (iqEntry) liveIndexQuote = iqEntry[1];
             }
 
             let intra1m = ((iJson.data && iJson.data.candles) || []).slice().reverse();
             let c5m = [];
-            if (intra1m.length >= 15) {
+            if (intra1m.length >= 1) {
               c5m = aggregateTo5Min(intra1m);
-              owtExtras.dayOpen = intra1m[0][1];
-              owtExtras.dayHigh = Math.max(...intra1m.map((c) => c[2]));
-              owtExtras.dayLow = Math.min(...intra1m.map((c) => c[3]));
             }
-            // Fallback: fetch recent 1-minute historical candles if intraday endpoint returned empty/short (common on SENSEX/pre-open)
-            // Always stitch recent 20-day 1m history before today's live 1m bars so EMA 50 / 100 / 200 load on BOTH 5m (~1,000+ bars) and 15m (~350+ bars)
+            // Merge live exchange OHLC quote + today's 1m candles + live spot so Day Open/High/Low are tick-accurate from 9:15 AM
+            const qOhlc = (liveIndexQuote && liveIndexQuote.ohlc) ? liveIndexQuote.ohlc : {};
+            const openCand = (Number(qOhlc.open) > 0) ? Number(qOhlc.open) : (intra1m.length ? Number(intra1m[0][1]) : null);
+            const highVals = [Number(qOhlc.high), Number(spotVal), ...intra1m.map((c) => Number(c[2]))].filter((x) => Number.isFinite(x) && x > 0);
+            const lowVals = [Number(qOhlc.low), Number(spotVal), ...intra1m.map((c) => Number(c[3]))].filter((x) => Number.isFinite(x) && x > 0);
+            if (openCand != null) owtExtras.dayOpen = openCand;
+            if (highVals.length) owtExtras.dayHigh = Math.max(...highVals);
+            if (lowVals.length) owtExtras.dayLow = Math.min(...lowVals);
+
+            // Stitch recent 5-day 1m history (within Upstox 1m cap) + today's live 1m bars so 5m SuperTrend, RSI, & Paper Backtest stay 100% synced to today
             try {
-              const from1m = new Date(Date.now() - 20 * 86400000).toISOString().slice(0, 10);
+              const from1m = new Date(istNow - 5 * 86400000).toISOString().slice(0, 10);
               const h1Resp = await fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/1minute/${toD}/${from1m}`, { headers });
               const h1Json = await h1Resp.json();
               const hist1m = ((h1Json.data && h1Json.data.candles) || []).slice().reverse();
-              if (hist1m.length >= 15) {
+              if (hist1m.length >= 1 || intra1m.length >= 1) {
                 const seenTs = new Set(intra1m.map((c) => c[0]));
                 const combined1m = [...hist1m.filter((c) => !seenTs.has(c[0])), ...intra1m]
                   .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
@@ -1707,6 +1745,19 @@
           } catch (e) {}
 
           renderAll();
+          // Auto-sync NIFTY 50 Breadth & Sector Movers (throttled every 45s) so Quick Snapshot populates automatically
+          try {
+            const nowAux = Date.now();
+            if (!window.__lastAuxFetchMs || (nowAux - window.__lastAuxFetchMs) >= 45000) {
+              window.__lastAuxFetchMs = nowAux;
+              Promise.allSettled([
+                typeof fetchNiftyBreadth === "function" ? fetchNiftyBreadth() : Promise.resolve(),
+                typeof fetchSectors === "function" ? fetchSectors() : Promise.resolve(),
+              ]).then(() => {
+                try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
+              });
+            }
+          } catch (_e) {}
         } catch (err) {
           const isCors = err instanceof TypeError || /failed to fetch|networkerror/i.test(String(err.message));
           errBox.textContent = isCors
@@ -3692,7 +3743,7 @@
           prevH: (typeof H === "number" && H > 0) ? H : null,
           prevL: (typeof L === "number" && L > 0) ? L : null,
           prevC: (typeof C === "number" && C > 0) ? C : null,
-          symbolLabel: (document.getElementById("upstox-symbol")?.selectedOptions?.[0]?.text || "INDEX").replace(/\s*\(.*\)/, "").trim(),
+          symbolLabel: (document.getElementById("upstox-instrument")?.selectedOptions?.[0]?.text || "INDEX").replace(/\s*\(.*\)/, "").trim(),
           callUnwindTotal,
           putUnwindTotal,
           callUnwindStrikes,
@@ -5328,8 +5379,15 @@
             else if (delta < 0) { bStatus = "MILD BEARISH"; bCol = "#e0a3a3"; }
             bAlertHtml = `<b style="color:${bCol};">${bStatus}</b> (${delta >= 0 ? "+" : ""}${delta} Δ)`;
           } else {
-            const bs = document.getElementById("breadth-summary");
-            if (bs && /Adv\s+\d+/i.test(bs.textContent || "")) adHtml = bs.textContent.trim().slice(0, 60);
+            const advV = Number(document.getElementById("adv-count")?.value);
+            const decV = Number(document.getElementById("dec-count")?.value);
+            if (Number.isFinite(advV) && Number.isFinite(decV) && (advV + decV) > 0) {
+              const adDiff = advV - decV;
+              adHtml = `<b style="color:#3fa88a;">Adv ${advV}</b> / <b style="color:#e05252;">Dec ${decV}</b> <span style="color:${adDiff >= 0 ? "#3fa88a" : "#e05252"};">(A-D ${adDiff >= 0 ? "+" : ""}${adDiff})</span>`;
+            } else {
+              const bs = document.getElementById("breadth-summary");
+              if (bs && /Adv\s+\d+/i.test(bs.textContent || "")) adHtml = bs.textContent.trim().slice(0, 60);
+            }
           }
         } catch (_e) {}
 
@@ -5363,7 +5421,9 @@
             const top = sorted[0], bot = sorted[sorted.length - 1];
             const sCol = up > dn ? "#3fa88a" : (dn > up ? "#e05252" : "#c9a15a");
             secHtml = `<b style="color:${sCol};">${up} Green / ${dn} Red</b>`;
-            secSub = `Top: ${top.name.replace(/^Nifty\s+/i, "")} (${top.pct >= 0 ? "+" : ""}${top.pct.toFixed(2)}%) · Lag: ${bot.name.replace(/^Nifty\s+/i, "")} (${bot.pct >= 0 ? "+" : ""}${bot.pct.toFixed(2)}%)`;
+            const topLbl = (top.label || top.name || "Top").replace(/^Nifty\s+/i, "");
+            const botLbl = (bot.label || bot.name || "Lag").replace(/^Nifty\s+/i, "");
+            secSub = `Top: ${topLbl} (${top.pct >= 0 ? "+" : ""}${top.pct.toFixed(2)}%) · Lag: ${botLbl} (${bot.pct >= 0 ? "+" : ""}${bot.pct.toFixed(2)}%)`;
           }
         } catch (_e) {}
 
@@ -5644,7 +5704,7 @@
       }, 1500);
 
 
-      // ---- Automated Paper Trade & Performance Report Card Engine v18 (SuperTrend + EMA + Chop Guard + Costs + Auto Lot) ----
+      // ---- Automated Paper Trade & Performance Report Card Engine v22 (Sharp Multi-Filter: EMA 9/21/50 + ST(7,2) + RSI + ADX + Pullback + 1R BE Trail + SL Cooldown) ----
       const PT_STORE_KEY = "sparrow_paper_ledger_v1";
       const PT_SLIPPAGE_PTS = 1.5;   // realistic round-trip slippage in index points
       const PT_BROKERAGE_INR = 50;   // flat brokerage + STT/charges per round-trip
@@ -5670,10 +5730,10 @@
           const raw = localStorage.getItem(PT_STORE_KEY);
           if (raw) {
             const p = JSON.parse(raw);
-            return { trades: Array.isArray(p.trades) ? p.trades : [], open: p.open || null, lastBarTs: p.lastBarTs || null };
+            return { trades: Array.isArray(p.trades) ? p.trades : [], open: p.open || null, lastBarTs: p.lastBarTs || null, cooldownUntilIdx: Number(p.cooldownUntilIdx || 0) };
           }
         } catch (_e) {}
-        return { trades: [], open: null, lastBarTs: null };
+        return { trades: [], open: null, lastBarTs: null, cooldownUntilIdx: 0 };
       }
       function ptSave(state) {
         try { localStorage.setItem(PT_STORE_KEY, JSON.stringify(state)); } catch (_e) {}
@@ -5684,6 +5744,62 @@
         const out = [values[0]];
         for (let i = 1; i < values.length; i++) out.push(values[i] * k + out[i - 1] * (1 - k));
         return out;
+      }
+      function ptCalcRsiSeries(closes, period = 14) {
+        const n = closes.length;
+        const rsi = new Array(n).fill(50);
+        if (n <= period) return rsi;
+        let avgGain = 0, avgLoss = 0;
+        for (let i = 1; i <= period; i++) {
+          const d = closes[i] - closes[i - 1];
+          if (d >= 0) avgGain += d; else avgLoss -= d;
+        }
+        avgGain /= period;
+        avgLoss /= period;
+        rsi[period] = avgLoss === 0 ? 100 : (100 - 100 / (1 + avgGain / avgLoss));
+        for (let i = period + 1; i < n; i++) {
+          const d = closes[i] - closes[i - 1];
+          const g = d > 0 ? d : 0;
+          const l = d < 0 ? -d : 0;
+          avgGain = (avgGain * (period - 1) + g) / period;
+          avgLoss = (avgLoss * (period - 1) + l) / period;
+          rsi[i] = avgLoss === 0 ? 100 : (100 - 100 / (1 + avgGain / avgLoss));
+        }
+        return rsi;
+      }
+      function ptCalcAdxSeries(bars, period = 14) {
+        const n = bars.length;
+        const adx = new Array(n).fill(0);
+        if (n < period * 2) return adx;
+        const tr = new Array(n).fill(0), pdm = new Array(n).fill(0), ndm = new Array(n).fill(0);
+        for (let i = 1; i < n; i++) {
+          const h = Number(bars[i][2]), l = Number(bars[i][3]);
+          const ph = Number(bars[i - 1][2]), pl = Number(bars[i - 1][3]), pc = Number(bars[i - 1][4]);
+          tr[i] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+          const up = h - ph, dn = pl - l;
+          pdm[i] = (up > dn && up > 0) ? up : 0;
+          ndm[i] = (dn > up && dn > 0) ? dn : 0;
+        }
+        let sTr = 0, sP = 0, sN = 0;
+        for (let i = 1; i <= period; i++) { sTr += tr[i]; sP += pdm[i]; sN += ndm[i]; }
+        const dx = new Array(n).fill(0);
+        for (let i = period; i < n; i++) {
+          if (i > period) {
+            sTr = sTr - sTr / period + tr[i];
+            sP = sP - sP / period + pdm[i];
+            sN = sN - sN / period + ndm[i];
+          }
+          const pdi = sTr > 0 ? (100 * sP / sTr) : 0;
+          const ndi = sTr > 0 ? (100 * sN / sTr) : 0;
+          dx[i] = (pdi + ndi) > 0 ? (100 * Math.abs(pdi - ndi) / (pdi + ndi)) : 0;
+        }
+        let sDx = 0;
+        for (let i = period; i < period * 2; i++) sDx += dx[i];
+        adx[period * 2 - 1] = sDx / period;
+        for (let i = period * 2; i < n; i++) {
+          adx[i] = (adx[i - 1] * (period - 1) + dx[i]) / period;
+        }
+        return adx;
       }
       // Fast non-repainting SuperTrend (7, 2.0) on 5m bars
       function ptCalcSuperTrend(bars, period = 7, mult = 2.0) {
@@ -5722,18 +5838,18 @@
         if (!on) return false;
         const hm = ptGetHhMm(barTs);
         if (hm == null) return false;
-        // Skip opening 5m noise (< 09:20), midday chop (12:00-13:15), and late session (> 15:10)
-        return hm < 920 || (hm >= 1200 && hm <= 1315) || hm > 1510;
+        // Skip opening 5m noise (< 09:20), midday chop (12:00-13:15), and late session (> 15:05)
+        return hm < 920 || (hm >= 1200 && hm <= 1315) || hm > 1505;
       }
       function ptGetQty() {
         const v = Number(document.getElementById("pt-qty-inp")?.value || 75);
         return (Number.isFinite(v) && v > 0) ? Math.round(v) : 75;
       }
       function ptGetSym() {
-        const opt = document.getElementById("upstox-symbol")?.selectedOptions?.[0];
+        const opt = document.getElementById("upstox-instrument")?.selectedOptions?.[0];
         return opt ? opt.text.replace(/\s*\(.*\)/, "").trim() : "NIFTY";
       }
-      function ptRiskFor(bars, idx, entry) {
+      function ptRiskFor(bars, idx, entry, side) {
         const start = Math.max(0, idx - 9);
         let sum = 0, cnt = 0;
         for (let j = start; j <= idx; j++) {
@@ -5741,16 +5857,53 @@
           cnt++;
         }
         const atr = cnt ? (sum / cnt) : (entry * 0.002);
-        return Math.max(entry * 0.0012, Math.min(entry * 0.0055, atr * 1.2));
+        // Anchor risk to recent 3-bar swing low/high blended with ATR so SL sits outside noise
+        const swStart = Math.max(0, idx - 3);
+        let swDist = atr * 1.35;
+        if (side === "BUY") {
+          const swLow = Math.min(...bars.slice(swStart, idx + 1).map((b) => Number(b[3])));
+          if (entry - swLow > 0) swDist = Math.max(atr * 1.15, (entry - swLow) * 1.08);
+        } else if (side === "SELL") {
+          const swHigh = Math.max(...bars.slice(swStart, idx + 1).map((b) => Number(b[2])));
+          if (swHigh - entry > 0) swDist = Math.max(atr * 1.15, (swHigh - entry) * 1.08);
+        }
+        return Math.max(entry * 0.0014, Math.min(entry * 0.0045, swDist));
       }
       function ptNetCalc(rawPts, qty) {
         const netPts = rawPts - PT_SLIPPAGE_PTS;
         const netPnl = netPts * qty - PT_BROKERAGE_INR;
         return { rawPts, netPts, netPnl };
       }
+      // Unified Sharp Signal Evaluator (used identically by Backtest 5m and Live Auto Paper Trade)
+      function ptEvaluateSignal(bars, i, ind) {
+        if (i < 22) return null;
+        const { e9, e21, e50, stDir, rsi, adx } = ind;
+        const o = Number(bars[i][1]), h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
+        const rng = Math.max(0.01, h - l);
+        const bodyRatio = Math.abs(c - o) / rng;
+        const strongBullBar = c > o && bodyRatio >= 0.42 && ((c - l) / rng) >= 0.65;
+        const strongBearBar = c < o && bodyRatio >= 0.42 && ((h - c) / rng) >= 0.65;
+        const trendOk = adx[i] >= 18 || adx[i] === 0; // allow when <28 bars warm-up, enforce >=18 once warm
+        if (!trendOk) return null;
+
+        // 1) Aligned EMA 9/21 crossover with EMA 50 + SuperTrend(7,2) + RSI sweet spot
+        const bullCross = e9[i - 1] <= e21[i - 1] && e9[i] > e21[i] && c > e50[i] && stDir[i] === 1 && rsi[i] >= 50 && rsi[i] <= 74 && strongBullBar;
+        const bearCross = e9[i - 1] >= e21[i - 1] && e9[i] < e21[i] && c < e50[i] && stDir[i] === -1 && rsi[i] >= 26 && rsi[i] <= 50 && strongBearBar;
+
+        // 2) High-precision Trend Pullback Continuation (price dips near EMA 9/21 in established trend and rejects cleanly)
+        const prevL = Number(bars[i - 1][3]), prevH = Number(bars[i - 1][2]);
+        const bullPullback = e9[i] > e21[i] && e21[i] > e50[i] && stDir[i] === 1 && rsi[i] >= 48 && rsi[i] <= 72 &&
+          (l <= e9[i] * 1.0012 || prevL <= e9[i - 1] * 1.0012) && c > e9[i] && c > Number(bars[i - 1][2]) && strongBullBar;
+        const bearPullback = e9[i] < e21[i] && e21[i] < e50[i] && stDir[i] === -1 && rsi[i] >= 28 && rsi[i] <= 52 &&
+          (h >= e9[i] * 0.9988 || prevH >= e9[i - 1] * 0.9988) && c < e9[i] && c < Number(bars[i - 1][3]) && strongBearBar;
+
+        if (bullCross || bullPullback) return "BUY";
+        if (bearCross || bearPullback) return "SELL";
+        return null;
+      }
 
       // Auto-sync lot size when user changes index dropdown
-      document.getElementById("upstox-symbol")?.addEventListener("change", () => {
+      document.getElementById("upstox-instrument")?.addEventListener("change", () => {
         const inp = document.getElementById("pt-qty-inp");
         if (inp) inp.value = String(ptDefaultLotFor(ptGetSym()));
       });
@@ -5760,59 +5913,72 @@
         if (inp) inp.value = String(ptDefaultLotFor(ptGetSym()));
       })();
 
-      // Honest, conservative backtest on currently loaded 5m bars (EMA 9/21 + SuperTrend(7,2) + Chop Guard + SL-first + Costs)
+      // Honest, conservative backtest on currently loaded 5m bars (EMA 9/21/50 + ST(7,2) + RSI + ADX + 1R BE Trail + SL-first + Costs)
       window.runPaperBacktest5m = function runPaperBacktest5m() {
         const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
         const bars = (owt && Array.isArray(owt.candles5m)) ? owt.candles5m : [];
-        if (bars.length < 25) {
-          alert("Need at least 25 loaded 5m candles first — tap Fetch Live above.");
+        if (bars.length < 30) {
+          alert("Need at least 30 loaded 5m candles first — tap Fetch Live above.");
           return;
         }
         const closes = bars.map((b) => Number(b[4]));
-        const e9 = ptCalcEma(closes, 9);
-        const e21 = ptCalcEma(closes, 21);
-        const stDir = ptCalcSuperTrend(bars, 7, 2.0);
+        const ind = {
+          e9: ptCalcEma(closes, 9),
+          e21: ptCalcEma(closes, 21),
+          e50: ptCalcEma(closes, 50),
+          stDir: ptCalcSuperTrend(bars, 7, 2.0),
+          rsi: ptCalcRsiSeries(closes, 14),
+          adx: ptCalcAdxSeries(bars, 14),
+        };
         const sym = ptGetSym();
         const qty = ptGetQty();
         const btTrades = [];
         let open = null;
+        let cooldownUntil = -1;
 
-        for (let i = 21; i < bars.length; i++) {
+        for (let i = 25; i < bars.length; i++) {
           const rawTs = String(bars[i][0]);
           const ts = rawTs.slice(5, 16).replace("T", " ");
           const hm = ptGetHhMm(rawTs);
           const h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
-          const bullCross = e9[i - 2] <= e21[i - 2] && e9[i - 1] > e21[i - 1] && stDir[i - 1] === 1;
-          const bearCross = e9[i - 2] >= e21[i - 2] && e9[i - 1] < e21[i - 1] && stDir[i - 1] === -1;
-          const stFlipBear = stDir[i - 1] === -1;
-          const stFlipBull = stDir[i - 1] === 1;
 
           if (open) {
             let exitPx = null, reason = "";
             if (open.side === "BUY") {
-              if (l <= open.sl) { exitPx = open.sl; reason = "SL"; }
+              if (l <= open.sl) { exitPx = open.sl; reason = open.beMoved ? "BE" : "SL"; }
               else if (h >= open.tp) { exitPx = open.tp; reason = "TP"; }
               else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
-              else if (bearCross || (stFlipBear && e9[i - 1] < e21[i - 1])) { exitPx = c; reason = "FLIP"; }
+              else if (ind.stDir[i] === -1 && ind.e9[i] < ind.e21[i]) { exitPx = c; reason = "FLIP"; }
+              else if (!open.beMoved && h >= open.entry + open.risk) {
+                open.sl = open.entry + 2.0; // lock slippage after +1R move
+                open.beMoved = true;
+              }
             } else {
-              if (h >= open.sl) { exitPx = open.sl; reason = "SL"; }
+              if (h >= open.sl) { exitPx = open.sl; reason = open.beMoved ? "BE" : "SL"; }
               else if (l <= open.tp) { exitPx = open.tp; reason = "TP"; }
               else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
-              else if (bullCross || (stFlipBull && e9[i - 1] > e21[i - 1])) { exitPx = c; reason = "FLIP"; }
+              else if (ind.stDir[i] === 1 && ind.e9[i] > ind.e21[i]) { exitPx = c; reason = "FLIP"; }
+              else if (!open.beMoved && l <= open.entry - open.risk) {
+                open.sl = open.entry - 2.0; // lock slippage after +1R move
+                open.beMoved = true;
+              }
             }
             if (exitPx != null) {
               const rawPts = open.side === "BUY" ? (exitPx - open.entry) : (open.entry - exitPx);
               const { netPts, netPnl } = ptNetCalc(rawPts, open.qty);
               btTrades.push({ ...open, exitTime: ts, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
+              if (reason === "SL") cooldownUntil = i + 3; // 15-min post-SL chop cooldown
               open = null;
             }
           }
-          if (!open && !ptIsChopBlocked(rawTs) && (bullCross || bearCross)) {
-            const side = bullCross ? "BUY" : "SELL";
-            const risk = ptRiskFor(bars, i, c);
-            const sl = side === "BUY" ? (c - risk) : (c + risk);
-            const tp = side === "BUY" ? (c + risk * 1.8) : (c - risk * 1.8);
-            open = { src: "BT", time: ts, sym, side, entry: c, sl, tp, qty };
+          if (!open && i > cooldownUntil && !ptIsChopBlocked(rawTs)) {
+            const sig = ptEvaluateSignal(bars, i, ind);
+            if (sig) {
+              const risk = ptRiskFor(bars, i, c, sig);
+              const sl = sig === "BUY" ? (c - risk) : (c + risk);
+              const tp = sig === "BUY" ? (c + risk * 1.6) : (c - risk * 1.6);
+              open = { src: "BT", time: ts, sym, side: sig, entry: c, sl, tp, risk, beMoved: false, qty };
+            }
           }
         }
         if (open) {
@@ -5830,61 +5996,78 @@
         window.renderPaperReport();
       };
 
-      // Live automatic paper-trading step (same EMA 9/21 + SuperTrend(7,2) + Chop Guard + Costs)
+      // Live automatic paper-trading step (exact same sharp multi-filter logic + 1R BE trail + SL cooldown)
       window.tickPaperAutoTrade = function tickPaperAutoTrade() {
         const autoOn = Boolean(document.getElementById("pt-auto-chk")?.checked);
         if (!autoOn) return;
         const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
         const bars = (owt && Array.isArray(owt.candles5m)) ? owt.candles5m : [];
-        if (bars.length < 23) return;
+        if (bars.length < 30) return;
 
         const state = ptLoad();
-        const last = bars[bars.length - 1];
+        const i = bars.length - 1;
+        const last = bars[i];
         const barTs = String(last[0]);
         const hm = ptGetHhMm(barTs);
         const h = Number(last[2]), l = Number(last[3]), c = Number(last[4]);
         const tsDisp = barTs.slice(5, 16).replace("T", " ");
         const closes = bars.map((b) => Number(b[4]));
-        const e9 = ptCalcEma(closes, 9);
-        const e21 = ptCalcEma(closes, 21);
-        const stDir = ptCalcSuperTrend(bars, 7, 2.0);
-        const i = bars.length - 1;
-        const bullCross = e9[i - 2] <= e21[i - 2] && e9[i - 1] > e21[i - 1] && stDir[i - 1] === 1;
-        const bearCross = e9[i - 2] >= e21[i - 2] && e9[i - 1] < e21[i - 1] && stDir[i - 1] === -1;
+        const ind = {
+          e9: ptCalcEma(closes, 9),
+          e21: ptCalcEma(closes, 21),
+          e50: ptCalcEma(closes, 50),
+          stDir: ptCalcSuperTrend(bars, 7, 2.0),
+          rsi: ptCalcRsiSeries(closes, 14),
+          adx: ptCalcAdxSeries(bars, 14),
+        };
         let changed = false;
 
         if (state.open) {
           let exitPx = null, reason = "";
+          const risk = Number(state.open.risk || Math.abs(state.open.entry - state.open.sl) || 20);
           if (state.open.side === "BUY") {
-            if (l <= state.open.sl) { exitPx = state.open.sl; reason = "SL"; }
+            if (l <= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
             else if (h >= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
             else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
-            else if (bearCross && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
+            else if (ind.stDir[i] === -1 && ind.e9[i] < ind.e21[i] && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
+            else if (!state.open.beMoved && h >= state.open.entry + risk) {
+              state.open.sl = state.open.entry + 2.0;
+              state.open.beMoved = true;
+              changed = true;
+            }
           } else {
-            if (h >= state.open.sl) { exitPx = state.open.sl; reason = "SL"; }
+            if (h >= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
             else if (l <= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
             else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
-            else if (bullCross && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
+            else if (ind.stDir[i] === 1 && ind.e9[i] > ind.e21[i] && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
+            else if (!state.open.beMoved && l <= state.open.entry - risk) {
+              state.open.sl = state.open.entry - 2.0;
+              state.open.beMoved = true;
+              changed = true;
+            }
           }
           if (exitPx != null) {
             const rawPts = state.open.side === "BUY" ? (exitPx - state.open.entry) : (state.open.entry - exitPx);
             const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
             state.trades.push({ ...state.open, exitTime: tsDisp, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
             try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper Exit (${reason})`, `${state.open.sym} ${state.open.side} closed @ ${exitPx.toFixed(1)} · ${netPts >= 0 ? "+" : ""}${netPts.toFixed(1)} pts`, netPts >= 0 ? "bull" : "bear", true); } catch (_e) {}
+            if (reason === "SL") state.cooldownUntilIdx = i + 3;
             state.open = null;
             changed = true;
           }
         }
 
-        if (!state.open && state.lastBarTs !== barTs && !ptIsChopBlocked(barTs) && (bullCross || bearCross)) {
-          const side = bullCross ? "BUY" : "SELL";
-          const risk = ptRiskFor(bars, i, c);
-          const sl = side === "BUY" ? (c - risk) : (c + risk);
-          const tp = side === "BUY" ? (c + risk * 1.8) : (c - risk * 1.8);
-          state.open = { src: "LIVE", time: tsDisp, sym: ptGetSym(), side, entry: c, sl, tp, qty: ptGetQty() };
-          try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${side}`, `${ptGetSym()} ${side} @ ${c.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, side === "BUY" ? "bull" : "bear", true); } catch (_e) {}
-          state.lastBarTs = barTs;
-          changed = true;
+        if (!state.open && i > (state.cooldownUntilIdx || 0) && state.lastBarTs !== barTs && !ptIsChopBlocked(barTs)) {
+          const sig = ptEvaluateSignal(bars, i, ind);
+          if (sig) {
+            const risk = ptRiskFor(bars, i, c, sig);
+            const sl = sig === "BUY" ? (c - risk) : (c + risk);
+            const tp = sig === "BUY" ? (c + risk * 1.6) : (c - risk * 1.6);
+            state.open = { src: "LIVE", time: tsDisp, sym: ptGetSym(), side: sig, entry: c, sl, tp, risk, beMoved: false, qty: ptGetQty() };
+            try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${sig}`, `${ptGetSym()} ${sig} @ ${c.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, sig === "BUY" ? "bull" : "bear", true); } catch (_e) {}
+            state.lastBarTs = barTs;
+            changed = true;
+          }
         }
         if (changed) {
           state.trades = state.trades.slice(-120);
@@ -5982,7 +6165,7 @@
         }
 
         if (!trades.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">No paper trades yet. Triggers on 5m EMA(9/21) + SuperTrend(7,2) alignment with Chop Guard &amp; 1:1.8 R:R (*after 1.5 pt slippage &amp; ₹50 brokerage).</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">No paper trades yet. Sharp filter: 5m EMA(9/21/50) + SuperTrend(7,2) + RSI + ADX(≥18) + Pullback + 1R BE Trail + 1:1.6 R:R (*after 1.5 pt slippage &amp; ₹50 brokerage).</td></tr>`;
           return;
         }
         const recent = [...trades].reverse().slice(0, 40);
@@ -6323,7 +6506,7 @@
             alert("Enter a valid target price first.");
             return;
           }
-          const sym = (document.getElementById("upstox-symbol")?.selectedOptions?.[0]?.text || "NIFTY").replace(/\s*\(.*\)/, "").trim();
+          const sym = (document.getElementById("upstox-instrument")?.selectedOptions?.[0]?.text || "NIFTY").replace(/\s*\(.*\)/, "").trim();
           const rules = loadRules();
           rules.push({ sym, cond, price, note });
           saveRules(rules);
@@ -6358,7 +6541,7 @@
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v21") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v22") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
