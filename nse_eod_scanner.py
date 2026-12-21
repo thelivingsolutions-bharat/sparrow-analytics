@@ -1,4 +1,3 @@
-```python
 #!/usr/bin/env python3
 """
 Sparrow Analytics — Automated Full-Universe NSE EOD + Intraday Live Tracker
@@ -746,4 +745,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-```
