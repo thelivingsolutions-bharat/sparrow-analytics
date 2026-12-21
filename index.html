@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v24</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v25</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -324,6 +324,8 @@
           </label>
           <input id="pt-qty-inp" type="number" min="1" step="1" value="75" title="Paper Qty / Lot size" class="inp mono" style="width:54px;font-size:10.5px;padding:3px 5px;" />
           <button id="pt-bt-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a66;">Backtest 5m</button>
+          <button id="pt-buy-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#4ade80;border-color:#3fa88a66;">+ Paper BUY</button>
+          <button id="pt-sell-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#f87171;border-color:#e0525266;">+ Paper SELL</button>
           <button id="pt-csv-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;">CSV</button>
           <button id="pt-reset-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;color:#e05252;border-color:#e0525255;">Reset</button>
           <button id="pt-toggle-btn" type="button" class="btn" style="padding:3px 8px;font-size:10.5px;">Hide</button>
@@ -335,6 +337,7 @@
         <div id="pt-equity-wrap" style="background:#161a20;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;margin-bottom:8px;min-height:40px;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#8a8377;" class="mono">
           Equity curve appears after the first closed paper trade (or tap <b>Backtest 5m</b> to test on loaded candles).
         </div>
+        <div id="pt-diag-strip" class="mono" style="font-size:10px;color:#b8b2a6;background:#14181e;border:1px solid #262c36;border-radius:6px;padding:5px 8px;margin-bottom:6px;"></div>
         <div id="pt-open-box" class="mono" style="margin-bottom:8px;"></div>
         <div style="overflow-x:auto;max-height:220px;overflow-y:auto;border:1px solid #2b313b;border-radius:7px;">
           <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;text-align:right;">
@@ -3751,6 +3754,17 @@
           callAddTotal,
           putAddTotal,
           atmStrike: atmRowObj ? atmRowObj.strike : null,
+          nearAtmRows: (() => {
+            if (!Array.isArray(currentRows) || !currentRows.length || !atmRowObj) return [];
+            const idx = currentRows.findIndex((r) => r.strike === atmRowObj.strike);
+            if (idx < 0) return [];
+            return currentRows.slice(Math.max(0, idx - 4), Math.min(currentRows.length, idx + 5)).map((r) => ({
+              strike: r.strike, callOI: r.callOI || 0, putOI: r.putOI || 0,
+              callChg: r.callChg || 0, putChg: r.putChg || 0,
+              callVol: r.callVol || 0, putVol: r.putVol || 0,
+              callIV: r.callIV, putIV: r.putIV,
+            }));
+          })(),
           callIV: atmRowObj ? atmRowObj.callIV : null,
           putIV: atmRowObj ? atmRowObj.putIV : null,
           atmIV,
@@ -5482,6 +5496,86 @@
           row("13. Strike IV (ATM)", ivHtml, ivSub),
           row("14. SuperTrend / RSI", stHtml),
           row("15. MaxPain / Straddle", mpHtml),
+          ...(() => {
+            let outHtml = `<span style="color:#8a8377;">—</span>`, outSub = "";
+            let uoaHtml = `<span style="color:#8a8377;">Normal · No major anomaly</span>`, uoaSub = "";
+            try {
+              const rows = (s && Array.isArray(s.nearAtmRows)) ? s.nearAtmRows : [];
+              if (s && rows.length && s.atmStrike != null) {
+                const atm = rows.find((r) => r.strike === s.atmStrike) || rows[Math.floor(rows.length / 2)];
+                const step = rows.length >= 2 ? Math.abs(rows[1].strike - rows[0].strike) : 50;
+                const ceAtm = atm.callOI || 0, peAtm = atm.putOI || 0;
+                const atmMax = Math.max(ceAtm, peAtm, 1);
+                const isPinned = Math.abs(ceAtm - peAtm) / atmMax <= 0.15;
+                const aboveRows = rows.filter((r) => r.strike >= s.atmStrike && r.strike <= s.atmStrike + step * 2);
+                const belowRows = rows.filter((r) => r.strike <= s.atmStrike && r.strike >= s.atmStrike - step * 2);
+                const ceWallRow = aboveRows.reduce((a, b) => (b.callOI > a.callOI ? b : a), aboveRows[0] || atm);
+                const peWallRow = belowRows.reduce((a, b) => (b.putOI > a.putOI ? b : a), belowRows[0] || atm);
+                const ceDom = aboveRows.reduce((sum, r) => sum + r.callOI, 0);
+                const peDom = belowRows.reduce((sum, r) => sum + r.putOI, 0);
+                const pcr = s.fullPCR != null ? s.fullPCR : (s.winPCR != null ? s.winPCR : 1);
+                const intra = s.intraTrend || 0;
+                const peUnw = s.putUnwindTotal || 0;
+                const ceUnw = s.callUnwindTotal || 0;
+
+                let call = "RANGE / PIN", col = "#f2c464";
+                let plan = `Pin near ${s.atmStrike} (${peWallRow.strike}–${ceWallRow.strike})`;
+                if (ceDom > peDom * 1.18 && (intra < 0 || peUnw < -300000 || pcr < 0.78)) {
+                  call = isPinned ? "PIN → BEAR BIAS" : "BEARISH DRIFT (30m)";
+                  col = "#e05252";
+                  plan = `CE wall ${ceWallRow.strike} · Watch < ${s.atmStrike - step} for ${s.atmStrike - step * 2}; flip > ${s.atmStrike + step}`;
+                } else if (peDom > ceDom * 1.18 && (intra > 0 || ceUnw < -300000 || pcr > 1.15)) {
+                  call = isPinned ? "PIN → BULL BIAS" : "BULLISH / SHORT COVER (30m)";
+                  col = "#3fa88a";
+                  plan = `PE base ${peWallRow.strike} · Watch > ${s.atmStrike + step} for ${s.atmStrike + step * 2}; flip < ${s.atmStrike - step}`;
+                } else if (isPinned) {
+                  call = "STRADDLE PIN / DECAY";
+                  col = "#f2c464";
+                  plan = `${s.atmStrike} CE/PE deadlock (${fmtN(ceAtm)} vs ${fmtN(peAtm)}) · Expect chop ${s.atmStrike - step}–${s.atmStrike + step}`;
+                }
+                outHtml = `<b style="color:${col};">${call}</b>`;
+                outSub = plan;
+
+                // Unusual Option Activity Scanner (ATM ±4)
+                const flags = [];
+                if (peUnw <= -500000) flags.push({ sev: 3, txt: `PE Unwind ${fmtN(peUnw)} (${(s.putUnwindStrikes && s.putUnwindStrikes[0]) || s.atmStrike})` });
+                if (ceUnw <= -500000) flags.push({ sev: 3, txt: `CE Unwind ${fmtN(ceUnw)} (${(s.callUnwindStrikes && s.callUnwindStrikes[0]) || s.atmStrike})` });
+                for (const r of rows) {
+                  if (r.callOI >= 1000000 && r.callVol >= r.callOI * 3.0 && r.callVol >= 5000000) {
+                    flags.push({ sev: 2, txt: `${r.strike} CE Vol ${(r.callVol / r.callOI).toFixed(1)}× OI` });
+                  }
+                  if (r.putOI >= 1000000 && r.putVol >= r.putOI * 3.0 && r.putVol >= 5000000) {
+                    flags.push({ sev: 2, txt: `${r.strike} PE Vol ${(r.putVol / r.putOI).toFixed(1)}× OI` });
+                  }
+                  if (r.callChg >= 12000000) flags.push({ sev: 2, txt: `${r.strike} CE Heavy Wall (+${fmtN(r.callChg)})` });
+                  if (r.putChg >= 12000000) flags.push({ sev: 2, txt: `${r.strike} PE Heavy Base (+${fmtN(r.putChg)})` });
+                }
+                if (s.callIV != null && s.putIV != null && Math.abs(s.callIV - s.putIV) >= 3.0) {
+                  const side = s.callIV > s.putIV ? "CE" : "PE";
+                  flags.push({ sev: 2, txt: `IV Skew ${side} +${Math.abs(s.callIV - s.putIV).toFixed(1)}%` });
+                }
+                if (isPinned && ceAtm >= 10000000) {
+                  flags.push({ sev: 1, txt: `${s.atmStrike} Straddle Pin (${fmtN(ceAtm)} each)` });
+                }
+                flags.sort((a, b) => b.sev - a.sev);
+                if (flags.length) {
+                  const topFlag = flags[0];
+                  const fCol = topFlag.sev >= 3 ? "#e05252" : "#f2c464";
+                  uoaHtml = `<b style="color:${fCol};">⚡ ${topFlag.txt}</b>`;
+                  if (flags.length > 1) uoaSub = flags.slice(1, 3).map((x) => x.txt).join(" · ");
+                  const sig = `${topFlag.txt}|${s.atmStrike}`;
+                  if (topFlag.sev >= 3 && sig !== window.__lastUoaSig) {
+                    window.__lastUoaSig = sig;
+                    try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert("Unusual Option Activity", `${s.symbolLabel || "NIFTY"}: ${topFlag.txt}`, "warn", false); } catch (_e) {}
+                  }
+                }
+              }
+            } catch (_e) {}
+            return [
+              row("16. ATM OI Outlook (30m)", outHtml, outSub),
+              row("17. Unusual OI Activity", uoaHtml, uoaSub),
+            ];
+          })(),
         ].join("");
       };
 
@@ -6036,21 +6130,67 @@
         window.renderPaperReport();
       };
 
-      // Live automatic paper-trading step (exact same sharp multi-filter logic + 1R BE trail + SL cooldown)
-      window.tickPaperAutoTrade = function tickPaperAutoTrade() {
-        const autoOn = Boolean(document.getElementById("pt-auto-chk")?.checked);
-        if (!autoOn) return;
+      window.openManualPaperTrade = function openManualPaperTrade(side) {
         const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
         const bars = (owt && Array.isArray(owt.candles5m)) ? owt.candles5m : [];
-        if (bars.length < 30) return;
+        const snap = window.__sparrowSnapshot || null;
+        const ltp = (snap && Number(snap.spotNum) > 0) ? Number(snap.spotNum) : (bars.length ? Number(bars[bars.length - 1][4]) : null);
+        if (!ltp) { alert("Tap Fetch Live first to load current spot price."); return; }
+        const state = ptLoad();
+        if (state.open) { alert(`Close existing ${state.open.side} @ ${state.open.entry.toFixed(1)} first.`); return; }
+        const risk = bars.length >= 10 ? ptRiskFor(bars, bars.length - 1, ltp, side) : Math.max(20, ltp * 0.0018);
+        const sl = side === "BUY" ? (ltp - risk) : (ltp + risk);
+        const tp = side === "BUY" ? (ltp + risk * 1.6) : (ltp - risk * 1.6);
+        const nowIst = new Date(Date.now() + 330 * 60000).toISOString().slice(5, 16).replace("T", " ");
+        state.open = { src: "MAN", time: nowIst, sym: ptGetSym(), side, entry: ltp, sl, tp, risk, beMoved: false, qty: ptGetQty() };
+        ptSave(state);
+        try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${side} (Manual)`, `${ptGetSym()} ${side} @ ${ltp.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, side === "BUY" ? "bull" : "bear", true); } catch (_e) {}
+        window.renderPaperReport();
+      };
+
+      window.closeManualPaperTrade = function closeManualPaperTrade() {
+        const state = ptLoad();
+        if (!state.open) return;
+        const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+        const bars = (owt && Array.isArray(owt.candles5m)) ? owt.candles5m : [];
+        const snap = window.__sparrowSnapshot || null;
+        const ltp = (snap && Number(snap.spotNum) > 0) ? Number(snap.spotNum) : (bars.length ? Number(bars[bars.length - 1][4]) : state.open.entry);
+        const rawPts = state.open.side === "BUY" ? (ltp - state.open.entry) : (state.open.entry - ltp);
+        const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
+        const nowIst = new Date(Date.now() + 330 * 60000).toISOString().slice(5, 16).replace("T", " ");
+        state.trades.push({ ...state.open, exitTime: nowIst, exit: ltp, reason: "EXIT", rawPts, pts: netPts, pnl: netPnl });
+        state.open = null;
+        state.trades = state.trades.slice(-120);
+        ptSave(state);
+        window.renderPaperReport();
+      };
+
+      // Live automatic paper-trading step (checks last CLOSED 5m bar for signals + live LTP/bar for SL/TP/1R BE trail)
+      window.tickPaperAutoTrade = function tickPaperAutoTrade() {
+        const autoOn = Boolean(document.getElementById("pt-auto-chk")?.checked);
+        const diagEl = document.getElementById("pt-diag-strip");
+        const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+        const bars = (owt && Array.isArray(owt.candles5m)) ? owt.candles5m : [];
+        const snap = window.__sparrowSnapshot || null;
+        if (bars.length < 30) {
+          if (diagEl) diagEl.textContent = "Waiting for 5m candles — tap Fetch Live above (turn on Auto 30s for live tracking).";
+          return;
+        }
 
         const state = ptLoad();
-        const i = bars.length - 1;
-        const last = bars[i];
-        const barTs = String(last[0]);
-        const hm = ptGetHhMm(barTs);
-        const h = Number(last[2]), l = Number(last[3]), c = Number(last[4]);
-        const tsDisp = barTs.slice(5, 16).replace("T", " ");
+        const liveIdx = bars.length - 1;
+        const sigIdx = bars.length - 2; // last completed 5m candle
+        const liveBar = bars[liveIdx];
+        const sigBar = bars[sigIdx];
+        const sigTs = String(sigBar[0]);
+        const liveTs = String(liveBar[0]);
+        const liveSpot = (snap && Number(snap.spotNum) > 0) ? Number(snap.spotNum) : Number(liveBar[4]);
+        const liveH = Math.max(Number(liveBar[2]), liveSpot);
+        const liveL = Math.min(Number(liveBar[3]), liveSpot);
+        const liveHm = ptGetHhMm(liveTs);
+        const sigTsDisp = sigTs.slice(5, 16).replace("T", " ");
+        const liveTsDisp = liveTs.slice(5, 16).replace("T", " ");
+
         const closes = bars.map((b) => Number(b[4]));
         const ind = {
           e9: ptCalcEma(closes, 9),
@@ -6066,21 +6206,21 @@
           let exitPx = null, reason = "";
           const risk = Number(state.open.risk || Math.abs(state.open.entry - state.open.sl) || 20);
           if (state.open.side === "BUY") {
-            if (l <= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
-            else if (h >= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
-            else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
-            else if (ind.stDir[i] === -1 && ind.e9[i] < ind.e21[i] && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
-            else if (!state.open.beMoved && h >= state.open.entry + risk) {
+            if (liveL <= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
+            else if (liveH >= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
+            else if (liveHm != null && liveHm >= 1520) { exitPx = liveSpot; reason = "EOD"; }
+            else if (ind.stDir[sigIdx] === -1 && ind.e9[sigIdx] < ind.e21[sigIdx] && state.lastBarTs !== sigTs) { exitPx = liveSpot; reason = "FLIP"; }
+            else if (!state.open.beMoved && liveH >= state.open.entry + risk) {
               state.open.sl = state.open.entry + 2.0;
               state.open.beMoved = true;
               changed = true;
             }
           } else {
-            if (h >= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
-            else if (l <= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
-            else if (hm != null && hm >= 1520) { exitPx = c; reason = "EOD"; }
-            else if (ind.stDir[i] === 1 && ind.e9[i] > ind.e21[i] && state.lastBarTs !== barTs) { exitPx = c; reason = "FLIP"; }
-            else if (!state.open.beMoved && l <= state.open.entry - risk) {
+            if (liveH >= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
+            else if (liveL <= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
+            else if (liveHm != null && liveHm >= 1520) { exitPx = liveSpot; reason = "EOD"; }
+            else if (ind.stDir[sigIdx] === 1 && ind.e9[sigIdx] > ind.e21[sigIdx] && state.lastBarTs !== sigTs) { exitPx = liveSpot; reason = "FLIP"; }
+            else if (!state.open.beMoved && liveL <= state.open.entry - risk) {
               state.open.sl = state.open.entry - 2.0;
               state.open.beMoved = true;
               changed = true;
@@ -6089,29 +6229,45 @@
           if (exitPx != null) {
             const rawPts = state.open.side === "BUY" ? (exitPx - state.open.entry) : (state.open.entry - exitPx);
             const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
-            state.trades.push({ ...state.open, exitTime: tsDisp, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
+            state.trades.push({ ...state.open, exitTime: liveTsDisp, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
             try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper Exit (${reason})`, `${state.open.sym} ${state.open.side} closed @ ${exitPx.toFixed(1)} · ${netPts >= 0 ? "+" : ""}${netPts.toFixed(1)} pts`, netPts >= 0 ? "bull" : "bear", true); } catch (_e) {}
-            if (reason === "SL") state.cooldownUntilIdx = i + 3;
+            if (reason === "SL") state.cooldownUntilIdx = sigIdx + 3;
             state.open = null;
             changed = true;
           }
         }
 
-        if (!state.open && i > (state.cooldownUntilIdx || 0) && state.lastBarTs !== barTs && !ptIsChopBlocked(barTs)) {
-          const sig = ptEvaluateSignal(bars, i, ind);
+        const chopBlocked = ptIsChopBlocked(sigTs);
+        if (autoOn && !state.open && sigIdx > (state.cooldownUntilIdx || 0) && state.lastBarTs !== sigTs && !chopBlocked) {
+          const sig = ptEvaluateSignal(bars, sigIdx, ind);
           if (sig) {
-            const risk = ptRiskFor(bars, i, c, sig);
-            const sl = sig === "BUY" ? (c - risk) : (c + risk);
-            const tp = sig === "BUY" ? (c + risk * 1.6) : (c - risk * 1.6);
-            state.open = { src: "LIVE", time: tsDisp, sym: ptGetSym(), side: sig, entry: c, sl, tp, risk, beMoved: false, qty: ptGetQty() };
-            try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${sig}`, `${ptGetSym()} ${sig} @ ${c.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, sig === "BUY" ? "bull" : "bear", true); } catch (_e) {}
-            state.lastBarTs = barTs;
+            const entryPx = Number(sigBar[4]);
+            const risk = ptRiskFor(bars, sigIdx, entryPx, sig);
+            const sl = sig === "BUY" ? (entryPx - risk) : (entryPx + risk);
+            const tp = sig === "BUY" ? (entryPx + risk * 1.6) : (entryPx - risk * 1.6);
+            state.open = { src: "LIVE", time: sigTsDisp, sym: ptGetSym(), side: sig, entry: entryPx, sl, tp, risk, beMoved: false, qty: ptGetQty() };
+            try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${sig}`, `${ptGetSym()} ${sig} @ ${entryPx.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, sig === "BUY" ? "bull" : "bear", true); } catch (_e) {}
+            state.lastBarTs = sigTs;
             changed = true;
           }
         }
         if (changed) {
           state.trades = state.trades.slice(-120);
           ptSave(state);
+        }
+        if (diagEl) {
+          const stTxt = ind.stDir[sigIdx] === 1 ? "ST Bull" : "ST Bear";
+          const adxTxt = `ADX ${ind.adx[sigIdx].toFixed(0)}`;
+          const rsiTxt = `RSI ${ind.rsi[sigIdx].toFixed(0)}`;
+          if (state.open) {
+            diagEl.innerHTML = `<span style="color:#6fd1b4;">● ACTIVE ${state.open.side}</span> · Watching live Spot (${liveSpot.toFixed(1)}) for SL / TP / 1R BE trail`;
+          } else if (!autoOn) {
+            diagEl.textContent = `Auto OFF · Use + Paper BUY / SELL for manual paper trade, or enable Auto.`;
+          } else if (chopBlocked) {
+            diagEl.innerHTML = `<span style="color:#f2c464;">⏸ Chop Guard active</span> (bar ${sigTsDisp.slice(6)} inside 12:00–13:15 / <09:20 / >15:05) — uncheck Chop Guard to trade midday`;
+          } else {
+            diagEl.textContent = `🔎 Auto scanning (${sigTsDisp}): ${stTxt} · ${adxTxt} · ${rsiTxt} · Waiting for ORB / Cross / Pullback`;
+          }
         }
       };
 
@@ -6176,11 +6332,13 @@
         if (openBox) {
           if (state.open) {
             const owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+            const snap = window.__sparrowSnapshot || null;
             const lastBar = owt && owt.candles5m && owt.candles5m.length ? owt.candles5m[owt.candles5m.length - 1] : null;
-            const ltp = lastBar ? Number(lastBar[4]) : state.open.entry;
+            const ltp = (snap && Number(snap.spotNum) > 0) ? Number(snap.spotNum) : (lastBar ? Number(lastBar[4]) : state.open.entry);
             const mtm = state.open.side === "BUY" ? (ltp - state.open.entry) : (state.open.entry - ltp);
-            openBox.innerHTML = `<div style="background:${state.open.side === "BUY" ? "#142620" : "#2a1719"};border:1px solid ${state.open.side === "BUY" ? "#3fa88a77" : "#e0525277"};border-radius:7px;padding:6px 8px;font-size:10.5px;color:#e7e2d8;">
-              <b>LIVE OPEN:</b> ${state.open.sym} <b style="color:${state.open.side === "BUY" ? "#6fd1b4" : "#f28a8a"};">${state.open.side}</b> @ <b>${state.open.entry.toFixed(1)}</b> · SL <b>${state.open.sl.toFixed(1)}</b> · Tgt <b>${state.open.tp.toFixed(1)}</b> · MTM <b style="color:${mtm >= 0 ? "#3fa88a" : "#e05252"};">${mtm >= 0 ? "+" : ""}${mtm.toFixed(1)} pts</b>
+            openBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:${state.open.side === "BUY" ? "#142620" : "#2a1719"};border:1px solid ${state.open.side === "BUY" ? "#3fa88a77" : "#e0525277"};border-radius:7px;padding:6px 8px;font-size:10.5px;color:#e7e2d8;">
+              <span><b>LIVE OPEN:</b> ${state.open.sym} <b style="color:${state.open.side === "BUY" ? "#6fd1b4" : "#f28a8a"};">${state.open.side}</b> @ <b>${state.open.entry.toFixed(1)}</b> · SL <b>${state.open.sl.toFixed(1)}</b>${state.open.beMoved ? " (BE)" : ""} · Tgt <b>${state.open.tp.toFixed(1)}</b> · MTM <b style="color:${mtm >= 0 ? "#3fa88a" : "#e05252"};">${mtm >= 0 ? "+" : ""}${mtm.toFixed(1)} pts</b></span>
+              <button type="button" onclick="window.closeManualPaperTrade()" class="btn" style="padding:2px 8px;font-size:10px;color:#f2c464;border-color:#c9a15a88;">Close Now</button>
             </div>`;
           } else {
             openBox.innerHTML = "";
@@ -6229,6 +6387,8 @@
       };
 
       document.getElementById("pt-bt-btn")?.addEventListener("click", window.runPaperBacktest5m);
+      document.getElementById("pt-buy-btn")?.addEventListener("click", () => window.openManualPaperTrade("BUY"));
+      document.getElementById("pt-sell-btn")?.addEventListener("click", () => window.openManualPaperTrade("SELL"));
       document.getElementById("pt-reset-btn")?.addEventListener("click", () => {
         if (!confirm("Clear all saved paper trade & backtest history?")) return;
         ptSave({ trades: [], open: null, lastBarTs: null });
@@ -6586,7 +6746,7 @@
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v24") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v25") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
