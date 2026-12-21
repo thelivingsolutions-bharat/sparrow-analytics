@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v23</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v24</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -5875,27 +5875,66 @@
         const netPnl = netPts * qty - PT_BROKERAGE_INR;
         return { rawPts, netPts, netPnl };
       }
+      // Compute 15-min Opening Range (09:15-09:29 IST) for the trading date of bar i
+      function ptGetOrbForBar(bars, i) {
+        const day = String(bars[i][0] || "").slice(0, 10);
+        if (!day) return null;
+        let orbH = -Infinity, orbL = Infinity, cnt = 0;
+        for (let j = i; j >= 0; j--) {
+          const ts = String(bars[j][0] || "");
+          if (ts.slice(0, 10) !== day) break;
+          const hm = ptGetHhMm(ts);
+          if (hm != null && hm >= 915 && hm < 930) {
+            orbH = Math.max(orbH, Number(bars[j][2]));
+            orbL = Math.min(orbL, Number(bars[j][3]));
+            cnt++;
+          }
+        }
+        return cnt >= 2 ? { high: orbH, low: orbL } : null;
+      }
+
       // Unified Sharp Signal Evaluator (used identically by Backtest 5m and Live Auto Paper Trade)
       function ptEvaluateSignal(bars, i, ind) {
         if (i < 22) return null;
         const { e9, e21, e50, stDir, rsi, adx } = ind;
+        const rawTs = String(bars[i][0] || "");
+        const hm = ptGetHhMm(rawTs);
         const o = Number(bars[i][1]), h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
+        const prevC = Number(bars[i - 1][4]);
         const rng = Math.max(0.01, h - l);
         const bodyRatio = Math.abs(c - o) / rng;
-        const strongBullBar = c > o && bodyRatio >= 0.42 && ((c - l) / rng) >= 0.65;
-        const strongBearBar = c < o && bodyRatio >= 0.42 && ((h - c) / rng) >= 0.65;
-        const trendOk = adx[i] >= 18 || adx[i] === 0; // allow when <28 bars warm-up, enforce >=18 once warm
+        const strongBullBar = c > o && bodyRatio >= 0.40 && ((c - l) / rng) >= 0.62;
+        const strongBearBar = c < o && bodyRatio >= 0.40 && ((h - c) / rng) >= 0.62;
+
+        // 1) Morning 15-Min ORB Breakout / Breakdown (09:30-10:45 IST) — catches sharp opening drives like 25764 -> 25559
+        if (hm != null && hm >= 930 && hm <= 1045) {
+          const orb = ptGetOrbForBar(bars, i);
+          if (orb) {
+            const adxOrbOk = adx[i] >= 15 || adx[i] === 0;
+            const orbBreakUp = adxOrbOk && prevC <= orb.high && c > orb.high && c > e9[i] && c > e21[i] && stDir[i] === 1 && strongBullBar;
+            const orbBreakDn = adxOrbOk && prevC >= orb.low && c < orb.low && c < e9[i] && c < e21[i] && stDir[i] === -1 && strongBearBar;
+            if (orbBreakUp) return "BUY";
+            if (orbBreakDn) return "SELL";
+          }
+        }
+
+        const trendOk = adx[i] >= 18 || adx[i] === 0; // enforce >=18 once ADX warms up
         if (!trendOk) return null;
 
-        // 1) Aligned EMA 9/21 crossover with EMA 50 + SuperTrend(7,2) + RSI sweet spot
-        const bullCross = e9[i - 1] <= e21[i - 1] && e9[i] > e21[i] && c > e50[i] && stDir[i] === 1 && rsi[i] >= 50 && rsi[i] <= 74 && strongBullBar;
-        const bearCross = e9[i - 1] >= e21[i - 1] && e9[i] < e21[i] && c < e50[i] && stDir[i] === -1 && rsi[i] >= 26 && rsi[i] <= 50 && strongBearBar;
+        // Strong-trend RSI allowance (prevents blocking valid 200-pt morning flushes/rallies when ADX >= 22)
+        const strongTrend = adx[i] >= 22;
+        const bullRsiMax = strongTrend ? 80 : 74;
+        const bearRsiMin = strongTrend ? 20 : 26;
 
-        // 2) High-precision Trend Pullback Continuation (price dips near EMA 9/21 in established trend and rejects cleanly)
+        // 2) Aligned EMA 9/21 crossover with EMA 50 + SuperTrend(7,2) + RSI sweet spot
+        const bullCross = e9[i - 1] <= e21[i - 1] && e9[i] > e21[i] && c > e50[i] && stDir[i] === 1 && rsi[i] >= 50 && rsi[i] <= bullRsiMax && strongBullBar;
+        const bearCross = e9[i - 1] >= e21[i - 1] && e9[i] < e21[i] && c < e50[i] && stDir[i] === -1 && rsi[i] >= bearRsiMin && rsi[i] <= 50 && strongBearBar;
+
+        // 3) High-precision Trend Pullback Continuation (price dips near EMA 9/21 in established trend and rejects cleanly)
         const prevL = Number(bars[i - 1][3]), prevH = Number(bars[i - 1][2]);
-        const bullPullback = e9[i] > e21[i] && e21[i] > e50[i] && stDir[i] === 1 && rsi[i] >= 48 && rsi[i] <= 72 &&
+        const bullPullback = e9[i] > e21[i] && e21[i] > e50[i] && stDir[i] === 1 && rsi[i] >= 48 && rsi[i] <= bullRsiMax &&
           (l <= e9[i] * 1.0012 || prevL <= e9[i - 1] * 1.0012) && c > e9[i] && c > Number(bars[i - 1][2]) && strongBullBar;
-        const bearPullback = e9[i] < e21[i] && e21[i] < e50[i] && stDir[i] === -1 && rsi[i] >= 28 && rsi[i] <= 52 &&
+        const bearPullback = e9[i] < e21[i] && e21[i] < e50[i] && stDir[i] === -1 && rsi[i] >= bearRsiMin && rsi[i] <= 52 &&
           (h >= e9[i] * 0.9988 || prevH >= e9[i - 1] * 0.9988) && c < e9[i] && c < Number(bars[i - 1][3]) && strongBearBar;
 
         if (bullCross || bullPullback) return "BUY";
@@ -6171,7 +6210,7 @@
           ? ` · Loaded 5m: ${String(barsMeta[0][0]).slice(5, 16).replace("T", " ")} → ${String(barsMeta[barsMeta.length - 1][0]).slice(5, 16).replace("T", " ")} (${barsMeta.length} bars)`
           : "";
         if (!trades.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">Fresh v23 ledger — tap <b>Fetch Live</b> then <b>Backtest 5m</b> (or keep <b>Auto</b> on for live signals). Sharp filter: 5m EMA(9/21/50) + ST(7,2) + RSI + ADX(≥18) + Pullback + 1R BE Trail${rangeHint}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">Fresh v24 ledger — tap <b>Fetch Live</b> then <b>Backtest 5m</b> (or keep <b>Auto</b> on for live signals). Sharp filter: 15m ORB + 5m EMA(9/21/50) + ST(7,2) + RSI + ADX + Pullback + 1R BE Trail${rangeHint}</td></tr>`;
           return;
         }
         const recent = [...trades].reverse().slice(0, 40);
@@ -6547,7 +6586,7 @@
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v23") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v24") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
