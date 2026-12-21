@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <!--
   Sparrow Analytics v1.0 (Commercial Trial Edition)
@@ -297,7 +298,7 @@
           <span id="radar-ban-pill" class="mono" style="font-size:10px;padding:2px 8px;border-radius:999px;background:#261a1a;border:1px solid #d96b6b66;color:#e0a3a3;">F&amp;O Ban: SAIL, BANDHANBNK, AMBUJACEM, KAYNES, MANAPPURAM</span>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-          <button id="radar-refresh-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#c9a15a;border-color:#c9a15a77;">Refresh 7 PM Scan</button>
+          <button id="radar-refresh-btn" type="button" class="btn" style="padding:3px 10px;font-size:11px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh</button>
           <button id="radar-tab-all" type="button" class="btn radar-tab-btn" data-tab="ALL" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;">All (12)</button>
           <button id="radar-tab-fno" type="button" class="btn radar-tab-btn" data-tab="FNO" style="padding:2px 8px;font-size:10.5px;">F&amp;O (6)</button>
           <button id="radar-tab-swing" type="button" class="btn radar-tab-btn" data-tab="SWING" style="padding:2px 8px;font-size:10.5px;">Swing (6)</button>
@@ -312,7 +313,7 @@
 
         <!-- Table 1: F&O Bullish Stocks -->
         <div id="radar-fno-wrap" style="margin-bottom:12px;">
-          <div style="font-size:12px;font-weight:700;color:#6fd1b4;margin-bottom:6px;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS (Relative Strength + Catalyst — Excluding F&amp;O Ban)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><div style="font-size:12px;font-weight:700;color:#6fd1b4;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS (Relative Strength + Catalyst — Excluding F&amp;O Ban)</div><button id="radar-refresh-btn-2" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;white-space:nowrap;">&#8635; Refresh</button></div>
           <div style="overflow-x:auto;">
             <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:740px;">
               <thead>
@@ -4549,15 +4550,15 @@
         });
       }
       async function loadAutoEodRadar(isManual = false) {
-        const btn = el("radar-refresh-btn");
-        if (btn && isManual) { btn.disabled = true; btn.textContent = "Loading…"; }
+        const btns = [el("radar-refresh-btn"), el("radar-refresh-btn-2")].filter(Boolean);
+        if (isManual) btns.forEach((b) => { b.disabled = true; b.textContent = "Refreshing…"; });
         try {
           const resp = await fetch("./eod_radar.json?t=" + Date.now(), { cache: "no-store" });
-          if (!resp.ok) throw new Error("No 7 PM scan file yet");
+          if (!resp.ok) throw new Error("eod_radar.json not found (HTTP " + resp.status + ")");
           const data = await resp.json();
           const fnoList = Array.isArray(data.fno_bullish) ? data.fno_bullish : [];
           const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
-          if (!fnoList.length && !swList.length) return;
+          if (!fnoList.length && !swList.length) throw new Error("eod_radar.json empty — run GitHub Actions scan");
           if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
           if (el("radar-meta-pill")) {
             const liveTs = data.live_updated_at_ist ? ` · Live ${data.live_updated_at_ist}` : "";
@@ -4599,15 +4600,16 @@
           }).join("");
           if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = renderRows(fnoList);
           if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = renderRows(swList);
-        } catch (_e) {
+        } catch (err) {
           if (isManual && el("radar-meta-pill")) {
-            el("radar-meta-pill").textContent = "Using built-in 21 Dec scan (run 7 PM workflow to auto-update)";
+            el("radar-meta-pill").textContent = "Built-in 21 Dec fallback (" + (err && err.message ? err.message : "run GitHub Actions scan") + ")";
           }
         } finally {
-          if (btn && isManual) { btn.disabled = false; btn.textContent = "Refresh Scan"; }
+          if (isManual) btns.forEach((b) => { b.disabled = false; b.innerHTML = "&#8635; Refresh"; });
         }
       }
       if (el("radar-refresh-btn")) el("radar-refresh-btn").addEventListener("click", () => loadAutoEodRadar(true));
+      if (el("radar-refresh-btn-2")) el("radar-refresh-btn-2").addEventListener("click", () => loadAutoEodRadar(true));
       loadAutoEodRadar(false);
       // Auto-poll updated eod_radar.json every 5 minutes during NSE market hours (09:15-15:35 IST)
       setInterval(() => {
