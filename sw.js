@@ -1,5 +1,5 @@
 ```javascript
-const CACHE_NAME = "sparrow-analytics-v20";
+const CACHE_NAME = "sparrow-analytics-v21";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
