@@ -166,7 +166,7 @@
         <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#c9a15a33,#3fa88a22);border:1px solid #c9a15a66;display:flex;align-items:center;justify-content:center;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l7 3 3 7 8-17z"/><path d="M10 14l4-4" stroke="#6fd1b4"/></svg>
         </div>
-        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v22</span></div>
+        <div style="font-size:17px;font-weight:800;color:#e7e2d8;">Sparrow <span class="mono" style="font-size:10px;color:#6fd1b4;">ANALYTICS · v23</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
         <button id="tab-sparrow-new" type="button" style="padding:7px 8px;border-radius:8px;border:1px solid #c9a15a88;background:#c9a15a22;color:#f2c464;font-weight:700;font-size:11.5px;cursor:pointer;">Get 7-Day Free Trial</button>
@@ -5705,7 +5705,8 @@
 
 
       // ---- Automated Paper Trade & Performance Report Card Engine v22 (Sharp Multi-Filter: EMA 9/21/50 + ST(7,2) + RSI + ADX + Pullback + 1R BE Trail + SL Cooldown) ----
-      const PT_STORE_KEY = "sparrow_paper_ledger_v1";
+      const PT_STORE_KEY = "sparrow_paper_ledger_v23";
+      try { localStorage.removeItem("sparrow_paper_ledger_v1"); } catch (_e) {}
       const PT_SLIPPAGE_PTS = 1.5;   // realistic round-trip slippage in index points
       const PT_BROKERAGE_INR = 50;   // flat brokerage + STT/charges per round-trip
 
@@ -6164,8 +6165,13 @@
           eqWrap.innerHTML = `Equity curve appears after the first closed paper trade (or tap <b>Backtest 5m</b> to test on loaded candles).`;
         }
 
+        const owtMeta = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+        const barsMeta = (owtMeta && Array.isArray(owtMeta.candles5m)) ? owtMeta.candles5m : [];
+        const rangeHint = barsMeta.length >= 2
+          ? ` · Loaded 5m: ${String(barsMeta[0][0]).slice(5, 16).replace("T", " ")} → ${String(barsMeta[barsMeta.length - 1][0]).slice(5, 16).replace("T", " ")} (${barsMeta.length} bars)`
+          : "";
         if (!trades.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">No paper trades yet. Sharp filter: 5m EMA(9/21/50) + SuperTrend(7,2) + RSI + ADX(≥18) + Pullback + 1R BE Trail + 1:1.6 R:R (*after 1.5 pt slippage &amp; ₹50 brokerage).</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#8a8377;">Fresh v23 ledger — tap <b>Fetch Live</b> then <b>Backtest 5m</b> (or keep <b>Auto</b> on for live signals). Sharp filter: 5m EMA(9/21/50) + ST(7,2) + RSI + ADX(≥18) + Pullback + 1R BE Trail${rangeHint}</td></tr>`;
           return;
         }
         const recent = [...trades].reverse().slice(0, 40);
@@ -6541,7 +6547,7 @@
       try {
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v22") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v23") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
