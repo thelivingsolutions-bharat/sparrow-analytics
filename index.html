@@ -289,6 +289,172 @@
       </div>
     </div>
 
+    <!-- Bullish F&O & Swing Watchlist (EOD Mon, 21 Dec 2026 -> Tue, 22 Dec 2026) -->
+    <div id="bullish-radar-card" style="background:#1e232b;border:1px solid #3fa88a88;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span id="radar-title-txt" style="font-size:13.5px;font-weight:700;color:#e7e2d8;">Bullish F&amp;O &amp; Swing Radar — Tue, 22 Dec 2026</span>
+          <span id="radar-meta-pill" class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#16241f;border:1px solid #3fa88a77;color:#6fd1b4;">EOD 21 Dec Close</span>
+          <span id="radar-ban-pill" class="mono" style="font-size:10px;padding:2px 8px;border-radius:999px;background:#261a1a;border:1px solid #d96b6b66;color:#e0a3a3;">F&amp;O Ban: SAIL, BANDHANBNK, AMBUJACEM, KAYNES, MANAPPURAM</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <button id="radar-refresh-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#c9a15a;border-color:#c9a15a77;">Refresh 7 PM Scan</button>
+          <button id="radar-tab-all" type="button" class="btn radar-tab-btn" data-tab="ALL" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;">All (12)</button>
+          <button id="radar-tab-fno" type="button" class="btn radar-tab-btn" data-tab="FNO" style="padding:2px 8px;font-size:10.5px;">F&amp;O (6)</button>
+          <button id="radar-tab-swing" type="button" class="btn radar-tab-btn" data-tab="SWING" style="padding:2px 8px;font-size:10.5px;">Swing (6)</button>
+          <button id="radar-toggle-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;">Hide</button>
+        </div>
+      </div>
+
+      <div id="bullish-radar-body">
+        <div id="radar-regime-bar" class="mono" style="font-size:10.5px;color:#b8b2a6;background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:7px 10px;margin-bottom:10px;line-height:1.45;">
+          <b style="color:#c9a15a;">Market Regime (21 Dec Close):</b> NIFTY 50 closed weak at <b>25,562.55 (-0.65%)</b>; Sensex <b>83,277.82 (-0.45%)</b>. All 12 picks below closed <b>green with relative strength</b>, backed by verified earnings/valuations &amp; fresh catalysts. Wait for <b>15m ORB confirmation</b>; respect hard SL if NIFTY breaks <b>25,500</b>.
+        </div>
+
+        <!-- Table 1: F&O Bullish Stocks -->
+        <div id="radar-fno-wrap" style="margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:700;color:#6fd1b4;margin-bottom:6px;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS (Relative Strength + Catalyst — Excluding F&amp;O Ban)</div>
+          <div style="overflow-x:auto;">
+            <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:740px;">
+              <thead>
+                <tr style="background:#161a20;color:#c9a15a;text-align:left;border-bottom:1px solid #2b313b;">
+                  <th style="padding:6px 8px;">Stock</th>
+                  <th style="padding:6px 8px;">21 Dec Close</th>
+                  <th style="padding:6px 8px;">Technical Setup</th>
+                  <th style="padding:6px 8px;">Financials (MCap / P/E / Q2)</th>
+                  <th style="padding:6px 8px;">Fresh Catalyst / News</th>
+                  <th style="padding:6px 8px;">Trigger / SL / Target (&#8377;)</th>
+                </tr>
+              </thead>
+              <tbody id="radar-fno-tbody">
+                <tr style="border-bottom:1px solid #262c35;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/HAL/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">HAL &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Defence</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;5,762.50</b><div style="color:#6fd1b4;font-size:10px;">+3.61% | 52W H: 5,965</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">52W high breakout &gt;5,700; Vol 40.5L; Defence index ATH (10,102).</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;3.85L Cr | P/E 40.2 | EPS &#8377;143.4; Q2 PAT +16% YoY (&#8377;1,936 Cr).</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">IAF formally inducts HTT-40 trainer on 22 Dec + Tejas Mk1A clearance reports.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;5,800</span><br><span style="color:#e0a3a3;">SL: 5,600</span><br><span style="color:#6fd1b4;">T: 5,965 / 6,050</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;background:#191d24;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/MAZDOCK/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">MAZDOCK &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Shipbuilding</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;1,904.00</b><div style="color:#6fd1b4;font-size:10px;">+2.92% | H: 1,940</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Bullish reversal off &#8377;1,850 base; Vol 18.3L; held gains into 3:30 close.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;76,842 Cr | P/E 33.8 (lowest in defence) | EPS &#8377;56.4 | Div 0.9%.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Defence ATH momentum + Elara export delivery &amp; pre-Budget capex tailwind.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;1,920</span><br><span style="color:#e0a3a3;">SL: 1,848</span><br><span style="color:#6fd1b4;">T: 1,965 / 2,020</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/DATAPATTNS/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">DATAPATTNS &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Defence Elec</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;5,190.70</b><div style="color:#6fd1b4;font-size:10px;">+1.88% | 52W H: 5,293.5</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Fresh 52W high breakout; +20% MTD F&amp;O leader; Vol 16.2L.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;29,065 Cr | P/E 120.9 | EPS &#8377;42.9; high-margin radar/EW pure-play.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Tejas Mk1A AESA radar &amp; electronic warfare indigenisation beneficiary.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;5,230</span><br><span style="color:#e0a3a3;">SL: 5,090</span><br><span style="color:#6fd1b4;">T: 5,350 / 5,480</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;background:#191d24;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/BEL/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">BEL &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Nifty 50 Def</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;426.15</b><div style="color:#6fd1b4;font-size:10px;">+1.66% | H: 430.85</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Heavy accumulation (1.07 Cr Vol); steady higher-lows all session.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;3.11L Cr | P/E 48.7 | Q2 Rev +26.5% YoY, PAT +19.7% YoY (+46% QoQ).</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Top Nifty 50 gainer; core electronics supplier for Tejas Mk1A &amp; HTT-40.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;429</span><br><span style="color:#e0a3a3;">SL: 419</span><br><span style="color:#6fd1b4;">T: 438 / 448</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/TITAN/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">TITAN &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Consumer</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;4,742.00</b><div style="color:#6fd1b4;font-size:10px;">+1.70% | H: 4,772.4</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Strong afternoon breakout (4,656 &rarr; 4,772) while Nifty sold off; Vol 12.5L.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;4.22L Cr | P/E 59.9 | EPS &#8377;79.2; flagship consumer compounder.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Gold fell 5th straight day, lifting jewellery volume outlook vs weak peers.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;4,760</span><br><span style="color:#e0a3a3;">SL: 4,655</span><br><span style="color:#6fd1b4;">T: 4,840 / 4,920</span></td>
+                </tr>
+                <tr style="background:#191d24;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/INFY/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">INFY &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">IT Services</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;1,115.00</b><div style="color:#6fd1b4;font-size:10px;">+1.47% | O=L 1,105.1</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Open = Low bullish structure; Vol 48.1L; IT was most resilient sector.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;4.62L Cr | <b>P/E 14.8</b> (value) | EPS &#8377;75.6 | <b>Div 4.57%</b>.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Defensive IT rotation + positive global AI project cues &amp; INR at 92.34/USD.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;1,120</span><br><span style="color:#e0a3a3;">SL: 1,102</span><br><span style="color:#6fd1b4;">T: 1,142 / 1,165</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Table 2: Swing Trading Bullish Stocks -->
+        <div id="radar-swing-wrap">
+          <div style="font-size:12px;font-weight:700;color:#5fa8e8;margin-bottom:6px;letter-spacing:0.02em;">2. SWING TRADING BULLISH STOCKS (Cash / Midcap Order-Win, M&amp;A &amp; USFDA Breakouts)</div>
+          <div style="overflow-x:auto;">
+            <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:740px;">
+              <thead>
+                <tr style="background:#161a20;color:#c9a15a;text-align:left;border-bottom:1px solid #2b313b;">
+                  <th style="padding:6px 8px;">Stock</th>
+                  <th style="padding:6px 8px;">21 Dec Close</th>
+                  <th style="padding:6px 8px;">Technical Setup</th>
+                  <th style="padding:6px 8px;">Financials (MCap / P/E / EPS)</th>
+                  <th style="padding:6px 8px;">Fresh Catalyst / News</th>
+                  <th style="padding:6px 8px;">Zone / SL / Swing Tgt (&#8377;)</th>
+                </tr>
+              </thead>
+              <tbody id="radar-swing-tbody">
+                <tr style="border-bottom:1px solid #262c35;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/BELRISE/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">BELRISE &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Auto / Aero</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;275.04</b><div style="color:#6fd1b4;font-size:10px;">+13.54% | 52W H: 283.4</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Massive Vol breakout (<b>15.94 Cr</b>) above Aug 2026 peak (&#8377;268.20).</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;27,069 Cr | P/E 45.6 | EPS &#8377;6.04; scaling into high-margin aerospace.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Signed <b>&#8377;900 Cr (&euro;90.82M)</b> all-cash deal to acquire Spain's AE Group (Aercal).</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">268–276 / &gt;281</span><br><span style="color:#e0a3a3;">SL: 252</span><br><span style="color:#6fd1b4;">T: 298 / 318</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;background:#191d24;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/PARAS/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">PARAS &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Defence Space</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;1,610.00</b><div style="color:#6fd1b4;font-size:10px;">+8.24% | 52W H: 1,639</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Clean ATH breakout on 52.6L Vol; held &gt;+8% all afternoon without fade.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;13,007 Cr | P/E 124.7 | EPS &#8377;12.91; niche optics &amp; EMP defence tech.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Top gainer in Nifty India Defence ATH rally on IAF HTT-40 / Tejas Mk1A cues.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;1,625 / dip 1,580</span><br><span style="color:#e0a3a3;">SL: 1,515</span><br><span style="color:#6fd1b4;">T: 1,720 / 1,810</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/AZAD/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">AZAD &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Precision Eng</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;2,870.00</b><div style="color:#6fd1b4;font-size:10px;">+5.52% | H: 2,948.9</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Gap-and-hold breakout on 26.0L Vol; closed firmly above &#8377;2,850 shelf.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;16,937 Cr | P/E 135.2 | EPS &#8377;21.24; high-entry-barrier turbine airfoils.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Signed <b>&#8377;1,481 Cr</b> supply order extension + Motilal Oswal initiated <b>Buy</b>.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;2,900 / dip 2,830</span><br><span style="color:#e0a3a3;">SL: 2,745</span><br><span style="color:#6fd1b4;">T: 3,040 / 3,150</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;background:#191d24;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/MIDHANI/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">MIDHANI &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Defence Alloys</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;401.55</b><div style="color:#6fd1b4;font-size:10px;">+5.30% | H: 416.30</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Reclaimed &#8377;400 pivot on 51.7L Vol; tight afternoon flag above &#8377;400.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;7,536 Cr | P/E 50.2 | EPS &#8377;8.01 | Div 0.52%; strategic superalloys PSU.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Core specialty-metals supplier for Tejas/aerospace; surged with Defence ATH.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;406</span><br><span style="color:#e0a3a3;">SL: 384</span><br><span style="color:#6fd1b4;">T: 428 / 448</span></td>
+                </tr>
+                <tr style="border-bottom:1px solid #262c35;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/APLLTD/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">APLLTD &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Pharma</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;1,172.00</b><div style="color:#6fd1b4;font-size:10px;">+4.55% | 52W H: 1,188.9</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Fresh 52W high breakout defying weak Nifty Pharma; Vol 18.9L.</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;23,210 Cr | <b>P/E 27.3</b> (reasonable) | EPS &#8377;42.92 | Div 1.02%.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">USFDA final nod for <b>Vortioxetine</b> (180-day shared exclusivity, $1.4B US mkt) + Riociguat.</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;1,182 / dip 1,160</span><br><span style="color:#e0a3a3;">SL: 1,125</span><br><span style="color:#6fd1b4;">T: 1,235 / 1,285</span></td>
+                </tr>
+                <tr style="background:#191d24;">
+                  <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/ZENTEC/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">ZENTEC &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">Anti-Drone AI</div></td>
+                  <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;1,918.60</b><div style="color:#6fd1b4;font-size:10px;">+3.14% | O=L 1,880</div></td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Open = Low trend day on 11.9L Vol; building momentum toward 52W H (2,124).</td>
+                  <td style="padding:6px 8px;color:#c8c2b6;">&#8377;17,232 Cr | P/E 82.0 | EPS &#8377;23.40; high-margin anti-drone &amp; simulators.</td>
+                  <td style="padding:6px 8px;color:#d6d0c4;">Approved <b>&#8377;70.29 Cr</b> acquisitions (53% Dashagriv Aero + 51% Traana Tech + Zen AI).</td>
+                  <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;1,935</span><br><span style="color:#e0a3a3;">SL: 1,868</span><br><span style="color:#6fd1b4;">T: 2,020 / 2,110</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="font-size:10.5px;color:#666b73;margin-top:8px;line-height:1.5;">
+          Analytical &amp; educational research screen only — not SEBI-registered investment advice. Tap any ticker to open full financials on Screener.in.
+        </div>
+      </div>
+    </div>
+
     <!-- Next-Day Game Plan (EOD → Tomorrow Strategy, Zero Extra API Calls) -->
     <div id="next-day-plan-card" style="background:#1e232b;border:1px solid #3fa88a77;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
@@ -724,119 +890,6 @@
           <div style="position:relative;height:230px;"><canvas id="chart-iv"></canvas></div>
         </div>
         <div id="iv-table-box" style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;overflow-x:auto;"></div>
-      </div>
-    </div>
-
-    <!-- Stock Technical Screener: F&O Intraday + Swing (>=70% Match) -->
-    <div class="card" style="margin-top:24px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-        <div>
-          <div style="font-size:14px;font-weight:600;color:#e7e2d8;">Stock Screener — F&amp;O Intraday &amp; Swing Trading</div>
-          <div style="font-size:11.5px;color:#8a8377;margin-top:2px;">
-            Switch between F&amp;O Intraday (CPR, RSI, Golden Cross, Volume, Supertrend, News) and Swing Trading (&ge;70% technical match).
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <select id="scan-mode" class="inp mono" style="font-size:12px;border-color:#c9a15a88;color:#c9a15a;">
-            <option value="INTRADAY">Mode: F&amp;O Intraday</option>
-            <option value="SWING">Mode: Swing (&ge;70% Match)</option>
-          </select>
-          <select id="scan-universe" class="inp mono" style="font-size:12px;">
-            <option value="FNO">F&amp;O NIFTY 50 (50)</option>
-            <option value="NON_FNO">Non-F&amp;O / Swing Watchlist</option>
-            <option value="ALL">All Built-in (F&amp;O + Non-F&amp;O)</option>
-          </select>
-          <button id="btn-scan-fno" class="btn" style="color:#6fd1b4;border-color:#3fa88a55;">Scan Stocks</button>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
-        <input id="custom-stocks" placeholder="Add custom stocks: SYMBOL:INE... (e.g. ZOMATO:INE758T01015, IRFC:INE053F01010)" class="inp mono" style="flex:1;min-width:250px;font-size:11.5px;" />
-        <button id="btn-load-nse-master" class="btn" style="padding:6px 10px;font-size:11.5px;color:#c9a15a;">Load All NSE Symbols</button>
-      </div>
-
-      <!-- Intraday Filters -->
-      <div id="intraday-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <input id="flt-sym" placeholder="Filter symbol" class="inp mono" style="width:110px;font-size:12px;" />
-        <select id="flt-cpr" class="inp mono" style="font-size:12px;">
-          <option value="ALL">CPR: All</option>
-          <option value="ABOVE">Above CPR</option>
-          <option value="BELOW">Below CPR</option>
-        </select>
-        <select id="flt-st" class="inp mono" style="font-size:12px;">
-          <option value="ALL">Supertrend: All</option>
-          <option value="Bullish">Bullish</option>
-          <option value="Bearish">Bearish</option>
-        </select>
-        <select id="flt-rsi" class="inp mono" style="font-size:12px;">
-          <option value="ALL">RSI: All</option>
-          <option value="AROUND50">RSI ~50 (45–55)</option>
-          <option value="BULL">RSI 50–70</option>
-          <option value="NEAR70">RSI &ge; 65 (Near 70+)</option>
-          <option value="OVERSOLD">RSI &lt; 35</option>
-          <option value="OVERBOUGHT">RSI &gt; 70</option>
-        </select>
-        <select id="flt-gc" class="inp mono" style="font-size:12px;">
-          <option value="ALL">Golden Cross: All</option>
-          <option value="GOLDEN">Golden (50&gt;200)</option>
-          <option value="DEATH">Death (50&lt;200)</option>
-        </select>
-        <select id="flt-vol" class="inp mono" style="font-size:12px;">
-          <option value="ALL">Volume: All</option>
-          <option value="HIGH">Vol &gt; 1.5&times; Avg</option>
-        </select>
-        <select id="flt-sig" class="inp mono" style="font-size:12px;">
-          <option value="ALL">Bias: All</option>
-          <option value="BUY">Bullish / Strong Bullish</option>
-          <option value="SELL">Bearish / Strong Bearish</option>
-        </select>
-      </div>
-
-      <!-- Swing Filters (7 Live Technical Checks + Optional NSE Proxy for Delivery %) -->
-      <div id="swing-filters" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <input id="flt-swing-sym" placeholder="Filter symbol" class="inp mono" style="width:110px;font-size:12px;" />
-          <select id="flt-swing-min" class="inp mono" style="font-size:12px;">
-            <option value="70">Match: &ge; 70% (Default)</option>
-            <option value="80">Match: &ge; 80%</option>
-            <option value="100">Match: 100%</option>
-            <option value="0">Show All Scanned</option>
-          </select>
-          <select id="flt-swing-rsi" class="inp mono" style="font-size:12px;">
-            <option value="ALL">RSI: All</option>
-            <option value="AROUND50">RSI ~50 (45–55)</option>
-            <option value="BULL">RSI 50–70</option>
-            <option value="NEAR70">RSI &ge; 65</option>
-            <option value="OVERSOLD">RSI &lt; 35</option>
-          </select>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8377;cursor:pointer;">
-            <input id="flt-swing-vol" type="checkbox" /> Vol &ge; 1.3&times;
-          </label>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8377;cursor:pointer;">
-            <input id="flt-swing-ema200" type="checkbox" /> &gt;20/50/200 EMA
-          </label>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8377;cursor:pointer;">
-            <input id="flt-swing-cpr" type="checkbox" /> Above Daily CPR
-          </label>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8377;cursor:pointer;">
-            <input id="flt-swing-st" type="checkbox" /> Supertrend Bull
-          </label>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8377;cursor:pointer;">
-            <input id="flt-swing-gc" type="checkbox" /> Golden Cross
-          </label>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8377;cursor:pointer;">
-            <input id="flt-swing-macd" type="checkbox" /> MACD Bull
-          </label>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <input id="nse-proxy-url" placeholder="Optional local CORS proxy for NSE Delivery % (e.g. http://localhost:8080/)" class="inp mono" style="flex:1;min-width:260px;font-size:11px;" />
-        </div>
-      </div>
-
-      <div id="fno-scan-status" style="font-size:12px;color:#8a8377;margin-bottom:10px;"></div>
-      <div id="fno-scan-table" style="overflow-x:auto;"></div>
-      <div style="font-size:11px;color:#666b73;margin-top:10px;line-height:1.6;">
-        Mechanical indicator screen — not financial advice. Standard broker APIs provide price/volume/candles only; FII buying, exchange delivery %, financials &amp; news are linked per stock via Screener.in.
       </div>
     </div>
 
@@ -4473,68 +4526,102 @@
       ["pivotIndex", "prevHigh", "prevLow", "prevClose", "symbol", "expiry", "spot", "adv-count", "dec-count", "unch-count"].forEach((id) => {
         el(id).addEventListener("input", renderAll);
       });
-      ["scan-mode", "flt-sym", "flt-cpr", "flt-st", "flt-rsi", "flt-gc", "flt-vol", "flt-sig", "flt-swing-sym", "flt-swing-min", "flt-swing-rsi", "flt-swing-vol", "flt-swing-ema200", "flt-swing-cpr", "flt-swing-st", "flt-swing-gc", "flt-swing-macd"].forEach((id) => {
-        el(id).addEventListener("input", renderFnoScanTable);
-        el(id).addEventListener("change", renderFnoScanTable);
+      // Bullish F&O & Swing Radar tab + Hide/Show toggle
+      document.querySelectorAll(".radar-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.getAttribute("data-tab") || "ALL";
+          const fnoWrap = el("radar-fno-wrap");
+          const swWrap = el("radar-swing-wrap");
+          if (fnoWrap) fnoWrap.classList.toggle("hidden", tab === "SWING");
+          if (swWrap) swWrap.classList.toggle("hidden", tab === "FNO");
+          document.querySelectorAll(".radar-tab-btn").forEach((b) => {
+            const active = b === btn;
+            b.style.color = active ? "#6fd1b4" : "";
+            b.style.borderColor = active ? "#3fa88a88" : "";
+          });
+        });
       });
-      el("scan-mode").addEventListener("change", () => {
-        if (el("scan-mode").value === "SWING") {
-          el("scan-universe").value = "ALL";
-        } else if (el("scan-mode").value === "INTRADAY") {
-          el("scan-universe").value = "FNO";
+      if (el("radar-toggle-btn")) {
+        el("radar-toggle-btn").addEventListener("click", () => {
+          const body = el("bullish-radar-body");
+          if (!body) return;
+          const hidden = body.classList.toggle("hidden");
+          el("radar-toggle-btn").textContent = hidden ? "Show" : "Hide";
+        });
+      }
+      async function loadAutoEodRadar(isManual = false) {
+        const btn = el("radar-refresh-btn");
+        if (btn && isManual) { btn.disabled = true; btn.textContent = "Loading…"; }
+        try {
+          const resp = await fetch("./eod_radar.json?t=" + Date.now(), { cache: "no-store" });
+          if (!resp.ok) throw new Error("No 7 PM scan file yet");
+          const data = await resp.json();
+          const fnoList = Array.isArray(data.fno_bullish) ? data.fno_bullish : [];
+          const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
+          if (!fnoList.length && !swList.length) return;
+          if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
+          if (el("radar-meta-pill")) {
+            const liveTs = data.live_updated_at_ist ? ` · Live ${data.live_updated_at_ist}` : "";
+            el("radar-meta-pill").textContent = `Scanned ${data.universe_scanned || "?"} NSE + ${data.fno_universe || "?"} F&O${liveTs}`;
+          }
+          if (el("radar-ban-pill")) {
+            const bans = (data.fno_ban_list || []).length ? data.fno_ban_list.join(", ") : "None";
+            el("radar-ban-pill").textContent = `F&O Ban: ${bans}`;
+          }
+          if (el("radar-tab-all")) el("radar-tab-all").textContent = `All (${fnoList.length + swList.length})`;
+          if (el("radar-tab-fno")) el("radar-tab-fno").textContent = `F&O (${fnoList.length})`;
+          if (el("radar-tab-swing")) el("radar-tab-swing").textContent = `Swing (${swList.length})`;
+          if (el("radar-regime-bar")) {
+            const nf = data.nifty || {};
+            const nfTxt = nf.close ? `NIFTY 50: <b>${nf.close} (${nf.chg_pct >= 0 ? "+" : ""}${nf.chg_pct}%)</b>` : "NSE EOD Full-Universe Scan";
+            const liveNote = data.live_updated_at_ist ? ` · Live LTP updated <b>${esc(data.live_updated_at_ist)}</b>` : "";
+            el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O scanned (CPR + EMA + MACD + ADX + OI + Delivery + News)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.`;
+          }
+          const badgeStyle = (st) => {
+            if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
+            if (st === "TRIGGERED") return "background:#1b2c3b;color:#5fa8e8;border:1px solid #5fa8e888;";
+            if (st === "SL HIT") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
+            return "background:#1c2128;color:#c9a15a;border:1px solid #c9a15a55;";
+          };
+          const renderRows = (rows) => rows.map((r, i) => {
+            const st = r.live_status || "EOD READY";
+            const liveLine = (r.live_ltp != null)
+              ? `<div style="margin-top:3px;font-size:10px;color:${(r.live_chg_pct || 0) >= 0 ? "#6fd1b4" : "#e0a3a3"};">Live: <b>&#8377;${esc(String(r.live_ltp))}</b> (${(r.live_chg_pct || 0) >= 0 ? "+" : ""}${esc(String(r.live_chg_pct))}% ) <span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${badgeStyle(st)}">${esc(st)}</span></div>`
+              : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;${badgeStyle(st)}">${esc(st)}</span></div>`;
+            return `
+            <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
+              <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}</div></td>
+              <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
+              <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
+              <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
+              <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.catalyst || "")}</td>
+              <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;${esc(String(r.trigger))}</span><br><span style="color:#e0a3a3;">SL: ${esc(String(r.sl))}</span><br><span style="color:#6fd1b4;">T: ${esc(String(r.t1))} / ${esc(String(r.t2))}</span></td>
+            </tr>`;
+          }).join("");
+          if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = renderRows(fnoList);
+          if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = renderRows(swList);
+        } catch (_e) {
+          if (isManual && el("radar-meta-pill")) {
+            el("radar-meta-pill").textContent = "Using built-in 21 Dec scan (run 7 PM workflow to auto-update)";
+          }
+        } finally {
+          if (btn && isManual) { btn.disabled = false; btn.textContent = "Refresh Scan"; }
         }
-        renderFnoScanTable();
-      });
+      }
+      if (el("radar-refresh-btn")) el("radar-refresh-btn").addEventListener("click", () => loadAutoEodRadar(true));
+      loadAutoEodRadar(false);
+      // Auto-poll updated eod_radar.json every 5 minutes during NSE market hours (09:15-15:35 IST)
+      setInterval(() => {
+        const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+        const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+        const day = ist.getUTCDay();
+        if (day >= 1 && day <= 5 && mins >= 555 && mins <= 935) loadAutoEodRadar(false);
+      }, 300000);
       el("toggle-oi-chg").addEventListener("change", renderAll);
       el("btn-sample").addEventListener("click", () => { currentRows = parseRows(SAMPLE); renderAll(); });
       el("btn-save").addEventListener("click", handleSaveSnapshot);
       el("btn-upstox-fetch").addEventListener("click", fetchUpstoxOptionChain);
       el("btn-fetch-breadth").addEventListener("click", fetchNiftyBreadth);
-      el("btn-scan-fno").addEventListener("click", scanFnoStocks);
-      el("btn-load-nse-master").addEventListener("click", async () => {
-        const statusEl = el("fno-scan-status");
-        el("btn-load-nse-master").disabled = true;
-        statusEl.style.color = "#8a8377";
-        statusEl.textContent = "Loading NSE equity master list…";
-        try {
-          const resp = await fetch("https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz");
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          let items;
-          if (typeof DecompressionStream !== "undefined" && resp.body) {
-            const ds = new DecompressionStream("gzip");
-            const txt = await new Response(resp.body.pipeThrough(ds)).text();
-            items = JSON.parse(txt);
-          } else {
-            items = await resp.json();
-          }
-          let count = 0;
-          nseMasterList = [];
-          (items || []).forEach((it) => {
-            if (it.segment === "NSE_EQ" && it.instrument_type === "EQ" && it.trading_symbol && it.instrument_key) {
-              const sym = it.trading_symbol.toUpperCase();
-              nseMasterMap.set(sym, it.instrument_key);
-              nseMasterList.push({ symbol: sym, key: it.instrument_key, seg: "EQ" });
-              count++;
-            }
-          });
-          const sel = el("scan-universe");
-          if (![...sel.options].some((o) => o.value === "NSE_150")) {
-            const opt = document.createElement("option");
-            opt.value = "NSE_150";
-            opt.textContent = "Loaded NSE Master (200+ Stocks)";
-            sel.appendChild(opt);
-          }
-          sel.value = "NSE_150";
-          statusEl.style.color = "#6fd1b4";
-          statusEl.textContent = `Loaded ${count} NSE stocks and selected "Loaded NSE Master (200+ Stocks)"! Tap Scan Stocks now (or add any symbol above).`;
-        } catch (err) {
-          statusEl.style.color = "#e0a3a3";
-          statusEl.textContent = `Could not auto-load NSE master (${err.message}). You can still add any stock manually as SYMBOL:INE...`;
-        } finally {
-          el("btn-load-nse-master").disabled = false;
-        }
-      });
-
       el("btn-send-intraday").addEventListener("click", () => {
         const sig = el("intraday-main-signal").textContent;
         const txt = el("intraday-alerts-grid").innerText.replace(/\n+/g, "\n");
