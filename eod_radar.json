@@ -1,1 +1,73 @@
+name: Sparrow EOD & Live Intraday Stock Radar
 
+on:
+  schedule:
+    # 1. Full-universe NSE EOD scan at 7:00 PM IST (13:30 UTC, Mon-Fri)
+    - cron: "30 13 * * 1-5"
+    # 2. Live intraday LTP & Trigger/Target/SL refresh during NSE hours (9:20 AM - 3:30 PM IST)
+    - cron: "50 3 * * 1-5"
+    - cron: "*/20 4-9 * * 1-5"
+    - cron: "0 10 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode (eod = 7 PM full universe scan, intraday = refresh live LTP/status)"
+        required: false
+        default: "eod"
+        type: choice
+        options:
+          - eod
+          - intraday
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sparrow-eod-scanner
+  cancel-in-progress: true
+
+jobs:
+  radar-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install scanner dependencies
+        run: pip install --upgrade pip && pip install pandas requests yfinance
+
+      - name: Run EOD full scan or Intraday live refresh
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$MODE" ]; then
+            if [ "${{ github.event.schedule }}" = "30 13 * * 1-5" ]; then
+              MODE="eod"
+            else
+              MODE="intraday"
+            fi
+          fi
+          echo "Running Sparrow Stock Radar in mode: $MODE"
+          if [ "$MODE" = "intraday" ]; then
+            python nse_eod_scanner.py --intraday
+          else
+            python nse_eod_scanner.py
+          fi
+
+      - name: Commit & push updated eod_radar.json to GitHub Pages
+        run: |
+          git config user.name "sparrow-eod-bot"
+          git config user.email "sparrow-eod-bot@users.noreply.github.com"
+          git add eod_radar.json
+          if git diff --cached --quiet; then
+            echo "No changes in eod_radar.json"
+          else
+            git commit -m "chore: update Sparrow F&O & Swing Radar"
+            git push
+          fi
