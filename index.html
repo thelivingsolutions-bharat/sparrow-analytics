@@ -3797,6 +3797,27 @@
           topRes,
           chainMaxSup,
           chainMaxRes,
+          oiSupBelow: (() => {
+            const cands = (atmRowObj && win11.length) ? win11.filter((r) => r.strike <= atmRowObj.strike) : win11;
+            const pool = cands.length ? cands : rows;
+            return pool.length ? [...pool].sort((a, b) => (b.putOI || 0) - (a.putOI || 0))[0].strike : topSup;
+          })(),
+          oiResAbove: (() => {
+            const cands = (atmRowObj && win11.length) ? win11.filter((r) => r.strike >= atmRowObj.strike) : win11;
+            const pool = cands.length ? cands : rows;
+            return pool.length ? [...pool].sort((a, b) => (b.callOI || 0) - (a.callOI || 0))[0].strike : topRes;
+          })(),
+          oiSupBelowAlt: (() => {
+            const cands = (atmRowObj && win11.length) ? win11.filter((r) => r.strike < atmRowObj.strike) : [];
+            return cands.length ? [...cands].sort((a, b) => (b.putOI || 0) - (a.putOI || 0))[0].strike : null;
+          })(),
+          oiResAboveAlt: (() => {
+            const cands = (atmRowObj && win11.length) ? win11.filter((r) => r.strike > atmRowObj.strike) : [];
+            return cands.length ? [...cands].sort((a, b) => (b.callOI || 0) - (a.callOI || 0))[0].strike : null;
+          })(),
+          oiChgModeLabel,
+          oiChgUsingFallback,
+          selectedOiInterval,
           dayHigh: owtExtras.dayHigh,
           dayLow: owtExtras.dayLow,
           pivotP: pivots ? pivots.p : null,
@@ -4591,6 +4612,125 @@
         });
       }
       let latestRadarData = null;
+      const RADAR_KEY_CACHE_NAME = "sparrow-upstox-eq-key-v1";
+      function loadRadarKeyCache() {
+        try { return JSON.parse(localStorage.getItem(RADAR_KEY_CACHE_NAME) || "{}"); } catch (_e) { return {}; }
+      }
+      function saveRadarKeyCache(cache) {
+        try { localStorage.setItem(RADAR_KEY_CACHE_NAME, JSON.stringify(cache)); } catch (_e) {}
+      }
+      function renderRadarFromData(data) {
+        if (!data) return;
+        const fnoList = Array.isArray(data.fno_bullish) ? data.fno_bullish : [];
+        const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
+        if (!fnoList.length && !swList.length) return;
+        if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
+        if (el("radar-meta-pill")) {
+          const liveTs = data.live_updated_at_ist ? ` · Live ${data.live_updated_at_ist}` : "";
+          el("radar-meta-pill").textContent = `Scanned ${data.universe_scanned || "?"} NSE + ${data.fno_universe || "?"} F&O${liveTs}`;
+        }
+        if (el("radar-ban-pill")) {
+          const bans = (data.fno_ban_list || []).length ? data.fno_ban_list.join(", ") : "None";
+          el("radar-ban-pill").textContent = `F&O Ban: ${bans}`;
+        }
+        if (el("radar-tab-all")) el("radar-tab-all").textContent = `All (${fnoList.length + swList.length})`;
+        if (el("radar-tab-fno")) el("radar-tab-fno").textContent = `F&O (${fnoList.length})`;
+        if (el("radar-tab-swing")) el("radar-tab-swing").textContent = `Swing (${swList.length})`;
+        if (el("radar-regime-bar")) {
+          const nf = data.nifty || {};
+          const nfTxt = nf.close ? `NIFTY 50: <b>${nf.close} (${nf.chg_pct >= 0 ? "+" : ""}${nf.chg_pct}%)</b>` : "NSE EOD Full-Universe Scan";
+          const liveSrc = data.live_source ? ` (${esc(data.live_source)})` : "";
+          const liveNote = data.live_updated_at_ist ? ` · Live LTP updated <b>${esc(data.live_updated_at_ist)}</b>${liveSrc}` : "";
+          el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O scanned (CPR + EMA + MACD + ADX + OI + Delivery + News)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.`;
+        }
+        const badgeStyle = (st) => {
+          if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
+          if (st === "TRIGGERED") return "background:#1b2c3b;color:#5fa8e8;border:1px solid #5fa8e888;";
+          if (st === "SL HIT") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
+          return "background:#1c2128;color:#c9a15a;border:1px solid #c9a15a55;";
+        };
+        const renderRows = (rows) => rows.map((r, i) => {
+          const st = r.live_status || "EOD READY";
+          const liveLine = (r.live_ltp != null)
+            ? `<div style="margin-top:3px;font-size:10px;color:${(r.live_chg_pct || 0) >= 0 ? "#6fd1b4" : "#e0a3a3"};">Live: <b>&#8377;${esc(String(r.live_ltp))}</b> (${(r.live_chg_pct || 0) >= 0 ? "+" : ""}${esc(String(r.live_chg_pct))}%) <span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${badgeStyle(st)}">${esc(st)}</span></div>`
+            : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;${badgeStyle(st)}">${esc(st)}</span></div>`;
+          return `
+          <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
+            <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}</div></td>
+            <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
+            <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
+            <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
+            <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.catalyst || "")}</td>
+            <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;${esc(String(r.trigger))}</span><br><span style="color:#e0a3a3;">SL: ${esc(String(r.sl))}</span><br><span style="color:#6fd1b4;">T: ${esc(String(r.t1))} / ${esc(String(r.t2))}</span></td>
+          </tr>`;
+        }).join("");
+        if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = renderRows(fnoList);
+        if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = renderRows(swList);
+      }
+      async function refreshRadarLtpFromUpstox() {
+        if (!latestRadarData) return;
+        const token = (typeof getActiveBrokerToken === "function") ? getActiveBrokerToken() : "";
+        if (!token) return;
+        const allItems = [...(latestRadarData.fno_bullish || []), ...(latestRadarData.swing_bullish || [])];
+        const syms = [...new Set(allItems.map((r) => String(r.symbol || "").trim().toUpperCase()).filter(Boolean))];
+        if (!syms.length) return;
+        const keyCache = loadRadarKeyCache();
+        let cacheDirty = false;
+        const missing = syms.filter((sym) => !keyCache[sym]);
+        if (missing.length) {
+          await Promise.allSettled(missing.map(async (sym) => {
+            try {
+              const u = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(sym)}&exchanges=NSE&segments=EQ&records=5`;
+              const r = await fetch(u, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+              if (!r.ok) return;
+              const j = await r.json();
+              const arr = Array.isArray(j.data) ? j.data : [];
+              const hit = arr.find((x) => String(x.trading_symbol || "").toUpperCase() === sym) || arr.find((x) => x.instrument_key && String(x.instrument_key).startsWith("NSE_EQ|"));
+              if (hit && hit.instrument_key) { keyCache[sym] = hit.instrument_key; cacheDirty = true; }
+            } catch (_e) {}
+          }));
+          if (cacheDirty) saveRadarKeyCache(keyCache);
+        }
+        const keyList = syms.map((sym) => keyCache[sym]).filter(Boolean);
+        if (!keyList.length) return;
+        try {
+          const qUrl = `https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(keyList.join(","))}`;
+          const qResp = await fetch(qUrl, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+          if (!qResp.ok) return;
+          const qJson = await qResp.json();
+          if (qJson.status !== "success" || !qJson.data) return;
+          const byTok = new Map();
+          Object.values(qJson.data).forEach((q) => {
+            if (q && q.instrument_token) byTok.set(String(q.instrument_token).toUpperCase(), q);
+          });
+          let updated = 0;
+          const applyLive = (list) => (list || []).forEach((r) => {
+            const sym = String(r.symbol || "").toUpperCase();
+            const k = keyCache[sym];
+            const q = k ? byTok.get(k.toUpperCase()) : null;
+            if (!q || q.last_price == null) return;
+            const ltp = Number(q.last_price);
+            const prev = (q.ohlc && q.ohlc.close > 0) ? Number(q.ohlc.close) : Number(r.close || ltp);
+            const dh = (q.ohlc && q.ohlc.high > 0) ? Number(q.ohlc.high) : ltp;
+            r.live_ltp = Number(ltp.toFixed(2));
+            r.live_chg_pct = Number((((ltp - prev) / Math.max(prev, 0.01)) * 100).toFixed(2));
+            const trig = Number(r.trigger), sl = Number(r.sl), t1 = Number(r.t1), t2 = Number(r.t2);
+            if (dh >= t2 || ltp >= t2) r.live_status = "T2 HIT";
+            else if (dh >= t1 || ltp >= t1) r.live_status = "T1 HIT";
+            else if (ltp <= sl) r.live_status = "SL HIT";
+            else if (ltp >= trig || dh >= trig) r.live_status = "TRIGGERED";
+            else r.live_status = "WATCHING";
+            updated++;
+          });
+          applyLive(latestRadarData.fno_bullish);
+          applyLive(latestRadarData.swing_bullish);
+          if (updated > 0) {
+            latestRadarData.live_updated_at_ist = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+            latestRadarData.live_source = "Upstox Live";
+            renderRadarFromData(latestRadarData);
+          }
+        } catch (_e) {}
+      }
       function getRadarExportRows() {
         if (latestRadarData) {
           const fno = (latestRadarData.fno_bullish || []).map((r) => ({ ...r, segment: "F&O" }));
@@ -4709,6 +4849,8 @@
           }).join("");
           if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = renderRows(fnoList);
           if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = renderRows(swList);
+          // Overlay real-time Upstox LTP immediately when broker token is connected
+          await refreshRadarLtpFromUpstox();
         } catch (err) {
           if (isManual && el("radar-meta-pill")) {
             el("radar-meta-pill").textContent = "Built-in 21 Dec fallback (" + (err && err.message ? err.message : "run GitHub Actions scan") + ")";
@@ -4791,7 +4933,7 @@
         if (e.target.checked) {
           fetchUpstoxOptionChain();
           fetchNiftyBreadth();
-          autoTimer = setInterval(() => { fetchUpstoxOptionChain(); fetchNiftyBreadth(); if (typeof fetchSectors === "function") fetchSectors(); if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); }, 30000);
+          autoTimer = setInterval(() => { fetchUpstoxOptionChain(); fetchNiftyBreadth(); if (typeof fetchSectors === "function") fetchSectors(); if (typeof refreshRadarLtpFromUpstox === "function") refreshRadarLtpFromUpstox(); if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); }, 30000);
         }
       });
 
@@ -5710,8 +5852,14 @@
           row("7. Breadth Alert", bAlertHtml),
           row("8. Intraday S / R", srHtml, srSub),
           (() => {
-            let oiSup = s && s.topSup != null ? s.topSup : null;
-            let oiRes = s && s.topRes != null ? s.topRes : null;
+            let oiSup = s && s.oiSupBelow != null ? s.oiSupBelow : (s && s.topSup != null ? s.topSup : null);
+            let oiRes = s && s.oiResAbove != null ? s.oiResAbove : (s && s.topRes != null ? s.topRes : null);
+            let pinNote = "";
+            if (oiSup != null && oiRes != null && oiSup === oiRes) {
+              pinNote = `Pin @ ${oiSup}`;
+              if (s.oiSupBelowAlt != null) oiSup = s.oiSupBelowAlt;
+              if (s.oiResAboveAlt != null) oiRes = s.oiResAboveAlt;
+            }
             let lockTag = "30m Total OI";
             if (oiSup != null || oiRes != null) {
               try {
@@ -5738,8 +5886,8 @@
               } catch (_e) {}
             }
             const oiSub = s && (s.chainMaxSup != null || s.chainMaxRes != null)
-              ? `${lockTag} · Chain Max Sup ${s.chainMaxSup ?? "—"} / Res ${s.chainMaxRes ?? "—"}`
-              : `${lockTag} · Total OI (±5 ATM)`;
+              ? `${pinNote ? pinNote + " · " : ""}${lockTag} · Chain Max Sup ${s.chainMaxSup ?? "—"} / Res ${s.chainMaxRes ?? "—"}`
+              : `${pinNote ? pinNote + " · " : ""}${lockTag} · Total OI (±5 ATM)`;
             const oiHtml = (oiSup != null || oiRes != null)
               ? `Sup <b style="color:#3fa88a;">${oiSup ?? "—"}</b> · Res <b style="color:#e05252;">${oiRes ?? "—"}</b>`
               : `<span style="color:#8a8377;">—</span>`;
@@ -5763,11 +5911,24 @@
               ? `CE <b style="color:#e7e2d8;">${fmtN(s.win3CallVol || 0)}</b> · PE <b style="color:#e7e2d8;">${fmtN(s.win3PutVol || 0)}</b>`
               : `<span style="color:#8a8377;">—</span>`;
             const vSub = s ? `<span style="color:${s.liqColor || "#8a8377"};">${s.liqText || "Active"}</span>${s.earlyBrk ? ` · ${s.earlyBrk}` : ""}` : "";
-            // Auto Fibonacci Levels
-            const fibHtml = s && s.fib
-              ? `38.2% <b>${s.fib.l382}</b> · 50% <b>${s.fib.l500}</b> · <b style="color:#f2c464;">61.8% ${s.fib.l618}★</b>`
-              : `<span style="color:#8a8377;">—</span>`;
-            const fibSub = s && s.fib ? `${s.fib.src} ${s.fib.low}–${s.fib.high} · 23.6%: ${s.fib.l236} · 78.6%: ${s.fib.l786}` : "";
+            // Auto Fibonacci Levels — highlight the single level nearest current Spot
+            let fibHtml = `<span style="color:#8a8377;">—</span>`;
+            let fibSub = "";
+            if (s && s.fib) {
+              const fList = [
+                { k: "23.6%", v: s.fib.l236 },
+                { k: "38.2%", v: s.fib.l382 },
+                { k: "50.0%", v: s.fib.l500 },
+                { k: "61.8%", v: s.fib.l618 },
+                { k: "78.6%", v: s.fib.l786 },
+              ];
+              const nearF = (s.spotNum != null)
+                ? fList.reduce((b, c) => (Math.abs(c.v - s.spotNum) < Math.abs(b.v - s.spotNum) ? c : b))
+                : fList[3];
+              const distPts = (s.spotNum != null) ? (nearF.v - s.spotNum) : null;
+              fibHtml = `<b style="color:#f2c464;">Near ${nearF.k}: ${nearF.v}</b>${distPts != null ? ` <span style="color:#8a8377;font-size:10px;">(${distPts >= 0 ? "+" : ""}${distPts.toFixed(0)} pts)</span>` : ""}`;
+              fibSub = `${s.fib.src} ${s.fib.low}–${s.fib.high} · 38.2%: ${s.fib.l382} · 50%: ${s.fib.l500} · 61.8%: ${s.fib.l618}★`;
+            }
             // Call / Put Net Change (3 Nearest Strikes to Spot) + Conclusion
             const cc3 = s ? (s.win3CallChg || 0) : 0;
             const pc3 = s ? (s.win3PutChg || 0) : 0;
@@ -5780,7 +5941,8 @@
             const cpChgHtml = s && (cc3 !== 0 || pc3 !== 0)
               ? `CE <b style="color:${cc3 <= 0 ? "#3fa88a" : "#e05252"};">${cc3 >= 0 ? "+" : ""}${fmtN(cc3)}</b> · PE <b style="color:${pc3 >= 0 ? "#3fa88a" : "#e05252"};">${pc3 >= 0 ? "+" : ""}${fmtN(pc3)}</b>`
               : `<span style="color:#8a8377;">—</span>`;
-            const cpChgSub = s ? `<b style="color:${cCol};">${conc}</b> (3 ATM: ${(s.win3Strikes || []).join(", ")})` : "";
+            const winTag = s && s.oiChgModeLabel ? (s.oiChgUsingFallback ? "Day Δ · building 15m" : `${s.selectedOiInterval || "15"}m Δ`) : "15m Δ";
+            const cpChgSub = s ? `<b style="color:${cCol};">${conc}</b> · ${winTag} · Net PE−CE: <b>${net3 >= 0 ? "+" : ""}${fmtN(net3)}</b> (3 ATM: ${(s.win3Strikes || []).join(", ")})` : "";
             return [
               row("15a. Bias Score / Regime", bHtml, bSub),
               row("15b. Volume &amp; Liquidity", vHtml, vSub),
@@ -5789,7 +5951,7 @@
               (() => {
                 const rk = window.__sparrowRenko || null;
                 if (!rk || !rk.dir) return row("15e. Renko Conclusion", `<span style="color:#8a8377;">—</span>`, "Loading 5m Renko bricks");
-                const rkLbl = rk.dir === 1 ? `GREEN ▲ (${rk.streak})` : `RED ▼ (${rk.streak})`;
+                const rkLbl = rk.dir === 1 ? `5m: GREEN ▲ (${rk.streak})` : `5m: RED ▼ (${rk.streak})`;
                 const rkCol = rk.dir === 1 ? "#3fa88a" : "#e05252";
                 const rkSub = `<b style="color:${rk.vCol};">${rk.verdict}</b> (${rk.bull}/5 vs ${rk.bear}/5) · Brick ${rk.brick != null ? rk.brick.toFixed(1) : "—"} · Flip ${rk.flipPrice != null ? rk.flipPrice.toFixed(0) : "—"}`;
                 return row("15e. Renko Conclusion", `<b style="color:${rkCol};">${rkLbl}</b>`, rkSub);
