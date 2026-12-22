@@ -1480,25 +1480,38 @@
               }
             }
             // Upstox /v2/instruments/search max page size is 30 records! Fetch CE & PE separately (up to 60 contracts total).
-            const searchOpts = async (iType) => {
-              const u = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(mcxSym)}&exchanges=MCX&segments=FO&instrument_types=${iType}&records=30&page_number=1`;
+            const searchOpts = async (iType, extra = "&segments=FO") => {
+              const u = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(mcxSym)}&exchanges=MCX${extra}&instrument_types=${iType}&records=30&page_number=1`;
               const r = await fetch(u, { headers });
-              if (!r.ok) {
-                let d = "";
-                try { const ej = await r.json(); d = (ej.errors && ej.errors[0] && ej.errors[0].message) || ej.message || ""; } catch (_e) {}
-                throw new Error(`MCX ${iType} search HTTP ${r.status}${d ? ": " + d : ""}`);
-              }
+              if (!r.ok) return [];
               const j = await r.json();
               return Array.isArray(j.data) ? j.data : [];
             };
-            const [ceList, peList] = await Promise.all([searchOpts("CE"), searchOpts("PE")]);
+            let [ceList, peList] = await Promise.all([searchOpts("CE", "&expiry=current_month"), searchOpts("PE", "&expiry=current_month")]);
+            if (!ceList.length && !peList.length) {
+              [ceList, peList] = await Promise.all([searchOpts("CE", ""), searchOpts("PE", "")]);
+            }
+            if (!ceList.length && !peList.length) {
+              [ceList, peList] = await Promise.all([searchOpts("CE", "&segments=COMM"), searchOpts("PE", "&segments=COMM")]);
+            }
             const todayIso = new Date().toISOString().slice(0, 10);
-            const rawOpts = [...ceList, ...peList]
-              .filter((x) => x.instrument_key && (x.instrument_type === "CE" || x.instrument_type === "PE") && x.strike_price != null);
+            const allRaw = [...ceList, ...peList];
+            const rawOpts = allRaw.filter((x) => {
+              const it = String(x.instrument_type || "").toUpperCase();
+              return x.instrument_key && (it === "CE" || it === "PE") && (x.strike_price != null || x.strike != null);
+            }).map((x) => ({
+              ...x,
+              instrument_type: String(x.instrument_type).toUpperCase(),
+              strike_price: Number(x.strike_price != null ? x.strike_price : x.strike),
+              expiry: String(x.expiry || "NEAREST"),
+            }));
             const exps = [...new Set(rawOpts.map((x) => x.expiry).filter(Boolean))].sort();
-            const validExps = exps.filter((d) => d >= todayIso);
+            const validExps = exps.filter((d) => d >= todayIso || d === "NEAREST");
             const pickedExp = (expiryDate !== "auto" && exps.includes(expiryDate)) ? expiryDate : (validExps[0] || exps[0]);
-            if (!pickedExp) throw new Error(`No active MCX option contracts returned for ${mcxSym}.`);
+            if (!pickedExp) {
+              const sampleKeys = allRaw[0] ? Object.keys(allRaw[0]).join(",") : "empty";
+              throw new Error(`No MCX options matched for ${mcxSym} (CE:${ceList.length}, PE:${peList.length}, keys:${sampleKeys}).`);
+            }
             expiryDate = pickedExp;
             let expOpts = rawOpts.filter((x) => x.expiry === pickedExp);
             // Keep ATM +- 15 strikes around futures spot if spot is known
