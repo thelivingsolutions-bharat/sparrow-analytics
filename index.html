@@ -5695,26 +5695,70 @@
           return;
         }
 
-        window.__sparrowJumpTo = function (targetId) {
+        window.__sparrowCloseModal = function () {
+          const m = document.getElementById("sparrow-snap-modal");
+          if (m) m.remove();
+        };
+        window.__sparrowJumpTo = function (targetId, titleText) {
           const t = document.getElementById(targetId);
           if (!t) return;
-          // Auto-expand any hidden container or parent <details>
-          if (t.classList && t.classList.contains("hidden")) t.classList.remove("hidden");
-          if (t.style && t.style.display === "none") t.style.display = "";
-          const det = t.closest ? t.closest("details") : null;
-          if (det) det.open = true;
-          t.scrollIntoView({ behavior: "smooth", block: "start" });
-          const oldOutline = t.style.outline;
-          const oldTrans = t.style.transition;
-          t.style.transition = "outline 0.2s ease";
-          t.style.outline = "2px solid #c9a15a";
-          setTimeout(() => {
-            t.style.outline = oldOutline || "";
-            t.style.transition = oldTrans || "";
-          }, 1400);
+          window.__sparrowCloseModal();
+          const overlay = document.createElement("div");
+          overlay.id = "sparrow-snap-modal";
+          overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(10,12,16,0.82);display:flex;align-items:center;justify-content:center;padding:12px;";
+          overlay.addEventListener("click", (e) => { if (e.target === overlay) window.__sparrowCloseModal(); });
+
+          const box = document.createElement("div");
+          box.style.cssText = "background:#1e232b;border:1px solid #c9a15a88;border-radius:12px;width:100%;max-width:680px;max-height:84vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.65);";
+
+          const hdr = document.createElement("div");
+          hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#161a20;border-bottom:1px solid #2b313b;";
+          const title = document.createElement("span");
+          title.style.cssText = "font-size:13px;font-weight:700;color:#e7e2d8;";
+          title.textContent = titleText || "Widget Details";
+
+          const actions = document.createElement("div");
+          actions.style.cssText = "display:flex;align-items:center;gap:6px;";
+          const goBtn = document.createElement("button");
+          goBtn.type = "button";
+          goBtn.className = "btn";
+          goBtn.textContent = "Go ↓";
+          goBtn.style.cssText = "padding:3px 9px;font-size:10.5px;color:#c9a15a;border-color:#c9a15a66;";
+          goBtn.onclick = () => {
+            window.__sparrowCloseModal();
+            if (t.classList && t.classList.contains("hidden")) t.classList.remove("hidden");
+            if (t.style && t.style.display === "none") t.style.display = "";
+            t.scrollIntoView({ behavior: "smooth", block: "start" });
+          };
+          const closeBtn = document.createElement("button");
+          closeBtn.type = "button";
+          closeBtn.className = "btn";
+          closeBtn.textContent = "✕ Close";
+          closeBtn.style.cssText = "padding:3px 10px;font-size:11px;font-weight:700;color:#f28a8a;border-color:#e0525277;";
+          closeBtn.onclick = window.__sparrowCloseModal;
+
+          actions.appendChild(goBtn);
+          actions.appendChild(closeBtn);
+          hdr.appendChild(title);
+          hdr.appendChild(actions);
+
+          const body = document.createElement("div");
+          body.style.cssText = "padding:12px 14px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;color:#e7e2d8;font-size:12px;";
+          const clone = t.cloneNode(true);
+          clone.classList?.remove("hidden");
+          if (clone.style) clone.style.display = "";
+          // Strip duplicate IDs inside modal clone so DOM IDs stay unique
+          clone.removeAttribute("id");
+          clone.querySelectorAll?.("[id]").forEach((elx) => elx.removeAttribute("id"));
+          body.appendChild(clone);
+
+          box.appendChild(hdr);
+          box.appendChild(body);
+          overlay.appendChild(box);
+          document.body.appendChild(overlay);
         };
         const row = (label, valHtml, subHtml = "", targetId = "") =>
-          `<tr ${targetId ? `onclick="window.__sparrowJumpTo('${targetId}')" style="border-bottom:1px solid #262c36;cursor:pointer;"` : 'style="border-bottom:1px solid #262c36;"'}>
+          `<tr ${targetId ? `onclick="window.__sparrowJumpTo('${targetId}', '${String(label).replace(/'/g, "").replace(/&amp;/g, "&")}')" style="border-bottom:1px solid #262c36;cursor:pointer;"` : 'style="border-bottom:1px solid #262c36;"'}>
             <td style="padding:5px 6px;color:${targetId ? "#d6d0c4" : "#b8b2a6"};white-space:nowrap;width:41%;vertical-align:top;">${label}${targetId ? ' <span style="color:#c9a15a;font-size:10px;">&#8250;</span>' : ""}</td>
             <td style="padding:5px 6px;color:#e7e2d8;text-align:right;vertical-align:top;">${valHtml}${subHtml ? `<div style="font-size:9.5px;color:#8a8377;margin-top:1px;">${subHtml}</div>` : ""}</td>
           </tr>`;
@@ -5999,9 +6043,29 @@
               })(),
               (() => {
                 const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
-                const bars = (_owt && Array.isArray(_owt.candles5m)) ? _owt.candles5m : [];
-                if (bars.length < 4) return row("15f. Price Action (5m)", `<span style="color:#8a8377;">—</span>`, "Waiting for 5m candles", "early-trigger-card");
-                const cur = bars[bars.length - 2]; // last completed 5m candle
+                const bars5 = (_owt && Array.isArray(_owt.candles5m)) ? _owt.candles5m : [];
+                // Aggregate 5m candles into 15m candles (IST clock buckets: 09:15, 09:30, 09:45...)
+                const bMap = new Map();
+                bars5.forEach((b) => {
+                  const ts = String(b[0] || "");
+                  const m = ts.match(/T(\d{2}):(\d{2})/);
+                  const day = ts.slice(0, 10);
+                  if (!day || !m) return;
+                  const hm = Number(m[1]) * 60 + Number(m[2]);
+                  const bk = Math.floor(hm / 15) * 15;
+                  const key = `${day}-${bk}`;
+                  const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]);
+                  if (!bMap.has(key)) bMap.set(key, [key, o, h, l, c]);
+                  else {
+                    const ex = bMap.get(key);
+                    ex[2] = Math.max(ex[2], h);
+                    ex[3] = Math.min(ex[3], l);
+                    ex[4] = c;
+                  }
+                });
+                const bars = [...bMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+                if (bars.length < 3) return row("15f. Price Action (15m)", `<span style="color:#8a8377;">—</span>`, "Waiting for 15m candles", "early-trigger-card");
+                const cur = bars[bars.length - 2]; // last completed 15m candle
                 const prev = bars[bars.length - 3];
                 const o = Number(cur[1]), h = Number(cur[2]), l = Number(cur[3]), c = Number(cur[4]);
                 const po = Number(prev[1]), ph = Number(prev[2]), pl = Number(prev[3]), pc = Number(prev[4]);
@@ -6027,7 +6091,7 @@
                 const dOpen = _owt && _owt.dayOpen ? _owt.dayOpen : null;
                 const openTag = (dOpen && s && s.spotNum != null) ? (s.spotNum >= dOpen ? `>Open ${Math.round(dOpen)}` : `<Open ${Math.round(dOpen)}`) : "";
                 const paSub = `${pat}${openTag ? " · " + openTag : ""} · C: ${c.toFixed(0)} (L ${l.toFixed(0)} – H ${h.toFixed(0)})`;
-                return row("15f. Price Action (5m)", `<b style="color:${sCol};">${struct}</b>`, paSub, "early-trigger-card");
+                return row("15f. Price Action (15m)", `<b style="color:${sCol};">${struct}</b>`, paSub, "early-trigger-card");
               })(),
               (() => {
                 if (!s || s.spotNum == null) return row("15g. Trade Plan", `<span style="color:#8a8377;">—</span>`, "Waiting for live spot", "quick-summary-container");
@@ -6232,27 +6296,25 @@
             if (list.length) {
               const rowsHtml = list.map((x) =>
                 `<tr style="border-bottom:1px solid #232933;">
-                  <td style="padding:4px 5px;color:#e7e2d8;font-weight:700;">${x.slot}</td>
-                  <td style="padding:4px 5px;color:#b8b2a6;">${x.spot}</td>
-                  <td style="padding:4px 5px;color:#e05252;">+${fmtN(x.ceAdd)} <span style="font-size:9px;">(+${x.ceAddP}%)</span></td>
-                  <td style="padding:4px 5px;color:#3fa88a;">+${fmtN(x.peAdd)} <span style="font-size:9px;">(+${x.peAddP}%)</span></td>
-                  <td style="padding:4px 5px;color:#6fd1b4;">${x.ceUnw < 0 ? `${fmtN(x.ceUnw)} <span style="font-size:9px;">(${x.ceUnwP}%)</span>` : "0"}</td>
-                  <td style="padding:4px 5px;color:#f28a8a;">${x.peUnw < 0 ? `${fmtN(x.peUnw)} <span style="font-size:9px;">(${x.peUnwP}%)</span>` : "0"}</td>
-                  <td style="padding:4px 16px 4px 6px;color:${x.tCol};font-weight:700;">${x.trend}</td>
+                  <td style="padding:4px 2px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}<div style="font-size:8.5px;color:#8a8377;font-weight:400;">${x.spot}</div></td>
+                  <td style="padding:4px 2px;color:#e05252;">+${fmtN(x.ceAdd)}<div style="font-size:8.5px;">+${x.ceAddP}%</div></td>
+                  <td style="padding:4px 2px;color:#3fa88a;">+${fmtN(x.peAdd)}<div style="font-size:8.5px;">+${x.peAddP}%</div></td>
+                  <td style="padding:4px 2px;color:#6fd1b4;">${x.ceUnw < 0 ? `${fmtN(x.ceUnw)}<div style="font-size:8.5px;">${x.ceUnwP}%</div>` : "0"}</td>
+                  <td style="padding:4px 2px;color:#f28a8a;">${x.peUnw < 0 ? `${fmtN(x.peUnw)}<div style="font-size:8.5px;">${x.peUnwP}%</div>` : "0"}</td>
+                  <td style="padding:4px 2px;color:${x.tCol};font-weight:700;font-size:8.8px;">${x.trend}</td>
                 </tr>`
               ).join("");
-              logWrap.innerHTML = `<details open style="background:#14181e;border:1px solid #2b313b;border-radius:8px;padding:6px 8px;max-width:100%;overflow:hidden;">
-                <summary class="mono" style="cursor:pointer;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put OI % Log (9:15–3:30 IST · ${list.length} slots · swipe &#8594;)</summary>
-                <div style="display:block;width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px;padding-bottom:6px;">
-                  <table class="mono" style="width:max-content;min-width:100%;border-collapse:collapse;font-size:9.8px;text-align:right;white-space:nowrap;">
-                    <thead><tr style="color:#8a8377;border-bottom:1px solid #2b313b;">
-                      <th style="padding:4px 5px;text-align:left;">Time</th>
-                      <th style="padding:4px 5px;">Spot</th>
-                      <th style="padding:4px 5px;">CE Add (%)</th>
-                      <th style="padding:4px 5px;">PE Add (%)</th>
-                      <th style="padding:4px 5px;">CE Unw (%)</th>
-                      <th style="padding:4px 5px;">PE Unw (%)</th>
-                      <th style="padding:4px 16px 4px 6px;">Trend</th>
+              logWrap.innerHTML = `<details open style="background:#14181e;border:1px solid #2b313b;border-radius:8px;padding:6px;max-width:100%;box-sizing:border-box;">
+                <summary class="mono" style="cursor:pointer;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put OI % Log (9:15–3:30 · ${list.length} slots)</summary>
+                <div style="display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px;">
+                  <table class="mono" style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:9.3px;text-align:right;line-height:1.25;">
+                    <thead><tr style="color:#8a8377;border-bottom:1px solid #2b313b;font-size:8.7px;">
+                      <th style="padding:3px 2px;text-align:left;width:15%;">Time<br>Spot</th>
+                      <th style="padding:3px 2px;width:17%;">CE Add<br>(%)</th>
+                      <th style="padding:3px 2px;width:17%;">PE Add<br>(%)</th>
+                      <th style="padding:3px 2px;width:17%;">CE Unw<br>(%)</th>
+                      <th style="padding:3px 2px;width:17%;">PE Unw<br>(%)</th>
+                      <th style="padding:3px 2px;width:17%;">Trend</th>
                     </tr></thead>
                     <tbody>${rowsHtml}</tbody>
                   </table>
