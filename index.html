@@ -1440,6 +1440,7 @@
 
         const instrumentKey = el("upstox-instrument").value;
         const isMcx = Boolean(instrumentKey && instrumentKey.startsWith("MCX_FO|"));
+        if (!isMcx) window.__sparrowActiveMcxFutKey = null;
         const mcxSym = isMcx ? instrumentKey.split("|")[1].toUpperCase() : "";
         let expiryDate = el("upstox-expiry").value;
         const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
@@ -1477,6 +1478,7 @@
               .sort((a, b) => String(a.expiry || "").localeCompare(String(b.expiry || "")));
             const activeFut = futs[0];
             let spotFut = 0;
+            window.__sparrowActiveMcxFutKey = activeFut ? activeFut.instrument_key : null;
             if (activeFut) {
               const fqResp = await fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(activeFut.instrument_key)}`, { headers });
               if (fqResp.ok) {
@@ -1699,8 +1701,8 @@
             const fromW = new Date(istNow - 3650 * 86400000).toISOString().slice(0, 10);
             const quoteKeys = `${instrumentKey},NSE_INDEX|India VIX`;
             const [dResp, wResp, iResp, vResp] = await Promise.all([
-              fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/day/${toD}/${fromD}`, { headers }),
-              fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/week/${toD}/${fromW}`, { headers }).catch(() => null),
+              fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(window.__sparrowActiveMcxFutKey || instrumentKey)}/day/${toD}/${fromD}`, { headers }),
+              fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(window.__sparrowActiveMcxFutKey || instrumentKey)}/week/${toD}/${fromW}`, { headers }).catch(() => null),
               fetch(`https://api.upstox.com/v2/historical-candle/intraday/${encodeURIComponent(instrumentKey)}/1minute`, { headers }),
               fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(quoteKeys)}`, { headers }),
             ]);
@@ -1748,7 +1750,7 @@
             // Stitch recent 5-day 1m history (within Upstox 1m cap) + today's live 1m bars so 5m SuperTrend, RSI, & Paper Backtest stay 100% synced to today
             try {
               const from1m = new Date(istNow - 5 * 86400000).toISOString().slice(0, 10);
-              const h1Resp = await fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/1minute/${toD}/${from1m}`, { headers });
+              const h1Resp = await fetch(`https://api.upstox.com/v2/historical-candle/${encodeURIComponent(window.__sparrowActiveMcxFutKey || instrumentKey)}/1minute/${toD}/${from1m}`, { headers });
               const h1Json = await h1Resp.json();
               const hist1m = ((h1Json.data && h1Json.data.candles) || []).slice().reverse();
               if (hist1m.length >= 1 || intra1m.length >= 1) {
@@ -6336,18 +6338,25 @@
             if (oiSup != null || oiRes != null) {
               try {
                 const now = Date.now();
-                const rawKey = "sparrow-oi-sr-30m-" + ((s && s.symbolLabel) || "INDEX");
-                let prev = window.__sparrowOiSr30m || null;
+                const symLbl = String((s && s.symbolLabel) || "INDEX").toUpperCase();
+                const rawKey = "sparrow-oi-sr-30m-" + symLbl;
+                if (!window.__sparrowOiSr30mBySym) window.__sparrowOiSr30mBySym = {};
+                let prev = window.__sparrowOiSr30mBySym[symLbl] || null;
                 if (!prev) {
                   const saved = localStorage.getItem(rawKey);
                   if (saved) prev = JSON.parse(saved);
                 }
-                const expired = !prev || !prev.ts || (now - prev.ts) >= 30 * 60 * 1000;
+                const spNow = (s && Number(s.spotNum) > 0) ? Number(s.spotNum) : null;
+                const staleForSpot = prev && spNow && (
+                  (prev.sup != null && Math.abs(Number(prev.sup) - spNow) > spNow * 0.35) ||
+                  (prev.res != null && Math.abs(Number(prev.res) - spNow) > spNow * 0.35)
+                );
+                const expired = !prev || staleForSpot || !prev.ts || (now - prev.ts) >= 30 * 60 * 1000;
                 const supChanged = prev && oiSup != null && prev.sup !== oiSup;
                 const resChanged = prev && oiRes != null && prev.res !== oiRes;
                 if (expired || (!prev.sup && oiSup != null) || (!prev.res && oiRes != null)) {
-                  prev = { sup: oiSup, res: oiRes, ts: now };
-                  window.__sparrowOiSr30m = prev;
+                  prev = { sup: oiSup, res: oiRes, ts: now, sym: symLbl };
+                  window.__sparrowOiSr30mBySym[symLbl] = prev;
                   localStorage.setItem(rawKey, JSON.stringify(prev));
                 } else {
                   if (supChanged) oiSup = prev.sup;
