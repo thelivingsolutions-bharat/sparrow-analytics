@@ -590,15 +590,27 @@ def run_intraday_refresh(out_path: str) -> None:
     for sym, ysym in zip(syms, yf_syms):
         try:
             df = data.copy() if single else data[ysym].copy()
+            if isinstance(df.columns, pd.MultiIndex):
+                df.columns = df.columns.get_level_values(-1)
             df = df.dropna(subset=["Close", "High", "Low"])
             if df.empty:
+                fi = yf.Ticker(ysym).fast_info
+                last_p = fi.get("lastPrice") or fi.get("last_price")
+                if not last_p:
+                    continue
+                ltp = round(float(last_p), 2)
+                dh = round(float(fi.get("dayHigh") or fi.get("day_high") or ltp), 2)
+                dl = round(float(fi.get("dayLow") or fi.get("day_low") or ltp), 2)
+                live_map[sym] = {"ltp": ltp, "day_high": dh, "day_low": dl}
                 continue
-            ltp = round(float(df["Close"].iloc[-1]), 2)
-            # Filter today's bars if available for accurate day high/low
+            c_col = df["Close"].iloc[:, 0] if isinstance(df["Close"], pd.DataFrame) else df["Close"]
+            h_col = df["High"].iloc[:, 0] if isinstance(df["High"], pd.DataFrame) else df["High"]
+            l_col = df["Low"].iloc[:, 0] if isinstance(df["Low"], pd.DataFrame) else df["Low"]
+            ltp = round(float(c_col.iloc[-1]), 2)
             idx_ist = df.index.tz_convert(IST) if df.index.tz is not None else df.index
-            tdy = df[idx_ist.strftime("%Y-%m-%d") == today_str]
-            day_high = round(float(tdy["High"].max()), 2) if not tdy.empty else ltp
-            day_low = round(float(tdy["Low"].min()), 2) if not tdy.empty else ltp
+            tdy_mask = (idx_ist.strftime("%Y-%m-%d") == today_str)
+            day_high = round(float(h_col[tdy_mask].max()), 2) if tdy_mask.any() else ltp
+            day_low = round(float(l_col[tdy_mask].min()), 2) if tdy_mask.any() else ltp
             live_map[sym] = {"ltp": ltp, "day_high": day_high, "day_low": day_low}
         except Exception:
             continue
@@ -657,30 +669,38 @@ def run_eod_scan(out_path: str) -> None:
     bhav["IS_FNO"] = bhav["SYMBOL"].isin(fno_set)
     bhav["HAS_CAT"] = bhav["SYMBOL"].isin(ann_map.keys())
 
+    # Anti-exhaustion filters: catch early accumulation & tight breakouts, NOT already-exhausted +10% spikes
     fno_pool = bhav[
         bhav["IS_FNO"]
         & (~bhav["SYMBOL"].isin(ban_set))
-        & (bhav["PCT_CHG"] >= 0.8)
-        & (bhav["CLOSE_POS"] >= 0.55)
+        & (bhav["PCT_CHG"] >= 0.4)
+        & (bhav["PCT_CHG"] <= 4.0)
+        & (bhav["CLOSE_POS"] >= 0.60)
         & (bhav["CLOSE_PRICE"] >= 50)
+        & (bhav["DELIV_PER"].fillna(35) >= 35)
     ].copy()
-    fno_pool["PRE_SCORE"] = fno_pool["PCT_CHG"] * 2.0 + fno_pool["DELIV_PER"].fillna(40) * 0.08 + fno_pool["HAS_CAT"].astype(int) * 3.0
-    fno_shortlist = fno_pool.sort_values("PRE_SCORE", ascending=False).head(35)
+    fno_pool["PRE_SCORE"] = (
+        fno_pool["DELIV_PER"].fillna(40) * 0.25
+        + (4.0 - (fno_pool["PCT_CHG"] - 1.6).abs()) * 2.0
+        + fno_pool["HAS_CAT"].astype(int) * 4.0
+    )
+    fno_shortlist = fno_pool.sort_values("PRE_SCORE", ascending=False).head(40)
 
     swing_pool = bhav[
         (~bhav["IS_FNO"])
-        & (bhav["PCT_CHG"] >= 2.0)
-        & (bhav["PCT_CHG"] <= 19.5)
-        & (bhav["CLOSE_POS"] >= 0.60)
+        & (bhav["PCT_CHG"] >= 0.5)
+        & (bhav["PCT_CHG"] <= 5.5)
+        & (bhav["CLOSE_POS"] >= 0.62)
         & (bhav["CLOSE_PRICE"] >= 40)
         & (bhav["TURNOVER_LACS"] >= 1000)
+        & (bhav["DELIV_PER"].fillna(40) >= 40)
     ].copy()
     swing_pool["PRE_SCORE"] = (
-        swing_pool["PCT_CHG"] * 1.5
-        + swing_pool["DELIV_PER"].fillna(35) * 0.12
+        swing_pool["DELIV_PER"].fillna(40) * 0.30
+        + (5.5 - (swing_pool["PCT_CHG"] - 2.2).abs()) * 1.8
         + swing_pool["HAS_CAT"].astype(int) * 5.0
     )
-    swing_shortlist = swing_pool.sort_values("PRE_SCORE", ascending=False).head(45)
+    swing_shortlist = swing_pool.sort_values("PRE_SCORE", ascending=False).head(50)
 
     all_short_syms = list(dict.fromkeys(list(fno_shortlist["SYMBOL"]) + list(swing_shortlist["SYMBOL"])))
     print(f"[INFO] Enriching {len(all_short_syms)} shortlisted stocks (from {len(bhav)} total NSE EQ stocks)...")
@@ -692,7 +712,7 @@ def run_eod_scan(out_path: str) -> None:
         if sym not in tech_map:
             continue
         t = tech_map[sym]
-        if not (t["above_ema20"] and t["st_bull"]):
+        if not (t["above_ema20"] and t["above_ema50"] and t["st_bull"] and 48 <= t.get("rsi14", 50) <= 68 and t.get("vol_ratio", 0) >= 1.15):
             continue
         fno_records.append(build_radar_record(row, t, oi_map.get(sym), ann_map.get(sym, []), is_fno=True))
 
@@ -702,7 +722,7 @@ def run_eod_scan(out_path: str) -> None:
         if sym not in tech_map:
             continue
         t = tech_map[sym]
-        if not (t["above_ema20"] and t["st_bull"]):
+        if not (t["above_ema20"] and t["above_ema50"] and t["st_bull"] and 48 <= t.get("rsi14", 50) <= 68 and t.get("vol_ratio", 0) >= 1.15):
             continue
         swing_records.append(build_radar_record(row, t, None, ann_map.get(sym, []), is_fno=False))
 
