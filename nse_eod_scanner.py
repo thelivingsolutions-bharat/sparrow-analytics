@@ -56,6 +56,7 @@ CATALYST_KEYWORDS = [
     ("USFDA / Reg", r"\b(usfda|fda|anda|rbi approv|dcgi|eua|inspection|eir|vai|patent|approval|clearance)\b"),
     ("Capex / Growth", r"\b(capex|expansion|commissioning|commercial production|new plant|capacity|launch)\b"),
     ("Bulk / Corp", r"\b(bonus|stock split|dividend|bulk deal|block deal|fii|preferential|qip)\b"),
+    ("EVENT CAUTION", r"\b(financial result|board meeting|quarterly result|earnings|outcome of board)\b"),
 ]
 
 FALLBACK_FNO_SET = {
@@ -368,14 +369,24 @@ def enrich_with_yfinance(symbols: list[str], nifty_ret20: float) -> dict[str, di
             close = df["Close"]
             vol = df["Volume"]
             last_c = float(close.iloc[-1])
-            ema9 = float(close.ewm(span=9, adjust=False).mean().iloc[-1])
+            ema10 = float(close.ewm(span=10, adjust=False).mean().iloc[-1])
             ema20 = float(close.ewm(span=20, adjust=False).mean().iloc[-1])
+            ema30 = float(close.ewm(span=30, adjust=False).mean().iloc[-1])
             ema50 = float(close.ewm(span=50, adjust=False).mean().iloc[-1])
+            ema100 = float(close.ewm(span=100, adjust=False).mean().iloc[-1]) if len(df) >= 60 else ema50
             ema200 = float(close.ewm(span=200, adjust=False).mean().iloc[-1]) if len(df) >= 150 else ema50
             rsi14 = compute_rsi(close, 14)
             macd_bull = compute_macd_bullish(close)
             adx14 = compute_adx(df, 14)
-            st_bull = compute_supertrend_bullish(df, 7, 2.0)
+            st_bull = compute_supertrend_bullish(df, 10, 3.0)
+            prev_high = float(df["High"].iloc[-2]) if len(df) >= 2 else last_c
+            prev_low = float(df["Low"].iloc[-2]) if len(df) >= 2 else last_c
+            last_low = float(df["Low"].iloc[-1])
+            high_20d = float(df["High"].iloc[-21:-1].max()) if len(df) >= 22 else prev_high
+            close_gt_pdh = last_c > prev_high
+            brk_20d = last_c >= high_20d * 0.995
+            pb_ema20 = abs(last_c - ema20) / max(ema20, 0.01) <= 0.025 and last_c >= ema20
+            liq_sweep_reclaim = (last_low < prev_low) and (last_c > prev_low)
 
             # Tomorrow's CPR (from latest session H/L/C) & Today's CPR (from prior session H/L/C)
             tmr_cpr = compute_cpr(float(df["High"].iloc[-1]), float(df["Low"].iloc[-1]), last_c)
@@ -401,11 +412,18 @@ def enrich_with_yfinance(symbols: list[str], nifty_ret20: float) -> dict[str, di
 
             out[sym] = {
                 "yf_close": round(last_c, 2),
-                "above_ema9": last_c > ema9,
+                "above_ema10": last_c > ema10,
                 "above_ema20": last_c > ema20,
+                "above_ema30": last_c > ema30,
                 "above_ema50": last_c > ema50,
+                "above_ema100": last_c > ema100,
                 "above_ema200": last_c > ema200,
                 "golden_cross": ema50 > ema200,
+                "ema_stack_count": sum([last_c > ema10, last_c > ema20, last_c > ema30, last_c > ema50, last_c > ema100, last_c > ema200]),
+                "close_gt_pdh": close_gt_pdh,
+                "brk_20d": brk_20d,
+                "pb_ema20": pb_ema20,
+                "liq_sweep_reclaim": liq_sweep_reclaim,
                 "rsi14": rsi14,
                 "macd_bull": macd_bull,
                 "adx14": adx14,
@@ -432,6 +450,7 @@ def enrich_with_yfinance(symbols: list[str], nifty_ret20: float) -> dict[str, di
             rev_g = info.get("revenueGrowth")
             earn_g = info.get("earningsGrowth")
             roe = info.get("returnOnEquity")
+            op_m = info.get("operatingMargins")
             dte = info.get("debtToEquity")
             sector = info.get("sector") or info.get("industry") or "Equity"
             out[sym]["mcap_cr"] = round(mcap / 1e7, 0) if mcap else None
@@ -440,6 +459,7 @@ def enrich_with_yfinance(symbols: list[str], nifty_ret20: float) -> dict[str, di
             out[sym]["rev_growth_pct"] = round(float(rev_g) * 100, 1) if rev_g is not None else None
             out[sym]["earn_growth_pct"] = round(float(earn_g) * 100, 1) if earn_g is not None else None
             out[sym]["roe_pct"] = round(float(roe) * 100, 1) if roe is not None else None
+            out[sym]["op_margin_pct"] = round(float(op_m) * 100, 1) if op_m is not None else None
             out[sym]["debt_to_eq"] = round(float(dte) / 100.0, 2) if dte is not None else None
             out[sym]["sector"] = str(sector)[:18]
         except Exception:
@@ -512,8 +532,27 @@ def build_radar_record(
         score += 6
     if oi_info and oi_info.get("oi_chg_pct", 0) > 2.0 and chg_pct > 0:
         score += 8
+    if tech.get("ema_stack_count", 0) >= 5:
+        score += 5
+    if tech.get("close_gt_pdh") and tech.get("vol_ratio", 0) >= 1.5:
+        score += 6
+    if tech.get("brk_20d") or tech.get("pb_ema20"):
+        score += 5
+    if tech.get("liq_sweep_reclaim"):
+        score += 5
+    if (tech.get("roe_pct") or 0) >= 15:
+        score += 4
+    if (tech.get("rev_growth_pct") or 0) >= 10 and (tech.get("earn_growth_pct") or 0) >= 10:
+        score += 4
+    sec_low = str(tech.get("sector", "")).lower()
+    is_fin = ("bank" in sec_low) or ("financial" in sec_low)
+    if (not is_fin) and (tech.get("debt_to_eq") is not None) and tech["debt_to_eq"] < 1.0:
+        score += 3
     if anns:
-        score += 10
+        if any(a.get("tag") == "EVENT CAUTION" for a in anns):
+            score -= 8
+        else:
+            score += 10
 
     # Technical summary including CPR, EMA/GC, MACD, ADX, RSI, Vol, Deliv, OI
     cpr_tag = "Narrow Asc CPR" if (tech["cpr_narrow"] and tech["cpr_ascending"]) else (
@@ -525,6 +564,15 @@ def build_radar_record(
     elif tech.get("above_ema20") and tech.get("above_ema50"):
         tech_bits.append(">20/50 EMA")
     tech_bits.append(f"RSI {tech.get('rsi14', '-')} | ADX {tech.get('adx14', '-')}")
+    tech_bits.append(f"EMA {tech.get('ema_stack_count', 0)}/6")
+    if tech.get("close_gt_pdh") and tech.get("vol_ratio", 0) >= 1.5:
+        tech_bits.append(">PDH 1.5xV")
+    elif tech.get("brk_20d"):
+        tech_bits.append("20D Brk")
+    elif tech.get("pb_ema20"):
+        tech_bits.append("20EMA PB")
+    if tech.get("liq_sweep_reclaim"):
+        tech_bits.append("Sweep+Reclaim")
     if tech.get("macd_bull"):
         tech_bits.append("MACD Bull")
     if tech.get("vol_ratio", 0) >= 1.3:
@@ -543,6 +591,8 @@ def build_radar_record(
         fin_bits.append(f"EPS ₹{tech['eps']}")
     if tech.get("rev_growth_pct") is not None:
         fin_bits.append(f"Rev {tech['rev_growth_pct']:+.0f}%")
+    if tech.get("op_margin_pct") is not None:
+        fin_bits.append(f"OPM {tech['op_margin_pct']:.0f}%")
     if tech.get("roe_pct") is not None:
         fin_bits.append(f"ROE {tech['roe_pct']:.0f}%")
     if tech.get("debt_to_eq") is not None:
@@ -758,7 +808,7 @@ def run_eod_scan(out_path: str) -> None:
             and t.get("st_bull")
             and t.get("macd_bull")
             and t.get("adx14", 0) >= 18.0
-            and 50.0 <= t.get("rsi14", 50.0) <= 68.0
+            and 55.0 <= t.get("rsi14", 50.0) <= 70.0
             and t.get("vol_ratio", 0) >= 1.15
             and t.get("rs_vs_nifty", -99.0) > 0.0
         )
