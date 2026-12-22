@@ -714,44 +714,44 @@ def run_eod_scan(out_path: str) -> None:
     bhav["IS_FNO"] = bhav["SYMBOL"].isin(fno_set)
     bhav["HAS_CAT"] = bhav["SYMBOL"].isin(ann_map.keys())
 
-    # Strict anti-exhaustion + institutional accumulation filters
+    # Anti-exhaustion Stage 1 pools (broad enough to catch quality RS leaders on choppy/red days)
     fno_pool = bhav[
         bhav["IS_FNO"]
         & (~bhav["SYMBOL"].isin(ban_set))
-        & (bhav["PCT_CHG"] >= 0.4)
-        & (bhav["PCT_CHG"] <= 3.8)
-        & (bhav["CLOSE_POS"] >= 0.65)
+        & (bhav["PCT_CHG"] >= 0.3)
+        & (bhav["PCT_CHG"] <= 4.5)
+        & (bhav["CLOSE_POS"] >= 0.58)
         & (bhav["CLOSE_PRICE"] >= 50)
-        & (bhav["DELIV_PER"].fillna(0) >= 38)
+        & (bhav["DELIV_PER"].fillna(32) >= 32)
     ].copy()
     fno_pool["PRE_SCORE"] = (
-        fno_pool["DELIV_PER"].fillna(38) * 0.28
-        + (3.8 - (fno_pool["PCT_CHG"] - 1.5).abs()) * 2.0
+        fno_pool["DELIV_PER"].fillna(35) * 0.25
+        + (4.5 - (fno_pool["PCT_CHG"] - 1.6).abs()) * 2.0
         + fno_pool["HAS_CAT"].astype(int) * 4.0
     )
-    fno_shortlist = fno_pool.sort_values("PRE_SCORE", ascending=False).head(45)
+    fno_shortlist = fno_pool.sort_values("PRE_SCORE", ascending=False).head(50)
 
     swing_pool = bhav[
         (~bhav["IS_FNO"])
-        & (bhav["PCT_CHG"] >= 0.5)
-        & (bhav["PCT_CHG"] <= 5.0)
-        & (bhav["CLOSE_POS"] >= 0.65)
+        & (bhav["PCT_CHG"] >= 0.4)
+        & (bhav["PCT_CHG"] <= 5.5)
+        & (bhav["CLOSE_POS"] >= 0.60)
         & (bhav["CLOSE_PRICE"] >= 40)
-        & (bhav["TURNOVER_LACS"] >= 1200)
-        & (bhav["DELIV_PER"].fillna(0) >= 42)
+        & (bhav["TURNOVER_LACS"] >= 1000)
+        & (bhav["DELIV_PER"].fillna(36) >= 36)
     ].copy()
     swing_pool["PRE_SCORE"] = (
-        swing_pool["DELIV_PER"].fillna(42) * 0.32
-        + (5.0 - (swing_pool["PCT_CHG"] - 2.0).abs()) * 1.8
+        swing_pool["DELIV_PER"].fillna(38) * 0.28
+        + (5.5 - (swing_pool["PCT_CHG"] - 2.0).abs()) * 1.8
         + swing_pool["HAS_CAT"].astype(int) * 5.0
     )
-    swing_shortlist = swing_pool.sort_values("PRE_SCORE", ascending=False).head(55)
+    swing_shortlist = swing_pool.sort_values("PRE_SCORE", ascending=False).head(60)
 
     all_short_syms = list(dict.fromkeys(list(fno_shortlist["SYMBOL"]) + list(swing_shortlist["SYMBOL"])))
     print(f"[INFO] Enriching {len(all_short_syms)} shortlisted stocks (from {len(bhav)} total NSE EQ stocks)...")
     tech_map = enrich_with_yfinance(all_short_syms, nifty.get("ret_20d_pct", 0.0))
 
-    def passes_stage2(t: dict[str, Any]) -> bool:
+    def passes_strict(t: dict[str, Any]) -> bool:
         return bool(
             t.get("above_ema20")
             and t.get("above_ema50")
@@ -759,44 +759,60 @@ def run_eod_scan(out_path: str) -> None:
             and t.get("macd_bull")
             and t.get("adx14", 0) >= 18.0
             and 50.0 <= t.get("rsi14", 50.0) <= 68.0
-            and t.get("vol_ratio", 0) >= 1.2
+            and t.get("vol_ratio", 0) >= 1.15
+            and t.get("rs_vs_nifty", -99.0) > 0.0
+        )
+
+    def passes_moderate(t: dict[str, Any]) -> bool:
+        return bool(
+            t.get("above_ema20")
+            and t.get("st_bull")
+            and 48.0 <= t.get("rsi14", 50.0) <= 70.0
+            and t.get("vol_ratio", 0) >= 0.95
             and t.get("rs_vs_nifty", -99.0) > 0.0
         )
 
     nf_chg = nifty.get("chg_pct") if nifty.get("chg_pct") is not None else 0.0
     nf_ret20 = nifty.get("ret_20d_pct") if nifty.get("ret_20d_pct") is not None else 0.0
     bearish_regime = (nf_chg <= -0.5) or (nf_ret20 <= -2.0)
-    min_score = 60 if bearish_regime else 48
-    max_per_bucket = 5 if bearish_regime else 8
+    min_score = 52 if bearish_regime else 44
+    max_per_bucket = 6 if bearish_regime else 8
     regime_warning = (
-        f"Bearish NIFTY regime ({nf_chg:+.2f}% 1D / {nf_ret20:+.1f}% 20D) — strict cap active (Score >= {min_score}, max {max_per_bucket}/bucket). Favor 15m ORB confirmation & smaller size."
+        f"Bearish NIFTY regime ({nf_chg:+.2f}% 1D / {nf_ret20:+.1f}% 20D) — selective RS leaders only (max {max_per_bucket}/bucket). Wait for 15m ORB confirmation & smaller size."
         if bearish_regime
         else None
     )
 
-    fno_records = []
-    for _, row in fno_shortlist.iterrows():
-        sym = row["SYMBOL"]
-        if sym not in tech_map:
-            continue
-        t = tech_map[sym]
-        if not passes_stage2(t):
-            continue
-        rec = build_radar_record(row, t, oi_map.get(sym), ann_map.get(sym, []), is_fno=True, isin=isin_map.get(sym))
-        if rec["score"] >= min_score:
-            fno_records.append(rec)
+    def collect_bucket(shortlist: pd.DataFrame, is_fno: bool) -> list[dict[str, Any]]:
+        strict_hits, mod_hits = [], []
+        seen = set()
+        for _, row in shortlist.iterrows():
+            sym = row["SYMBOL"]
+            if sym not in tech_map or sym in seen:
+                continue
+            t = tech_map[sym]
+            oi_i = oi_map.get(sym) if is_fno else None
+            if passes_strict(t):
+                rec = build_radar_record(row, t, oi_i, ann_map.get(sym, []), is_fno=is_fno, isin=isin_map.get(sym))
+                rec["filter_tier"] = "STRICT"
+                strict_hits.append(rec)
+                seen.add(sym)
+            elif passes_moderate(t):
+                rec = build_radar_record(row, t, oi_i, ann_map.get(sym, []), is_fno=is_fno, isin=isin_map.get(sym))
+                rec["filter_tier"] = "RS LEADER"
+                if rec["score"] >= min_score:
+                    mod_hits.append(rec)
+                    seen.add(sym)
+        strict_hits.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
+        mod_hits.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
+        # Keep strict picks first; top up with RS LEADER picks only if strict < 4 so table isn't wiped to 0
+        out = list(strict_hits)
+        if len(out) < 4:
+            out.extend(mod_hits[: max(0, max_per_bucket - len(out))])
+        return out
 
-    swing_records = []
-    for _, row in swing_shortlist.iterrows():
-        sym = row["SYMBOL"]
-        if sym not in tech_map:
-            continue
-        t = tech_map[sym]
-        if not passes_stage2(t):
-            continue
-        rec = build_radar_record(row, t, None, ann_map.get(sym, []), is_fno=False, isin=isin_map.get(sym))
-        if rec["score"] >= min_score:
-            swing_records.append(rec)
+    fno_records = collect_bucket(fno_shortlist, is_fno=True)
+    swing_records = collect_bucket(swing_shortlist, is_fno=False)
 
     fno_records.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
     swing_records.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
