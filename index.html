@@ -276,7 +276,7 @@
           <button id="snap-toggle-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;">Hide</button>
         </div>
       </div>
-      <div id="exec-snapshot-body" style="overflow-x:auto;">
+      <div id="exec-snapshot-body" style="display:block;width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;">
         <div id="exec-oc-verdict" class="mono" style="margin-bottom:8px;padding:8px 10px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11px;line-height:1.45;color:#d6d0c4;">
           <span style="color:#8a8377;">Tap <b>Fetch Live</b> to see Market Direction &amp; brief Option Chain analysis.</span>
         </div>
@@ -5695,9 +5695,27 @@
           return;
         }
 
-        const row = (label, valHtml, subHtml = "") =>
-          `<tr style="border-bottom:1px solid #262c36;">
-            <td style="padding:5px 6px;color:#b8b2a6;white-space:nowrap;width:41%;vertical-align:top;">${label}</td>
+        window.__sparrowJumpTo = function (targetId) {
+          const t = document.getElementById(targetId);
+          if (!t) return;
+          // Auto-expand any hidden container or parent <details>
+          if (t.classList && t.classList.contains("hidden")) t.classList.remove("hidden");
+          if (t.style && t.style.display === "none") t.style.display = "";
+          const det = t.closest ? t.closest("details") : null;
+          if (det) det.open = true;
+          t.scrollIntoView({ behavior: "smooth", block: "start" });
+          const oldOutline = t.style.outline;
+          const oldTrans = t.style.transition;
+          t.style.transition = "outline 0.2s ease";
+          t.style.outline = "2px solid #c9a15a";
+          setTimeout(() => {
+            t.style.outline = oldOutline || "";
+            t.style.transition = oldTrans || "";
+          }, 1400);
+        };
+        const row = (label, valHtml, subHtml = "", targetId = "") =>
+          `<tr ${targetId ? `onclick="window.__sparrowJumpTo('${targetId}')" style="border-bottom:1px solid #262c36;cursor:pointer;"` : 'style="border-bottom:1px solid #262c36;"'}>
+            <td style="padding:5px 6px;color:${targetId ? "#d6d0c4" : "#b8b2a6"};white-space:nowrap;width:41%;vertical-align:top;">${label}${targetId ? ' <span style="color:#c9a15a;font-size:10px;">&#8250;</span>' : ""}</td>
             <td style="padding:5px 6px;color:#e7e2d8;text-align:right;vertical-align:top;">${valHtml}${subHtml ? `<div style="font-size:9.5px;color:#8a8377;margin-top:1px;">${subHtml}</div>` : ""}</td>
           </tr>`;
 
@@ -5853,14 +5871,14 @@
         if (tsEl && s && s.ts) tsEl.textContent = s.ts;
 
         tbody.innerHTML = [
-          row("1. Spot Price", spotHtml),
-          row("2. PCR (OI / Vol)", pcrHtml),
-          row("3. India VIX (±)", vixHtml),
-          row("4. Pos. / Intra Trend", trendHtml),
-          row("5. PE / CE Writers", writersHtml),
-          row("6. Advance / Decline", adHtml),
-          row("7. Breadth Alert", bAlertHtml),
-          row("8. Intraday S / R", srHtml, srSub),
+          row("1. Spot Price", spotHtml, "", "owt-widget-body"),
+          row("2. PCR (OI / Vol)", pcrHtml, "", "owt-widget-body"),
+          row("3. India VIX (±)", vixHtml, "", "owt-widget-body"),
+          row("4. Pos. / Intra Trend", trendHtml, "", "owt-widget-body"),
+          row("5. PE / CE Writers", writersHtml, "", "owt-widget-body"),
+          row("6. Advance / Decline", adHtml, "", "breadth-roc-box"),
+          row("7. Breadth Alert", bAlertHtml, "", "breadth-roc-box"),
+          row("8. Intraday S / R", srHtml, srSub, "pivot-output"),
           (() => {
             let oiSup = s && s.oiSupBelow != null ? s.oiSupBelow : (s && s.topSup != null ? s.topSup : null);
             let oiRes = s && s.oiResAbove != null ? s.oiResAbove : (s && s.topRes != null ? s.topRes : null);
@@ -5901,15 +5919,15 @@
             const oiHtml = (oiSup != null || oiRes != null)
               ? `Sup <b style="color:#3fa88a;">${oiSup ?? "—"}</b> · Res <b style="color:#e05252;">${oiRes ?? "—"}</b>`
               : `<span style="color:#8a8377;">—</span>`;
-            return row("8a. OI Support / Resist.", oiHtml, oiSub);
+            return row("8a. OI Support / Resist.", oiHtml, oiSub, "near-atm-container");
           })(),
-          row("9. Near DEMA / WEMA", maHtml),
-          row("10. Sector Movers", secHtml, secSub),
-          row("11. Call / Put Unwind", unHtml, unSub),
-          row("12. Call / Put Adding", addHtml),
-          row("13. Strike IV (ATM)", ivHtml, ivSub),
-          row("14. SuperTrend / RSI", stHtml),
-          row("15. MaxPain / Straddle", mpHtml),
+          row("9. Near DEMA / WEMA", maHtml, "", "index-ma-alert-badge"),
+          row("10. Sector Movers", secHtml, secSub, "sector-movers-card"),
+          row("11. Call / Put Unwind", unHtml, unSub, "oi-15m-log-wrap"),
+          row("12. Call / Put Adding", addHtml, "", "oi-15m-log-wrap"),
+          row("13. Strike IV (ATM)", ivHtml, ivSub, "options-summary-grid"),
+          row("14. SuperTrend / RSI", stHtml, "", "owt-widget-body"),
+          row("15. MaxPain / Straddle", mpHtml, "", "options-summary-grid"),
           ...(() => {
             // Bias Score + Regime
             const bHtml = s && s.weightedPct != null
@@ -5967,17 +5985,82 @@
             const winTag = s && s.oiChgModeLabel ? (s.oiChgUsingFallback ? "Day Δ · building 15m" : `${s.selectedOiInterval || "15"}m Δ`) : "15m Δ";
             const cpChgSub = s ? `<b style="color:${cCol};">${conc}</b> · ${winTag} · Net PE−CE: <b>${net3 >= 0 ? "+" : ""}${fmtN(net3)}</b> (3 ATM: ${(s.win3Strikes || []).join(", ")})` : "";
             return [
-              row("15a. Bias Score / Regime", bHtml, bSub),
-              row("15b. Volume &amp; Liquidity", vHtml, vSub),
-              row("15c. Fibonacci Levels", fibHtml, fibSub),
-              row("15d. 3-Strike Call/Put Δ", cpChgHtml, cpChgSub),
+              row("15a. Bias Score / Regime", bHtml, bSub, "quick-summary-container"),
+              row("15b. Volume &amp; Liquidity", vHtml, vSub, "quick-summary-container"),
+              row("15c. Fibonacci Levels", fibHtml, fibSub, "quick-summary-container"),
+              row("15d. 3-Strike Call/Put Δ", cpChgHtml, cpChgSub, "oi-15m-log-wrap"),
               (() => {
                 const rk = window.__sparrowRenko || null;
                 if (!rk || !rk.dir) return row("15e. Renko Conclusion", `<span style="color:#8a8377;">—</span>`, "Loading 5m Renko bricks");
                 const rkLbl = rk.dir === 1 ? `5m: GREEN ▲ (${rk.streak})` : `5m: RED ▼ (${rk.streak})`;
                 const rkCol = rk.dir === 1 ? "#3fa88a" : "#e05252";
                 const rkSub = `<b style="color:${rk.vCol};">${rk.verdict}</b> (${rk.bull}/5 vs ${rk.bear}/5) · Brick ${rk.brick != null ? rk.brick.toFixed(1) : "—"} · Flip ${rk.flipPrice != null ? rk.flipPrice.toFixed(0) : "—"}`;
-                return row("15e. Renko Conclusion", `<b style="color:${rkCol};">${rkLbl}</b>`, rkSub);
+                return row("15e. Renko Conclusion", `<b style="color:${rkCol};">${rkLbl}</b>`, rkSub, "early-trigger-card");
+              })(),
+              (() => {
+                const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+                const bars = (_owt && Array.isArray(_owt.candles5m)) ? _owt.candles5m : [];
+                if (bars.length < 4) return row("15f. Price Action (5m)", `<span style="color:#8a8377;">—</span>`, "Waiting for 5m candles", "early-trigger-card");
+                const cur = bars[bars.length - 2]; // last completed 5m candle
+                const prev = bars[bars.length - 3];
+                const o = Number(cur[1]), h = Number(cur[2]), l = Number(cur[3]), c = Number(cur[4]);
+                const po = Number(prev[1]), ph = Number(prev[2]), pl = Number(prev[3]), pc = Number(prev[4]);
+                const rng = Math.max(0.01, h - l);
+                const body = Math.abs(c - o);
+                const upWick = h - Math.max(o, c);
+                const dnWick = Math.min(o, c) - l;
+                // Structure: HH/HL vs LH/LL vs Inside/Range
+                let struct = "RANGE", sCol = "#c9a15a";
+                if (h > ph && l > pl) { struct = "HH / HL (UP)"; sCol = "#3fa88a"; }
+                else if (h < ph && l < pl) { struct = "LH / LL (DOWN)"; sCol = "#e05252"; }
+                else if (h <= ph && l >= pl) { struct = "INSIDE BAR"; sCol = "#c9a15a"; }
+                else if (h > ph && l < pl) { struct = "OUTSIDE BAR"; sCol = "#f2c464"; }
+                // Candlestick pattern
+                let pat = "Neutral";
+                if (pc < po && c > o && c >= po && o <= pc) pat = "Bull Engulf";
+                else if (pc > po && c < o && c <= po && o >= pc) pat = "Bear Engulf";
+                else if (dnWick >= body * 2.0 && upWick <= body * 0.8 && body > rng * 0.08) pat = "Hammer / Reject Low";
+                else if (upWick >= body * 2.0 && dnWick <= body * 0.8 && body > rng * 0.08) pat = "Shooting Star / Reject High";
+                else if (body <= rng * 0.15) pat = "Doji / Pause";
+                else if (c > o && body >= rng * 0.6) pat = "Strong Bull Bar";
+                else if (c < o && body >= rng * 0.6) pat = "Strong Bear Bar";
+                const dOpen = _owt && _owt.dayOpen ? _owt.dayOpen : null;
+                const openTag = (dOpen && s && s.spotNum != null) ? (s.spotNum >= dOpen ? `>Open ${Math.round(dOpen)}` : `<Open ${Math.round(dOpen)}`) : "";
+                const paSub = `${pat}${openTag ? " · " + openTag : ""} · C: ${c.toFixed(0)} (L ${l.toFixed(0)} – H ${h.toFixed(0)})`;
+                return row("15f. Price Action (5m)", `<b style="color:${sCol};">${struct}</b>`, paSub, "early-trigger-card");
+              })(),
+              (() => {
+                if (!s || s.spotNum == null) return row("15g. Trade Plan", `<span style="color:#8a8377;">—</span>`, "Waiting for live spot", "quick-summary-container");
+                const spot = Number(s.spotNum);
+                const wPct = s.weightedPct != null ? Number(s.weightedPct) : 0;
+                const st = String(s.st5m || "");
+                const stLvl = s.st5mLevel != null ? Number(s.st5mLevel) : null;
+                const sup = s.immSup ? Number(s.immSup.value) : (s.s1 != null ? Number(s.s1) : spot - 40);
+                const res = s.immRes ? Number(s.immRes.value) : (s.r1 != null ? Number(s.r1) : spot + 40);
+                const risk = Math.max(20, Math.min(85, Math.round(spot * 0.0018)));
+                let planLbl = "WAIT / RANGE", pCol = "#f2c464", planSub = `Range ${sup.toFixed(0)}–${res.toFixed(0)} · Trade breakout only`;
+                if (wPct >= 30 && st === "Bullish") {
+                  const sl = stLvl && stLvl < spot ? Math.round(Math.max(spot - 85, stLvl - 6)) : Math.round(spot - risk);
+                  const r = Math.max(15, spot - sl);
+                  planLbl = "BULLISH · BUY CE / DIP";
+                  pCol = "#3fa88a";
+                  planSub = `Entry ~${spot.toFixed(0)} · SL ${sl} · T1 ${Math.round(spot + r * 1.4)} / T2 ${Math.round(spot + r * 2.2)}`;
+                } else if (wPct <= -30 && st === "Bearish") {
+                  const sl = stLvl && stLvl > spot ? Math.round(Math.min(spot + 85, stLvl + 6)) : Math.round(spot + risk);
+                  const r = Math.max(15, sl - spot);
+                  planLbl = "BEARISH · BUY PE / RALLY";
+                  pCol = "#e05252";
+                  planSub = `Entry ~${spot.toFixed(0)} · SL ${sl} · T1 ${Math.round(spot - r * 1.4)} / T2 ${Math.round(spot - r * 2.2)}`;
+                } else if (wPct > 0) {
+                  planLbl = "WATCH LONG > " + Math.round(spot + risk * 0.5);
+                  pCol = "#6fd1b4";
+                  planSub = `Sup ${sup.toFixed(0)} · Res ${res.toFixed(0)} · Wait for 5m ST Bull confirm`;
+                } else if (wPct < 0) {
+                  planLbl = "WATCH SHORT < " + Math.round(spot - risk * 0.5);
+                  pCol = "#f28a8a";
+                  planSub = `Res ${res.toFixed(0)} · Sup ${sup.toFixed(0)} · Wait for 5m ST Bear confirm`;
+                }
+                return row("15g. Trade Plan", `<b style="color:${pCol};">${planLbl}</b>`, planSub, "quick-summary-container");
               })(),
             ];
           })(),
@@ -6098,8 +6181,8 @@
               <div style="font-size:10.5px;color:#e7e2d8;"><b>Option Chain:</b> ${brief}</div>`;
             }
             return [
-              row("16. ATM OI Outlook (30m)", outHtml, outSub),
-              row("17. Unusual OI Activity", uoaHtml, uoaSub),
+              row("16. ATM OI Outlook (30m)", outHtml, outSub, "near-atm-container"),
+              row("17. Unusual OI Activity", uoaHtml, uoaSub, "buildup-alert-container"),
             ];
           })(),
         ].join("");
@@ -6155,13 +6238,13 @@
                   <td style="padding:4px 5px;color:#3fa88a;">+${fmtN(x.peAdd)} <span style="font-size:9px;">(+${x.peAddP}%)</span></td>
                   <td style="padding:4px 5px;color:#6fd1b4;">${x.ceUnw < 0 ? `${fmtN(x.ceUnw)} <span style="font-size:9px;">(${x.ceUnwP}%)</span>` : "0"}</td>
                   <td style="padding:4px 5px;color:#f28a8a;">${x.peUnw < 0 ? `${fmtN(x.peUnw)} <span style="font-size:9px;">(${x.peUnwP}%)</span>` : "0"}</td>
-                  <td style="padding:4px 5px;color:${x.tCol};font-weight:700;">${x.trend}</td>
+                  <td style="padding:4px 16px 4px 6px;color:${x.tCol};font-weight:700;">${x.trend}</td>
                 </tr>`
               ).join("");
-              logWrap.innerHTML = `<details open style="background:#14181e;border:1px solid #2b313b;border-radius:8px;padding:6px 8px;">
-                <summary class="mono" style="cursor:pointer;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put OI % Log (9:15–3:30 IST · ${list.length} slots · 3 Nearest Strikes)</summary>
-                <div style="overflow-x:auto;margin-top:6px;">
-                  <table class="mono" style="width:100%;border-collapse:collapse;font-size:9.8px;min-width:520px;text-align:right;">
+              logWrap.innerHTML = `<details open style="background:#14181e;border:1px solid #2b313b;border-radius:8px;padding:6px 8px;max-width:100%;overflow:hidden;">
+                <summary class="mono" style="cursor:pointer;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put OI % Log (9:15–3:30 IST · ${list.length} slots · swipe &#8594;)</summary>
+                <div style="display:block;width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px;padding-bottom:6px;">
+                  <table class="mono" style="width:max-content;min-width:100%;border-collapse:collapse;font-size:9.8px;text-align:right;white-space:nowrap;">
                     <thead><tr style="color:#8a8377;border-bottom:1px solid #2b313b;">
                       <th style="padding:4px 5px;text-align:left;">Time</th>
                       <th style="padding:4px 5px;">Spot</th>
@@ -6169,7 +6252,7 @@
                       <th style="padding:4px 5px;">PE Add (%)</th>
                       <th style="padding:4px 5px;">CE Unw (%)</th>
                       <th style="padding:4px 5px;">PE Unw (%)</th>
-                      <th style="padding:4px 5px;">Trend</th>
+                      <th style="padding:4px 16px 4px 6px;">Trend</th>
                     </tr></thead>
                     <tbody>${rowsHtml}</tbody>
                   </table>
