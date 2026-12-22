@@ -1439,6 +1439,8 @@
         }
 
         const instrumentKey = el("upstox-instrument").value;
+        const isMcx = Boolean(instrumentKey && instrumentKey.startsWith("MCX_FO|"));
+        const mcxSym = isMcx ? instrumentKey.split("|")[1].toUpperCase() : "";
         let expiryDate = el("upstox-expiry").value;
         const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
 
@@ -1458,7 +1460,85 @@
 
         try {
           let items = [];
-          if (expiryDate === "auto") {
+          if (isMcx) {
+            // Custom MCX Option Chain Builder using Upstox /instruments/search + /market-quote/quotes
+            statusEl.textContent = `Finding active ${mcxSym} FUT & Options…`;
+            const futResp = await fetch(`https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(mcxSym)}&exchanges=MCX&segments=FO&instrument_types=FUT&records=10`, { headers });
+            if (!futResp.ok) throw new Error(`MCX FUT search HTTP ${futResp.status} (check Upstox proxy/token)`);
+            const futJson = await futResp.json();
+            const futs = (Array.isArray(futJson.data) ? futJson.data : [])
+              .filter((x) => x.instrument_key && String(x.trading_symbol || "").toUpperCase().startsWith(mcxSym))
+              .sort((a, b) => String(a.expiry || "").localeCompare(String(b.expiry || "")));
+            const activeFut = futs[0];
+            let spotFut = 0;
+            if (activeFut) {
+              const fqResp = await fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(activeFut.instrument_key)}`, { headers });
+              if (fqResp.ok) {
+                const fqJson = await fqResp.json();
+                const qObj = fqJson && fqJson.data ? Object.values(fqJson.data)[0] : null;
+                if (qObj && qObj.last_price != null) spotFut = Number(qObj.last_price);
+              }
+            }
+            const optResp = await fetch(`https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(mcxSym)}&exchanges=MCX&segments=FO&instrument_types=CE,PE&records=100`, { headers });
+            if (!optResp.ok) throw new Error(`MCX Options search HTTP ${optResp.status}`);
+            const optJson = await optResp.json();
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const rawOpts = (Array.isArray(optJson.data) ? optJson.data : [])
+              .filter((x) => x.instrument_key && (x.instrument_type === "CE" || x.instrument_type === "PE") && x.strike_price != null);
+            const exps = [...new Set(rawOpts.map((x) => x.expiry).filter(Boolean))].sort();
+            const validExps = exps.filter((d) => d >= todayIso);
+            const pickedExp = (expiryDate !== "auto" && exps.includes(expiryDate)) ? expiryDate : (validExps[0] || exps[0]);
+            if (!pickedExp) throw new Error(`No active MCX option contracts returned for ${mcxSym}.`);
+            expiryDate = pickedExp;
+            let expOpts = rawOpts.filter((x) => x.expiry === pickedExp);
+            // Keep ATM +- 15 strikes around futures spot if spot is known
+            if (spotFut > 0) {
+              expOpts.sort((a, b) => Math.abs(Number(a.strike_price) - spotFut) - Math.abs(Number(b.strike_price) - spotFut));
+              expOpts = expOpts.slice(0, 60);
+            } else {
+              expOpts = expOpts.slice(0, 60);
+            }
+            const keys = [...new Set(expOpts.map((x) => x.instrument_key))];
+            if (!keys.length) throw new Error(`No strikes found for ${mcxSym} ${pickedExp}.`);
+            statusEl.textContent = `Loading ${keys.length} ${mcxSym} option quotes…`;
+            const qMap = new Map();
+            for (let i = 0; i < keys.length; i += 40) {
+              const chunk = keys.slice(i, i + 40);
+              const qResp = await fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(chunk.join(","))}`, { headers });
+              if (!qResp.ok) continue;
+              const qJson = await qResp.json();
+              if (qJson && qJson.data) {
+                Object.entries(qJson.data).forEach(([k, q]) => {
+                  if (!q) return;
+                  qMap.set(String(k).replace(/[:|]/g, "|").toUpperCase(), q);
+                  if (q.instrument_token) qMap.set(String(q.instrument_token).replace(/[:|]/g, "|").toUpperCase(), q);
+                });
+              }
+            }
+            const byStrike = new Map();
+            expOpts.forEach((opt) => {
+              const st = Number(opt.strike_price);
+              if (!byStrike.has(st)) byStrike.set(st, { strike_price: st, underlying_spot_price: spotFut || st, call_options: { market_data: {}, option_greeks: {} }, put_options: { market_data: {}, option_greeks: {} } });
+              const row = byStrike.get(st);
+              const q = qMap.get(String(opt.instrument_key).replace(/[:|]/g, "|").toUpperCase()) || {};
+              const md = {
+                ltp: q.last_price != null ? Number(q.last_price) : 0,
+                volume: q.volume != null ? Number(q.volume) : 0,
+                oi: q.oi != null ? Number(q.oi) : 0,
+                prev_oi: q.oi_day_low != null ? Number(q.oi_day_low) : (q.oi != null ? Number(q.oi) : 0),
+                bid_price: (q.depth && q.depth.buy && q.depth.buy[0]) ? Number(q.depth.buy[0].price || 0) : 0,
+                ask_price: (q.depth && q.depth.sell && q.depth.sell[0]) ? Number(q.depth.sell[0].price || 0) : 0,
+              };
+              if (opt.instrument_type === "CE") row.call_options.market_data = md;
+              else row.put_options.market_data = md;
+            });
+            items = [...byStrike.values()].sort((a, b) => a.strike_price - b.strike_price);
+            if (items.length && validExps.length) {
+              const sel = el("upstox-expiry");
+              sel.innerHTML = validExps.slice(0, 6).map((d) => `<option value="${d}">${d}</option>`).join("") + `<option value="auto">Nearest Expiry (auto)</option>`;
+              sel.value = expiryDate;
+            }
+          } else if (expiryDate === "auto") {
             let candidates = [];
             try {
               const cUrl = `https://api.upstox.com/v2/option/contract?instrument_key=${encodeURIComponent(instrumentKey)}`;
@@ -1507,7 +1587,7 @@
           const spotVal = items[0].underlying_spot_price;
           if (spotVal) el("spot").value = String(spotVal);
 
-          const instLabel = instrumentKey.includes("Bank") ? "BANKNIFTY" : instrumentKey.includes("Fin") ? "FINNIFTY" : instrumentKey.includes("SENSEX") ? "SENSEX" : "NIFTY";
+          const instLabel = isMcx ? mcxSym : (instrumentKey.includes("Bank") ? "BANKNIFTY" : instrumentKey.includes("Fin") ? "FINNIFTY" : instrumentKey.includes("SENSEX") ? "SENSEX" : "NIFTY");
           el("symbol").value = instLabel;
           el("pivotIndex").value = instLabel;
           el("expiry").value = expiryDate.toUpperCase();
@@ -4664,7 +4744,7 @@
             : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;${badgeStyle(st)}">${esc(st)}</span></div>`;
           return `
           <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-            <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}</div></td>
+            <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div></td>
             <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
             <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
             <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
@@ -4907,7 +4987,7 @@
               : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;${badgeStyle(st)}">${esc(st)}</span></div>`;
             return `
             <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-              <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}</div></td>
+              <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div></td>
               <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
               <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
               <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
