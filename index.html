@@ -314,7 +314,7 @@
 
         <!-- Table 1: F&O Bullish Stocks -->
         <div id="radar-fno-wrap" style="margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><div style="font-size:12px;font-weight:700;color:#6fd1b4;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS (Relative Strength + Catalyst — Excluding F&amp;O Ban)</div><button id="radar-refresh-btn-2" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;white-space:nowrap;">&#8635; Refresh</button></div>
+          <div style="font-size:12px;font-weight:700;color:#6fd1b4;margin-bottom:6px;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS (Relative Strength + Catalyst — Excluding F&amp;O Ban)</div>
           <div style="overflow-x:auto;">
             <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:740px;">
               <thead>
@@ -661,7 +661,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
           <span style="font-size:13px;font-weight:600;color:#e7e2d8;">Breadth ROC Alert (NIFTY 50 A/D)</span>
           <div style="display:flex;gap:6px;">
-            <button id="btn-fetch-breadth" class="btn" style="padding:4px 9px;font-size:11.5px;color:#6fd1b4;border-color:#3fa88a55;">Fetch NIFTY 50</button>
+            <span class="mono" style="padding:3px 8px;font-size:10px;border-radius:999px;background:#142620;border:1px solid #3fa88a66;color:#6fd1b4;">AUTO</span><button id="btn-fetch-breadth" class="btn" style="display:none;">Fetch NIFTY 50</button>
             <button id="btn-send-roc" class="btn" style="padding:4px 9px;font-size:11.5px;color:#c9a15a;">Alert</button>
           </div>
         </div>
@@ -774,7 +774,7 @@
           <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">Nifty Sector Movers (Push / Pull)</span>
           <span id="sector-summary-pill" class="mono" style="margin-left:8px;font-size:11px;padding:2px 8px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#8a8377;">Waiting for live token</span>
         </div>
-        <button id="btn-fetch-sectors" type="button" class="btn" style="padding:4px 10px;font-size:11.5px;">Refresh Sectors</button>
+        <span class="mono" style="padding:3px 8px;font-size:10px;border-radius:999px;background:#142620;border:1px solid #3fa88a66;color:#6fd1b4;">AUTO</span><button id="btn-fetch-sectors" type="button" class="btn" style="display:none;">Refresh Sectors</button>
       </div>
       <div id="sector-movers-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
         <div style="color:#666b73;font-size:12px;">Click "Refresh Sectors" or fetch live broker data to load Bank Nifty, IT, Auto, Midcap, Smallcap &amp; key sectors.</div>
@@ -1200,6 +1200,7 @@
         `;
 
         try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
+        try { if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); } catch (_e) {}
         if (Math.abs(delta) >= 4) {
           const ipMsg = `Breadth ${status}: A-D ${delta >= 0 ? "+" : ""}${delta} in ${mins}m (Adv ${latest.adv} / Dec ${latest.dec})`;
           if (ipMsg !== window.__lastIpRocSig) {
@@ -1316,10 +1317,12 @@
           const col = s.pct > 0 ? "#3fa88a" : (s.pct < 0 ? "#e05252" : "#8a8377");
           const barW = Math.min(100, Math.round((Math.abs(s.pct) / maxAbs) * 100));
           const sign = s.pct > 0 ? "+" : "";
+          const bg = s.pct > 0 ? "#12241d" : (s.pct < 0 ? "#261518" : "#161a20");
+          const lblCol = s.pct > 0 ? "#6fd1b4" : (s.pct < 0 ? "#f28a8a" : "#e7e2d8");
           return `
-            <div style="background:#161a20;border:1px solid ${col}44;border-radius:8px;padding:8px 10px;">
+            <div style="background:${bg};border:1px solid ${col}66;border-radius:8px;padding:8px 10px;">
               <div style="display:flex;justify-content:space-between;align-items:baseline;gap:4px;">
-                <span style="font-size:12px;font-weight:600;color:#e7e2d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.label)}</span>
+                <span style="font-size:12px;font-weight:700;color:${lblCol};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.label)}</span>
                 <span class="mono" style="font-size:12px;font-weight:700;color:${col};">${sign}${s.pct.toFixed(2)}%</span>
               </div>
               <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:#8a8377;margin-top:3px;">
@@ -1805,18 +1808,20 @@
           } catch (e) {}
 
           renderAll();
-          // Auto-sync NIFTY 50 Breadth & Sector Movers (throttled every 45s) so Quick Snapshot populates automatically
+          // Master Fetch Live: refresh EVERY widget immediately (Breadth, Sectors, Radar, Early Trigger/Renko, Paper Trade, Quick Snapshot)
           try {
-            const nowAux = Date.now();
-            if (!window.__lastAuxFetchMs || (nowAux - window.__lastAuxFetchMs) >= 45000) {
-              window.__lastAuxFetchMs = nowAux;
-              Promise.allSettled([
-                typeof fetchNiftyBreadth === "function" ? fetchNiftyBreadth() : Promise.resolve(),
-                typeof fetchSectors === "function" ? fetchSectors() : Promise.resolve(),
-              ]).then(() => {
-                try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
-              });
-            }
+            window.__lastAuxFetchMs = Date.now();
+            if (typeof renderEarlyTriggerDesk === "function") renderEarlyTriggerDesk();
+            Promise.allSettled([
+              typeof fetchNiftyBreadth === "function" ? fetchNiftyBreadth() : Promise.resolve(),
+              typeof fetchSectors === "function" ? fetchSectors() : Promise.resolve(),
+              typeof window.__loadAutoEodRadar === "function" ? window.__loadAutoEodRadar(false) : Promise.resolve(),
+            ]).then(() => {
+              try { if (typeof renderEarlyTriggerDesk === "function") renderEarlyTriggerDesk(); } catch (_e) {}
+              try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
+              try { if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); } catch (_e) {}
+              try { if (typeof window.renderPaperReport === "function") window.renderPaperReport(); } catch (_e) {}
+            });
           } catch (_e) {}
         } catch (err) {
           const isCors = err instanceof TypeError || /failed to fetch|networkerror/i.test(String(err.message));
@@ -3798,8 +3803,43 @@
           cprTC: pivots ? pivots.tc : null,
           cprBC: pivots ? pivots.bc : null,
           cprWidthPct: pivots ? pivots.cprWidthPct : null,
-          r1: (pivots && typeof L === "number" && L > 0) ? (2 * pivots.p - L) : (pivots ? pivots.immediateResistance : null),
-          s1: (pivots && typeof H === "number" && H > 0) ? (2 * pivots.p - H) : (pivots ? pivots.immediateSupport : null),
+          r1: (pivots && typeof L === "number" && L > 0) ? (2 * pivots.p - L) : (pivots && pivots.immediateResistance ? pivots.immediateResistance.value : null),
+          s1: (pivots && typeof H === "number" && H > 0) ? (2 * pivots.p - H) : (pivots && pivots.immediateSupport ? pivots.immediateSupport.value : null),
+          immRes: (pivots && pivots.immediateResistance) ? pivots.immediateResistance : null,
+          immSup: (pivots && pivots.immediateSupport) ? pivots.immediateSupport : null,
+          weightedPct,
+          actTitle,
+          actColor,
+          regimeLabel,
+          regimeColor,
+          liqText,
+          liqColor,
+          win3CallVol,
+          win3PutVol,
+          win3CallChg: winCallChg,
+          win3PutChg: winPutChg,
+          win3Strikes: win3.map((r) => r.strike),
+          earlyBrk,
+          earlyBrkColor,
+          fib: (() => {
+            const fH = (owtExtras.dayHigh && owtExtras.dayLow && owtExtras.dayHigh > owtExtras.dayLow) ? owtExtras.dayHigh : (H > L ? H : null);
+            const fL = (owtExtras.dayHigh && owtExtras.dayLow && owtExtras.dayHigh > owtExtras.dayLow) ? owtExtras.dayLow : (H > L ? L : null);
+            if (fH == null || fL == null || fH <= fL) return null;
+            const r = fH - fL;
+            const up = (spotNum != null) ? (spotNum >= (fL + r * 0.5)) : true;
+            const lv = (k) => Math.round(up ? (fH - r * k) : (fL + r * k));
+            return {
+              src: (owtExtras.dayHigh && owtExtras.dayLow && owtExtras.dayHigh > owtExtras.dayLow) ? "Intraday" : "PrevDay",
+              high: Math.round(fH),
+              low: Math.round(fL),
+              up,
+              l236: lv(0.236),
+              l382: lv(0.382),
+              l500: lv(0.500),
+              l618: lv(0.618),
+              l786: lv(0.786),
+            };
+          })(),
           prevH: (typeof H === "number" && H > 0) ? H : null,
           prevL: (typeof L === "number" && L > 0) ? L : null,
           prevC: (typeof C === "number" && C > 0) ? C : null,
@@ -4677,6 +4717,7 @@
           if (isManual) btns.forEach((b) => { b.disabled = false; b.innerHTML = "&#8635; Refresh"; });
         }
       }
+      window.__loadAutoEodRadar = loadAutoEodRadar;
       if (el("radar-refresh-btn")) el("radar-refresh-btn").addEventListener("click", () => loadAutoEodRadar(true));
       if (el("radar-refresh-btn-2")) el("radar-refresh-btn-2").addEventListener("click", () => loadAutoEodRadar(true));
       if (el("radar-csv-btn")) el("radar-csv-btn").addEventListener("click", downloadRadarCsv);
@@ -4750,7 +4791,7 @@
         if (e.target.checked) {
           fetchUpstoxOptionChain();
           fetchNiftyBreadth();
-          autoTimer = setInterval(() => { fetchUpstoxOptionChain(); fetchNiftyBreadth(); }, 30000);
+          autoTimer = setInterval(() => { fetchUpstoxOptionChain(); fetchNiftyBreadth(); if (typeof fetchSectors === "function") fetchSectors(); if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); }, 30000);
         }
       });
 
@@ -5307,10 +5348,12 @@
           const o = Number(bars[i][1]), h = Number(bars[i][2]), l = Number(bars[i][3]), cl = Number(bars[i][4]);
           const nextC = Number(bars[i + 1][4]), nextO = Number(bars[i + 1][1]);
           const impulse = Math.abs(nextC - nextO);
-          if (!bullOB && cl < o && nextC > nextO && impulse >= atr * 1.25) {
+          const next2C = (i + 2 < bars.length) ? Number(bars[i + 2][4]) : nextC;
+          const imp2 = Math.abs(next2C - nextO);
+          if (!bullOB && cl < o && nextC > nextO && Math.max(impulse, imp2) >= atr * 0.90) {
             bullOB = { low: l, high: h };
           }
-          if (!bearOB && cl > o && nextC < nextO && impulse >= atr * 1.25) {
+          if (!bearOB && cl > o && nextC < nextO && Math.max(impulse, imp2) >= atr * 0.90) {
             bearOB = { low: l, high: h };
           }
           if (bullOB && bearOB) break;
@@ -5387,7 +5430,8 @@
         if (renko && renko.dir === 1) bull++; else if (renko && renko.dir === -1) bear++;
         if (almaUp) bull++; else if (almaDn) bear++;
         if (ltp > orbH) bull++; else if (ltp < orbL) bear++;
-        if (_owt.st5m === "BULL" || _owt.st5m === "BULLISH") bull++; else if (_owt.st5m === "BEAR" || _owt.st5m === "BEARISH") bear++;
+        const _stUp = String(_owt.st5m || "").toUpperCase();
+        if (_stUp === "BULL" || _stUp === "BULLISH") bull++; else if (_stUp === "BEAR" || _stUp === "BEARISH") bear++;
         if (ltp >= dema) bull++; else bear++;
 
         let verdict = "WAIT (CHOP)", vCol = "#f2c464", vBg = "#2a2315", vBd = "#c9a15a66";
@@ -5400,6 +5444,17 @@
         if (vp) { vp.textContent = verdict; vp.style.color = vCol; vp.style.background = vBg; vp.style.borderColor = vBd; }
         const sl = document.getElementById("etd-score-lbl");
         if (sl) sl.textContent = `Bull ${bull}/5 · Bear ${bear}/5 · Non-repainting`;
+        window.__sparrowRenko = {
+          dir: renko ? renko.dir : 0,
+          streak: renko ? renko.streak : 0,
+          brick: renko ? renko.brick : null,
+          flipPrice: renko ? renko.flipPrice : null,
+          verdict,
+          vCol,
+          bull,
+          bear,
+        };
+        try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
 
         const cell = (k, v, sub, col = "#e7e2d8") =>
           `<div style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:9px 10px;">
@@ -5414,7 +5469,7 @@
             cell(
               "Renko (Non-Repaint)",
               renko ? `${renko.dir === 1 ? "GREEN ▲" : (renko.dir === -1 ? "RED ▼" : "FLAT")} (${renko.streak})` : "--",
-              renko ? `Brick ${renko.brick.toFixed(1)} · Flip @ ${renko.flipPrice.toFixed(0)}` : "Need more bars",
+              renko ? `5m TF · Brick ${renko.brick.toFixed(1)} (0.65×ATR) · Flip @ ${renko.flipPrice.toFixed(0)}` : "Need more bars",
               renko && renko.dir === 1 ? "#6fd1b4" : (renko && renko.dir === -1 ? "#f28a8a" : "#e7e2d8")
             ),
             cell(
@@ -5424,7 +5479,7 @@
               almaUp ? "#6fd1b4" : (almaDn ? "#f28a8a" : "#f2c464")
             ),
             cell(
-              "5m ORB (9:15–9:20)",
+              "5m ORB (Fixed 9:15–9:20)",
               orbStatus,
               `H: ${orbH.toFixed(0)} · L: ${orbL.toFixed(0)}`,
               orbCol
@@ -5567,11 +5622,14 @@
           }
         } catch (_e) {}
 
-        const srHtml = s && (s.topSup != null || s.topRes != null)
-          ? `Sup <b style="color:#3fa88a;">${s.topSup ?? "—"}</b> · Res <b style="color:#e05252;">${s.topRes ?? "—"}</b>`
+        const srSupTxt = s && s.immSup ? `${s.immSup.label} ${s.immSup.value.toFixed(0)}` : (s && s.s1 != null ? `S1 ${Number(s.s1).toFixed(0)}` : "—");
+        const srResTxt = s && s.immRes ? `${s.immRes.label} ${s.immRes.value.toFixed(0)}` : (s && s.r1 != null ? `R1 ${Number(s.r1).toFixed(0)}` : "—");
+        const srPivTxt = s && s.pivotP != null ? `P ${s.pivotP.toFixed(0)}` : "P —";
+        const srHtml = s && (s.pivotP != null || s.immSup || s.immRes)
+          ? `<b style="color:#3fa88a;">${srSupTxt}</b> · <b style="color:#f2c464;">${srPivTxt}</b> · <b style="color:#e05252;">${srResTxt}</b>`
           : `<span style="color:#8a8377;">—</span>`;
-        const srSub = s && (s.dayLow != null || s.dayHigh != null)
-          ? `Day L ${s.dayLow != null ? s.dayLow.toFixed(0) : "—"} – H ${s.dayHigh != null ? s.dayHigh.toFixed(0) : "—"}${s.pivotP != null ? ` · CPR P ${s.pivotP.toFixed(0)}` : ""}`
+        const srSub = s
+          ? `OI Sup ${s.topSup ?? "—"} / Res ${s.topRes ?? "—"}${s.cprBC != null && s.cprTC != null ? ` · CPR ${s.cprBC.toFixed(0)}–${s.cprTC.toFixed(0)}` : ""}${s.dayLow != null && s.dayHigh != null ? ` · Day ${s.dayLow.toFixed(0)}–${s.dayHigh.toFixed(0)}` : ""}`
           : "";
 
         let maHtml = `<span style="color:#8a8377;">No ±0.4% alert</span>`;
@@ -5651,6 +5709,42 @@
           row("6. Advance / Decline", adHtml),
           row("7. Breadth Alert", bAlertHtml),
           row("8. Intraday S / R", srHtml, srSub),
+          (() => {
+            let oiSup = s && s.topSup != null ? s.topSup : null;
+            let oiRes = s && s.topRes != null ? s.topRes : null;
+            let lockTag = "30m Total OI";
+            if (oiSup != null || oiRes != null) {
+              try {
+                const now = Date.now();
+                const rawKey = "sparrow-oi-sr-30m-" + ((s && s.symbolLabel) || "INDEX");
+                let prev = window.__sparrowOiSr30m || null;
+                if (!prev) {
+                  const saved = localStorage.getItem(rawKey);
+                  if (saved) prev = JSON.parse(saved);
+                }
+                const expired = !prev || !prev.ts || (now - prev.ts) >= 30 * 60 * 1000;
+                const supChanged = prev && oiSup != null && prev.sup !== oiSup;
+                const resChanged = prev && oiRes != null && prev.res !== oiRes;
+                if (expired || (!prev.sup && oiSup != null) || (!prev.res && oiRes != null)) {
+                  prev = { sup: oiSup, res: oiRes, ts: now };
+                  window.__sparrowOiSr30m = prev;
+                  localStorage.setItem(rawKey, JSON.stringify(prev));
+                } else {
+                  if (supChanged) oiSup = prev.sup;
+                  if (resChanged) oiRes = prev.res;
+                  const rem = Math.max(1, Math.round((30 * 60 * 1000 - (now - prev.ts)) / 60000));
+                  lockTag = `30m lock (${rem}m left)`;
+                }
+              } catch (_e) {}
+            }
+            const oiSub = s && (s.chainMaxSup != null || s.chainMaxRes != null)
+              ? `${lockTag} · Chain Max Sup ${s.chainMaxSup ?? "—"} / Res ${s.chainMaxRes ?? "—"}`
+              : `${lockTag} · Total OI (±5 ATM)`;
+            const oiHtml = (oiSup != null || oiRes != null)
+              ? `Sup <b style="color:#3fa88a;">${oiSup ?? "—"}</b> · Res <b style="color:#e05252;">${oiRes ?? "—"}</b>`
+              : `<span style="color:#8a8377;">—</span>`;
+            return row("8a. OI Support / Resist.", oiHtml, oiSub);
+          })(),
           row("9. Near DEMA / WEMA", maHtml),
           row("10. Sector Movers", secHtml, secSub),
           row("11. Call / Put Unwind", unHtml, unSub),
@@ -5658,6 +5752,50 @@
           row("13. Strike IV (ATM)", ivHtml, ivSub),
           row("14. SuperTrend / RSI", stHtml),
           row("15. MaxPain / Straddle", mpHtml),
+          ...(() => {
+            // Bias Score + Regime
+            const bHtml = s && s.weightedPct != null
+              ? `<b style="color:${s.actColor || "#c9a15a"};">${s.actTitle || "NEUTRAL"} (${s.weightedPct >= 0 ? "+" : ""}${s.weightedPct}%)</b>`
+              : `<span style="color:#8a8377;">—</span>`;
+            const bSub = s && s.regimeLabel ? s.regimeLabel : "";
+            // Volume & Liquidity (±1 ATM)
+            const vHtml = s && (s.win3CallVol != null || s.win3PutVol != null)
+              ? `CE <b style="color:#e7e2d8;">${fmtN(s.win3CallVol || 0)}</b> · PE <b style="color:#e7e2d8;">${fmtN(s.win3PutVol || 0)}</b>`
+              : `<span style="color:#8a8377;">—</span>`;
+            const vSub = s ? `<span style="color:${s.liqColor || "#8a8377"};">${s.liqText || "Active"}</span>${s.earlyBrk ? ` · ${s.earlyBrk}` : ""}` : "";
+            // Auto Fibonacci Levels
+            const fibHtml = s && s.fib
+              ? `38.2% <b>${s.fib.l382}</b> · 50% <b>${s.fib.l500}</b> · <b style="color:#f2c464;">61.8% ${s.fib.l618}★</b>`
+              : `<span style="color:#8a8377;">—</span>`;
+            const fibSub = s && s.fib ? `${s.fib.src} ${s.fib.low}–${s.fib.high} · 23.6%: ${s.fib.l236} · 78.6%: ${s.fib.l786}` : "";
+            // Call / Put Net Change (3 Nearest Strikes to Spot) + Conclusion
+            const cc3 = s ? (s.win3CallChg || 0) : 0;
+            const pc3 = s ? (s.win3PutChg || 0) : 0;
+            const net3 = pc3 - cc3;
+            let conc = "BALANCED", cCol = "#c9a15a";
+            if (pc3 > 0 && cc3 < 0) { conc = "SHORT COVERING · BULLISH"; cCol = "#3fa88a"; }
+            else if (cc3 > 0 && pc3 < 0) { conc = "LONG UNWINDING · BEARISH"; cCol = "#e05252"; }
+            else if (net3 >= 1500000 || (pc3 > 0 && pc3 > Math.max(500000, cc3 * 1.35))) { conc = "PUT WRITING · BULLISH"; cCol = "#3fa88a"; }
+            else if (net3 <= -1500000 || (cc3 > 0 && cc3 > Math.max(500000, pc3 * 1.35))) { conc = "CALL WRITING · BEARISH"; cCol = "#e05252"; }
+            const cpChgHtml = s && (cc3 !== 0 || pc3 !== 0)
+              ? `CE <b style="color:${cc3 <= 0 ? "#3fa88a" : "#e05252"};">${cc3 >= 0 ? "+" : ""}${fmtN(cc3)}</b> · PE <b style="color:${pc3 >= 0 ? "#3fa88a" : "#e05252"};">${pc3 >= 0 ? "+" : ""}${fmtN(pc3)}</b>`
+              : `<span style="color:#8a8377;">—</span>`;
+            const cpChgSub = s ? `<b style="color:${cCol};">${conc}</b> (3 ATM: ${(s.win3Strikes || []).join(", ")})` : "";
+            return [
+              row("15a. Bias Score / Regime", bHtml, bSub),
+              row("15b. Volume &amp; Liquidity", vHtml, vSub),
+              row("15c. Fibonacci Levels", fibHtml, fibSub),
+              row("15d. 3-Strike Call/Put Δ", cpChgHtml, cpChgSub),
+              (() => {
+                const rk = window.__sparrowRenko || null;
+                if (!rk || !rk.dir) return row("15e. Renko Conclusion", `<span style="color:#8a8377;">—</span>`, "Loading 5m Renko bricks");
+                const rkLbl = rk.dir === 1 ? `GREEN ▲ (${rk.streak})` : `RED ▼ (${rk.streak})`;
+                const rkCol = rk.dir === 1 ? "#3fa88a" : "#e05252";
+                const rkSub = `<b style="color:${rk.vCol};">${rk.verdict}</b> (${rk.bull}/5 vs ${rk.bear}/5) · Brick ${rk.brick != null ? rk.brick.toFixed(1) : "—"} · Flip ${rk.flipPrice != null ? rk.flipPrice.toFixed(0) : "—"}`;
+                return row("15e. Renko Conclusion", `<b style="color:${rkCol};">${rkLbl}</b>`, rkSub);
+              })(),
+            ];
+          })(),
           ...(() => {
             let outHtml = `<span style="color:#8a8377;">—</span>`, outSub = "";
             let uoaHtml = `<span style="color:#8a8377;">Normal · No major anomaly</span>`, uoaSub = "";
@@ -5744,6 +5882,12 @@
               if (s.st5m === "Bullish") score += 1; else if (s.st5m === "Bearish") score -= 1;
               if ((s.callUnwindTotal || 0) <= -400000) score += 1;
               if ((s.putUnwindTotal || 0) <= -400000) score -= 1;
+              // 3-strike net Put vs Call addition override weight (so huge Put writing e.g. +99L flips bias bullish)
+              const _net3Add = (s.putAddTotal || 0) - (s.callAddTotal || 0);
+              if (_net3Add >= 4000000) score += 3;
+              else if (_net3Add >= 1500000) score += 2;
+              else if (_net3Add <= -4000000) score -= 3;
+              else if (_net3Add <= -1500000) score -= 2;
 
               const dirLbl = score >= 2 ? "BULLISH ▲" : (score <= -2 ? "BEARISH ▼" : "SIDEWAYS / RANGE ↔");
               const dirCol = score >= 2 ? "#3fa88a" : (score <= -2 ? "#e05252" : "#f2c464");
