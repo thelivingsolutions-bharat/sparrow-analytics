@@ -300,7 +300,7 @@
           <button id="radar-refresh-btn" type="button" class="btn" style="padding:3px 10px;font-size:11px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh</button>
           <button id="radar-csv-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;font-weight:700;color:#c9a15a;background:#242016;border-color:#c9a15a88;">&#11015; CSV</button>
           <button id="radar-copy-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;color:#d6d0c4;border-color:#4b5563;">Copy Syms</button>
-          <button id="radar-tab-all" type="button" class="btn radar-tab-btn" data-tab="ALL" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;">All (12)</button>
+          <button id="radar-tab-all" type="button" class="btn radar-tab-btn" data-tab="ALL" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a;background:#142822;">All (12)</button>
           <button id="radar-tab-fno" type="button" class="btn radar-tab-btn" data-tab="FNO" style="padding:2px 8px;font-size:10.5px;">F&amp;O (6)</button>
           <button id="radar-tab-swing" type="button" class="btn radar-tab-btn" data-tab="SWING" style="padding:2px 8px;font-size:10.5px;">Swing (6)</button>
           <button id="radar-toggle-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;">Hide</button>
@@ -4599,7 +4599,8 @@
           document.querySelectorAll(".radar-tab-btn").forEach((b) => {
             const active = b === btn;
             b.style.color = active ? "#6fd1b4" : "";
-            b.style.borderColor = active ? "#3fa88a88" : "";
+            b.style.borderColor = active ? "#3fa88a" : "";
+            b.style.background = active ? "#142822" : "";
           });
         });
       });
@@ -5934,10 +5935,21 @@
             const pc3 = s ? (s.win3PutChg || 0) : 0;
             const net3 = pc3 - cc3;
             let conc = "BALANCED", cCol = "#c9a15a";
-            if (pc3 > 0 && cc3 < 0) { conc = "SHORT COVERING · BULLISH"; cCol = "#3fa88a"; }
-            else if (cc3 > 0 && pc3 < 0) { conc = "LONG UNWINDING · BEARISH"; cCol = "#e05252"; }
-            else if (net3 >= 1500000 || (pc3 > 0 && pc3 > Math.max(500000, cc3 * 1.35))) { conc = "PUT WRITING · BULLISH"; cCol = "#3fa88a"; }
-            else if (net3 <= -1500000 || (cc3 > 0 && cc3 > Math.max(500000, pc3 * 1.35))) { conc = "CALL WRITING · BEARISH"; cCol = "#e05252"; }
+            const isTrendBear = s && (s.st5m === "Bearish" || (s.weightedPct != null && s.weightedPct <= -25));
+            const isTrendBull = s && (s.st5m === "Bullish" || (s.weightedPct != null && s.weightedPct >= 25));
+            if (pc3 > 0 && cc3 < 0) {
+              if (isTrendBear) { conc = "SHORT COVERING (vs BEAR TREND)"; cCol = "#f2c464"; }
+              else { conc = "SHORT COVERING · BULLISH"; cCol = "#3fa88a"; }
+            } else if (cc3 > 0 && pc3 < 0) {
+              if (isTrendBull) { conc = "LONG UNWIND (vs BULL TREND)"; cCol = "#f2c464"; }
+              else { conc = "LONG UNWINDING · BEARISH"; cCol = "#e05252"; }
+            } else if (net3 >= 1500000 || (pc3 > 0 && pc3 > Math.max(500000, cc3 * 1.35))) {
+              if (isTrendBear) { conc = "PUT SUPPORT (CONFLICT / BOUNCE)"; cCol = "#f2c464"; }
+              else { conc = "PUT WRITING · BULLISH"; cCol = "#3fa88a"; }
+            } else if (net3 <= -1500000 || (cc3 > 0 && cc3 > Math.max(500000, pc3 * 1.35))) {
+              if (isTrendBull) { conc = "CALL SUPPLY (CONFLICT / DIP)"; cCol = "#f2c464"; }
+              else { conc = "CALL WRITING · BEARISH"; cCol = "#e05252"; }
+            }
             const cpChgHtml = s && (cc3 !== 0 || pc3 !== 0)
               ? `CE <b style="color:${cc3 <= 0 ? "#3fa88a" : "#e05252"};">${cc3 >= 0 ? "+" : ""}${fmtN(cc3)}</b> · PE <b style="color:${pc3 >= 0 ? "#3fa88a" : "#e05252"};">${pc3 >= 0 ? "+" : ""}${fmtN(pc3)}</b>`
               : `<span style="color:#8a8377;">—</span>`;
