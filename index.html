@@ -4650,7 +4650,7 @@
         const badgeStyle = (st) => {
           if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
           if (st === "TRIGGERED") return "background:#1b2c3b;color:#5fa8e8;border:1px solid #5fa8e888;";
-          if (st === "SL HIT") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
+          if (st === "SL HIT" || st === "WEAK / SKIP") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
           return "background:#1c2128;color:#c9a15a;border:1px solid #c9a15a55;";
         };
         const renderRows = (rows) => rows.map((r, i) => {
@@ -4764,15 +4764,24 @@
             r.live_ltp = Number(ltp.toFixed(2));
             r.live_chg_pct = Number((((ltp - prev) / Math.max(prev, 0.01)) * 100).toFixed(2));
             const trig = Number(r.trigger), sl = Number(r.sl), t1 = Number(r.t1), t2 = Number(r.t2);
-            if (dh >= t2 || ltp >= t2) r.live_status = "T2 HIT";
-            else if (dh >= t1 || ltp >= t1) r.live_status = "T1 HIT";
-            else if (ltp <= sl) r.live_status = "SL HIT";
-            else if (ltp >= trig || dh >= trig) r.live_status = "TRIGGERED";
-            else r.live_status = "WATCHING";
+            if (dh >= t2 || ltp >= t2) { r.live_status = "T2 HIT"; r.intraday_pass = true; }
+            else if (dh >= t1 || ltp >= t1) { r.live_status = "T1 HIT"; r.intraday_pass = true; }
+            else if (ltp <= sl) { r.live_status = "SL HIT"; r.intraday_pass = false; }
+            else if (ltp >= trig || dh >= trig) { r.live_status = "TRIGGERED"; r.intraday_pass = true; }
+            else if (r.live_chg_pct < -0.5) { r.live_status = "WEAK / SKIP"; r.intraday_pass = false; }
+            else { r.live_status = "WATCHING"; r.intraday_pass = true; }
             updated++;
           });
           applyLive(latestRadarData.fno_bullish);
           applyLive(latestRadarData.swing_bullish);
+          const sortLive = (a, b) => {
+            const rank = { "T2 HIT": 5, "T1 HIT": 4, "TRIGGERED": 3, "WATCHING": 2, "EOD READY": 2, "WEAK / SKIP": 1, "SL HIT": 0 };
+            const ra = rank[a.live_status] ?? 1, rb = rank[b.live_status] ?? 1;
+            if (rb !== ra) return rb - ra;
+            return (Number(b.live_chg_pct || 0) - Number(a.live_chg_pct || 0)) || (Number(b.score || 0) - Number(a.score || 0));
+          };
+          if (Array.isArray(latestRadarData.fno_bullish)) latestRadarData.fno_bullish.sort(sortLive);
+          if (Array.isArray(latestRadarData.swing_bullish)) latestRadarData.swing_bullish.sort(sortLive);
           if (updated > 0) {
             latestRadarData.live_updated_at_ist = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
             latestRadarData.live_source = "Upstox Live";
@@ -4860,7 +4869,7 @@
           const data = await resp.json();
           const fnoList = Array.isArray(data.fno_bullish) ? data.fno_bullish : [];
           const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
-          if (!fnoList.length && !swList.length) throw new Error("eod_radar.json empty — run GitHub Actions scan");
+          // Never fall back to stale hardcoded 21 Dec HTML when eod_radar.json loaded cleanly with 0 qualifying picks
           latestRadarData = data;
           if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
           if (el("radar-meta-pill")) {
@@ -4884,7 +4893,7 @@
           const badgeStyle = (st) => {
             if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
             if (st === "TRIGGERED") return "background:#1b2c3b;color:#5fa8e8;border:1px solid #5fa8e888;";
-            if (st === "SL HIT") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
+            if (st === "SL HIT" || st === "WEAK / SKIP") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
             return "background:#1c2128;color:#c9a15a;border:1px solid #c9a15a55;";
           };
           const renderRows = (rows) => rows.map((r, i) => {
@@ -4902,13 +4911,14 @@
               <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;${esc(String(r.trigger))}</span><br><span style="color:#e0a3a3;">SL: ${esc(String(r.sl))}</span><br><span style="color:#6fd1b4;">T: ${esc(String(r.t1))} / ${esc(String(r.t2))}</span></td>
             </tr>`;
           }).join("");
-          if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = renderRows(fnoList);
-          if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = renderRows(swList);
+          const emptyRow = '<tr><td colspan="6" style="padding:10px 8px;color:#a8a095;text-align:center;">0 stocks pass strict bullish filter for this regime.</td></tr>';
+          if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = fnoList.length ? renderRows(fnoList) : emptyRow;
+          if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = swList.length ? renderRows(swList) : emptyRow;
           // Overlay real-time Upstox LTP immediately when broker token is connected
           await refreshRadarLtpFromUpstox();
         } catch (err) {
-          if (isManual && el("radar-meta-pill")) {
-            el("radar-meta-pill").textContent = "Built-in 21 Dec fallback (" + (err && err.message ? err.message : "run GitHub Actions scan") + ")";
+          if (el("radar-meta-pill")) {
+            el("radar-meta-pill").textContent = "21 Dec fallback (" + (err && err.message ? err.message : "eod_radar.json unavailable") + ")";
           }
         } finally {
           if (isManual) btns.forEach((b) => { b.disabled = false; b.innerHTML = "&#8635; Refresh"; });
