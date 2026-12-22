@@ -1463,11 +1463,17 @@
           if (isMcx) {
             // Custom MCX Option Chain Builder using Upstox /instruments/search + /market-quote/quotes
             statusEl.textContent = `Finding active ${mcxSym} FUT & Options…`;
-            const futResp = await fetch(`https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(mcxSym)}&exchanges=MCX&segments=FO&instrument_types=FUT&records=10`, { headers });
-            if (!futResp.ok) throw new Error(`MCX FUT search HTTP ${futResp.status} (check Upstox proxy/token)`);
-            const futJson = await futResp.json();
-            const futs = (Array.isArray(futJson.data) ? futJson.data : [])
-              .filter((x) => x.instrument_key && String(x.trading_symbol || "").toUpperCase().startsWith(mcxSym))
+            const searchFut = async (extra) => {
+              const r = await fetch(`https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(mcxSym)}&exchanges=MCX${extra}&instrument_types=FUT&records=10`, { headers });
+              if (!r.ok) return [];
+              const j = await r.json();
+              return Array.isArray(j.data) ? j.data : [];
+            };
+            let futList = await searchFut("&expiry=current_month");
+            if (!futList.length) futList = await searchFut("");
+            if (!futList.length) futList = await searchFut("&segments=COMM");
+            const futs = futList
+              .filter((x) => x.instrument_key && String(x.trading_symbol || "").toUpperCase().includes(mcxSym))
               .sort((a, b) => String(a.expiry || "").localeCompare(String(b.expiry || "")));
             const activeFut = futs[0];
             let spotFut = 0;
@@ -1556,6 +1562,21 @@
               else row.put_options.market_data = md;
             });
             items = [...byStrike.values()].sort((a, b) => a.strike_price - b.strike_price);
+            if (!(spotFut > 0) && items.length) {
+              let best = null, bestDiff = Infinity;
+              items.forEach((it) => {
+                const cl = Number((it.call_options.market_data || {}).ltp || 0);
+                const pl = Number((it.put_options.market_data || {}).ltp || 0);
+                if (cl > 0 && pl > 0) {
+                  const d = Math.abs(cl - pl);
+                  if (d < bestDiff) { bestDiff = d; best = Number(it.strike_price) + (cl - pl); }
+                }
+              });
+              if (best != null && best > 0) {
+                spotFut = Number(best.toFixed(2));
+                items.forEach((it) => { it.underlying_spot_price = spotFut; });
+              }
+            }
             if (items.length && validExps.length) {
               const sel = el("upstox-expiry");
               sel.innerHTML = validExps.slice(0, 6).map((d) => `<option value="${d}">${d}</option>`).join("") + `<option value="auto">Nearest Expiry (auto)</option>`;
@@ -7490,27 +7511,50 @@
           }
         }
 
+        // Higher-Timeframe (15m) Trend Gate — 5m entries ONLY fire in the direction of the 15m trend
+        const htfMap = new Map();
+        for (let bi = 0; bi <= sigIdx; bi++) {
+          const b = bars[bi], ts = String(b[0] || ""), m = ts.match(/T(\d{2}):(\d{2})/), day = ts.slice(0, 10);
+          if (!day || !m) continue;
+          const key = `${day}-${Math.floor((Number(m[1]) * 60 + Number(m[2])) / 15) * 15}`;
+          const bo = Number(b[1]), bh = Number(b[2]), bl = Number(b[3]), bc = Number(b[4]);
+          if (!htfMap.has(key)) htfMap.set(key, [key, bo, bh, bl, bc]);
+          else { const x = htfMap.get(key); x[2] = Math.max(x[2], bh); x[3] = Math.min(x[3], bl); x[4] = bc; }
+        }
+        const htfBars = [...htfMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+        let htfTrend = "CHOP";
+        if (htfBars.length >= 10) {
+          const hCloses = htfBars.map((b) => Number(b[4]));
+          const hE9 = ptCalcEma(hCloses, 9);
+          const hE20 = ptCalcEma(hCloses, Math.min(20, hCloses.length));
+          const hSt = ptCalcSuperTrend(htfBars, 7, 2.0);
+          const hi = hCloses.length - 1;
+          if (hCloses[hi] > hE20[hi] && hE9[hi] >= hE20[hi] && hSt[hi] === 1) htfTrend = "BULL";
+          else if (hCloses[hi] < hE20[hi] && hE9[hi] <= hE20[hi] && hSt[hi] === -1) htfTrend = "BEAR";
+        }
+
         const chopBlocked = ptIsChopBlocked(sigTs);
-        if (autoOn && !state.open && sigIdx > (state.cooldownUntilIdx || 0)) {
-          // Check last 3 closed 5m bars (15-min catch-up window) so signals aren't missed between manual fetches
+        if (autoOn && !state.open && sigIdx > (state.cooldownUntilIdx || 0) && htfTrend !== "CHOP") {
+          // Check last 3 closed 5m bars (15-min catch-up window) — STRICTLY aligned with 15m HTF trend
           const scanStart = Math.max(25, sigIdx - 2);
           for (let k = sigIdx; k >= scanStart; k--) {
             const kTs = String(bars[k][0]);
             if (state.lastBarTs && kTs <= state.lastBarTs) break;
             if (ptIsChopBlocked(kTs)) continue;
             const sig = ptEvaluateSignal(bars, k, ind);
-            if (sig) {
-              const entryPx = liveSpot > 0 ? liveSpot : Number(bars[k][4]);
-              const risk = ptRiskFor(bars, k, entryPx, sig);
-              const sl = sig === "BUY" ? (entryPx - risk) : (entryPx + risk);
-              const tp = sig === "BUY" ? (entryPx + risk * 1.6) : (entryPx - risk * 1.6);
-              const kDisp = kTs.slice(5, 16).replace("T", " ");
-              state.open = { src: "LIVE", time: kDisp, sym: ptGetSym(), side: sig, entry: entryPx, sl, tp, risk, beMoved: false, qty: ptGetQty() };
-              try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${sig}`, `${ptGetSym()} ${sig} @ ${entryPx.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, sig === "BUY" ? "bull" : "bear", true); } catch (_e) {}
-              state.lastBarTs = kTs;
-              changed = true;
-              break;
-            }
+            if (!sig) continue;
+            if (sig === "BUY" && htfTrend !== "BULL") continue;
+            if (sig === "SELL" && htfTrend !== "BEAR") continue;
+            const entryPx = liveSpot > 0 ? liveSpot : Number(bars[k][4]);
+            const risk = ptRiskFor(bars, k, entryPx, sig);
+            const sl = sig === "BUY" ? (entryPx - risk) : (entryPx + risk);
+            const tp = sig === "BUY" ? (entryPx + risk * 1.8) : (entryPx - risk * 1.8);
+            const kDisp = kTs.slice(5, 16).replace("T", " ");
+            state.open = { src: `HTF15+${htfTrend}`, time: kDisp, sym: ptGetSym(), side: sig, entry: entryPx, sl, tp, risk, beMoved: false, qty: ptGetQty() };
+            try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${sig} (15m ${htfTrend})`, `${ptGetSym()} ${sig} @ ${entryPx.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, sig === "BUY" ? "bull" : "bear", true); } catch (_e) {}
+            state.lastBarTs = kTs;
+            changed = true;
+            break;
           }
         }
         if (changed) {
@@ -7529,7 +7573,7 @@
             diagEl.innerHTML = `<span style="color:#f2c464;">⏸ Chop Guard active</span> (bar ${sigTsDisp.slice(6)} inside 12:00–13:15 / <09:20 / >15:05) — uncheck Chop Guard to trade midday`;
           } else {
             const feedAuto = Boolean(document.getElementById("upstox-auto")?.checked);
-            diagEl.textContent = `🔎 Auto scanning (${sigTsDisp}): ${stTxt} · ${adxTxt} · ${rsiTxt} · Waiting for ORB/Flip/Pullback/Sweep${feedAuto ? "" : " · Tip: turn on Auto (30s) at top"}`;
+            diagEl.textContent = `🔎 15m HTF: ${htfTrend} · 5m: ${stTxt} · ${adxTxt} · ${rsiTxt} (${sigTsDisp}) · ${htfTrend === "CHOP" ? "Blocked (no clear 15m trend)" : "Ready for aligned " + htfTrend + " entry"}${feedAuto ? "" : " · Turn on Auto (30s)"}`;
           }
         }
       };
