@@ -977,16 +977,14 @@ def run_eod_scan(out_path: str) -> None:
     nf_chg = nifty.get("chg_pct") if nifty.get("chg_pct") is not None else 0.0
     nf_ret20 = nifty.get("ret_20d_pct") if nifty.get("ret_20d_pct") is not None else 0.0
     bearish_regime = (nf_chg <= -0.5) or (nf_ret20 <= -2.0)
-    min_score = 52 if bearish_regime else 44
-    max_per_bucket = 6 if bearish_regime else 8
     regime_warning = (
-        f"Bearish NIFTY regime ({nf_chg:+.2f}% 1D / {nf_ret20:+.1f}% 20D) — selective RS leaders only (max {max_per_bucket}/bucket). Wait for 15m ORB confirmation & smaller size."
+        f"Bearish NIFTY regime ({nf_chg:+.2f}% 1D / {nf_ret20:+.1f}% 20D) — STRICT / RS LEADER picks listed first, topped up with WATCHLIST leaders to keep 10 F&O + 25 Swing ready."
         if bearish_regime
         else None
     )
 
-    def collect_bucket(shortlist: pd.DataFrame, is_fno: bool) -> list[dict[str, Any]]:
-        strict_hits, mod_hits = [], []
+    def collect_bucket(shortlist: pd.DataFrame, is_fno: bool, target_min: int) -> list[dict[str, Any]]:
+        strict_hits, mod_hits, watch_hits = [], [], []
         seen = set()
         for _, row in shortlist.iterrows():
             sym = row["SYMBOL"]
@@ -994,27 +992,28 @@ def run_eod_scan(out_path: str) -> None:
                 continue
             t = tech_map[sym]
             oi_i = oi_map.get(sym) if is_fno else None
+            rec = build_radar_record(row, t, oi_i, ann_map.get(sym, []), is_fno=is_fno, isin=isin_map.get(sym))
             if passes_strict(t):
-                rec = build_radar_record(row, t, oi_i, ann_map.get(sym, []), is_fno=is_fno, isin=isin_map.get(sym))
                 rec["filter_tier"] = "STRICT"
                 strict_hits.append(rec)
-                seen.add(sym)
             elif passes_moderate(t):
-                rec = build_radar_record(row, t, oi_i, ann_map.get(sym, []), is_fno=is_fno, isin=isin_map.get(sym))
                 rec["filter_tier"] = "RS LEADER"
-                if rec["score"] >= min_score:
-                    mod_hits.append(rec)
-                    seen.add(sym)
+                mod_hits.append(rec)
+            else:
+                rec["filter_tier"] = "WATCHLIST"
+                watch_hits.append(rec)
+            seen.add(sym)
         strict_hits.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
         mod_hits.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
-        # Keep strict picks first; top up with RS LEADER picks only if strict < 4 so table isn't wiped to 0
-        out = list(strict_hits)
-        if len(out) < 4:
-            out.extend(mod_hits[: max(0, max_per_bucket - len(out))])
-        return out
+        watch_hits.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
+        # Always return at least target_min (10 F&O, 25 Swing): STRICT first -> RS LEADER -> WATCHLIST
+        out = strict_hits + mod_hits
+        if len(out) < target_min:
+            out.extend(watch_hits[: target_min - len(out)])
+        return out[:target_min] if len(out) > target_min else out
 
-    fno_records = collect_bucket(fno_shortlist, is_fno=True)
-    swing_records = collect_bucket(swing_shortlist, is_fno=False)
+    fno_records = collect_bucket(fno_shortlist, is_fno=True, target_min=10)
+    swing_records = collect_bucket(swing_shortlist, is_fno=False, target_min=25)
 
     fno_records.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
     swing_records.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
@@ -1032,8 +1031,8 @@ def run_eod_scan(out_path: str) -> None:
         "regime": "BEARISH" if bearish_regime else "CONSTRUCTIVE",
         "regime_warning": regime_warning,
         "scan_mode": "eod_bhavcopy",
-        "fno_bullish": fno_records[:max_per_bucket],
-        "swing_bullish": swing_records[:max_per_bucket],
+        "fno_bullish": fno_records[:12],
+        "swing_bullish": swing_records[:25],
     }
 
     with open(out_path, "w", encoding="utf-8") as f:
