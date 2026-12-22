@@ -659,18 +659,33 @@ def run_intraday_refresh(out_path: str) -> None:
             t2 = float(r["t2"])
             if m["day_high"] >= t2 or ltp >= t2:
                 r["live_status"] = "T2 HIT"
+                r["intraday_pass"] = True
             elif m["day_high"] >= t1 or ltp >= t1:
                 r["live_status"] = "T1 HIT"
+                r["intraday_pass"] = True
             elif ltp <= sl:
                 r["live_status"] = "SL HIT"
+                r["intraday_pass"] = False
             elif ltp >= trig or m["day_high"] >= trig:
                 r["live_status"] = "TRIGGERED"
+                r["intraday_pass"] = True
+            elif r["live_chg_pct"] < -0.5:
+                r["live_status"] = "WEAK / SKIP"
+                r["intraday_pass"] = False
             else:
                 r["live_status"] = "WATCHING"
+                r["intraday_pass"] = True
 
     update_bucket(payload.get("fno_bullish", []))
     update_bucket(payload.get("swing_bullish", []))
+    def sort_key(r: dict[str, Any]) -> tuple:
+        st = r.get("live_status", "EOD READY")
+        rank = {"T2 HIT": 5, "T1 HIT": 4, "TRIGGERED": 3, "WATCHING": 2, "EOD READY": 2, "WEAK / SKIP": 1, "SL HIT": 0}.get(st, 1)
+        return (rank, float(r.get("live_chg_pct") or 0.0), int(r.get("score") or 0))
+    payload["fno_bullish"] = sorted(payload.get("fno_bullish", []), key=sort_key, reverse=True)
+    payload["swing_bullish"] = sorted(payload.get("swing_bullish", []), key=sort_key, reverse=True)
     payload["live_updated_at_ist"] = now_ist.strftime("%d %b %Y, %I:%M %p IST")
+    payload["scan_mode"] = "intraday_live_filter"
     payload["nifty"] = fetch_nifty_snapshot()
 
     with open(out_path, "w", encoding="utf-8") as f:
@@ -798,6 +813,7 @@ def run_eod_scan(out_path: str) -> None:
         "nifty": nifty,
         "regime": "BEARISH" if bearish_regime else "CONSTRUCTIVE",
         "regime_warning": regime_warning,
+        "scan_mode": "eod_bhavcopy",
         "fno_bullish": fno_records[:max_per_bucket],
         "swing_bullish": swing_records[:max_per_bucket],
     }
