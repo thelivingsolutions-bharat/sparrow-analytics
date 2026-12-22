@@ -345,6 +345,144 @@ def fetch_nifty_snapshot() -> dict[str, Any]:
     return {"close": None, "chg_pct": None, "ret_20d_pct": 0.0}
 
 
+def enrich_with_upstox(
+    symbols: list[str],
+    isin_map: dict[str, str],
+    token: str,
+    nifty_ret20: float,
+) -> dict[str, dict[str, Any]]:
+    """Fetch 1Y daily OHLCV via Upstox V3 Historical Candle + Key Ratios/Shareholding/Income via V2 Fundamentals API."""
+    hdrs = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+    to_dt = datetime.now(IST).strftime("%Y-%m-%d")
+    from_dt = (datetime.now(IST) - timedelta(days=390)).strftime("%Y-%m-%d")
+    out: dict[str, dict[str, Any]] = {}
+
+    for sym in symbols:
+        isin = isin_map.get(sym)
+        if not isin:
+            continue
+        ikey = f"NSE_EQ|{isin}"
+        try:
+            url = f"https://api.upstox.com/v3/historical-candle/{requests.utils.quote(ikey, safe='')}/days/1/{to_dt}/{from_dt}"
+            r = requests.get(url, headers=hdrs, timeout=15)
+            if r.status_code != 200:
+                continue
+            candles = (r.json().get("data") or {}).get("candles") or []
+            if len(candles) < 30:
+                continue
+            # Upstox returns newest-first: [ts, open, high, low, close, volume, oi]
+            candles.sort(key=lambda x: x[0])
+            df = pd.DataFrame(candles, columns=["ts", "Open", "High", "Low", "Close", "Volume", "OI"][:len(candles[0])])
+            for c_col in ("Open", "High", "Low", "Close", "Volume"):
+                df[c_col] = pd.to_numeric(df[c_col], errors="coerce")
+            df = df.dropna(subset=["Close", "High", "Low", "Volume"])
+            if len(df) < 25:
+                continue
+
+            close = df["Close"]
+            vol = df["Volume"]
+            last_c = float(close.iloc[-1])
+            ema10 = float(close.ewm(span=10, adjust=False).mean().iloc[-1])
+            ema20 = float(close.ewm(span=20, adjust=False).mean().iloc[-1])
+            ema30 = float(close.ewm(span=30, adjust=False).mean().iloc[-1])
+            ema50 = float(close.ewm(span=50, adjust=False).mean().iloc[-1])
+            ema100 = float(close.ewm(span=100, adjust=False).mean().iloc[-1]) if len(df) >= 60 else ema50
+            ema200 = float(close.ewm(span=200, adjust=False).mean().iloc[-1]) if len(df) >= 150 else ema50
+            rsi14 = compute_rsi(close, 14)
+            macd_bull = compute_macd_bullish(close)
+            adx14 = compute_adx(df, 14)
+            st_bull = compute_supertrend_bullish(df, 10, 3.0)
+            prev_high = float(df["High"].iloc[-2]) if len(df) >= 2 else last_c
+            prev_low = float(df["Low"].iloc[-2]) if len(df) >= 2 else last_c
+            last_low = float(df["Low"].iloc[-1])
+            high_20d = float(df["High"].iloc[-21:-1].max()) if len(df) >= 22 else prev_high
+
+            tmr_cpr = compute_cpr(float(df["High"].iloc[-1]), float(df["Low"].iloc[-1]), last_c)
+            tdy_cpr = compute_cpr(float(df["High"].iloc[-2]), float(df["Low"].iloc[-2]), float(close.iloc[-2]))
+            ret20 = round(((last_c - float(close.iloc[-21])) / max(float(close.iloc[-21]), 0.01)) * 100.0, 2)
+            avg_vol20 = float(vol.iloc[-21:-1].mean()) if len(df) >= 22 else float(vol.mean())
+            vol_ratio = round(float(vol.iloc[-1]) / max(avg_vol20, 1.0), 2)
+            high_52w = float(df["High"].max())
+            tr = pd.concat([
+                df["High"] - df["Low"],
+                (df["High"] - close.shift(1)).abs(),
+                (df["Low"] - close.shift(1)).abs(),
+            ], axis=1).max(axis=1)
+            atr14 = float(tr.tail(14).mean())
+
+            rec: dict[str, Any] = {
+                "yf_close": round(last_c, 2),
+                "above_ema10": last_c > ema10,
+                "above_ema20": last_c > ema20,
+                "above_ema30": last_c > ema30,
+                "above_ema50": last_c > ema50,
+                "above_ema100": last_c > ema100,
+                "above_ema200": last_c > ema200,
+                "golden_cross": ema50 > ema200,
+                "ema_stack_count": sum([last_c > ema10, last_c > ema20, last_c > ema30, last_c > ema50, last_c > ema100, last_c > ema200]),
+                "close_gt_pdh": last_c > prev_high,
+                "brk_20d": last_c >= high_20d * 0.995,
+                "pb_ema20": abs(last_c - ema20) / max(ema20, 0.01) <= 0.025 and last_c >= ema20,
+                "liq_sweep_reclaim": (last_low < prev_low) and (last_c > prev_low),
+                "rsi14": rsi14,
+                "macd_bull": macd_bull,
+                "adx14": adx14,
+                "st_bull": st_bull,
+                "cpr": tmr_cpr,
+                "cpr_narrow": tmr_cpr["width_pct"] <= 0.55,
+                "cpr_ascending": tmr_cpr["pivot"] > tdy_cpr["pivot"],
+                "above_tdy_cpr": last_c > tdy_cpr["tc"],
+                "rs_vs_nifty": round(ret20 - nifty_ret20, 1),
+                "vol_ratio": vol_ratio,
+                "high_52w": round(high_52w, 2),
+                "dist_52w_pct": round(((high_52w - last_c) / max(high_52w, 1.0)) * 100.0, 2),
+                "atr14": round(atr14, 2),
+                "data_source": "Upstox V3 + Fundamentals",
+                "sector": "Equity",
+            }
+
+            # Upstox V2 Fundamentals: Key Ratios (P/E, P/B, ROA, ROE, ROCE, EV/EBITDA)
+            try:
+                kr = requests.get(f"https://api.upstox.com/v2/fundamentals/{isin}/key-ratios", headers=hdrs, timeout=10)
+                if kr.status_code == 200:
+                    for item in (kr.json().get("data") or []):
+                        nm = str(item.get("name") or "").upper()
+                        raw_v = str(item.get("company_value") or "").replace("%", "").replace(",", "").strip()
+                        try:
+                            val = float(raw_v)
+                        except ValueError:
+                            continue
+                        if nm == "P/E": rec["pe"] = round(val, 1)
+                        elif nm == "ROE": rec["roe_pct"] = round(val, 1)
+                        elif nm == "ROCE": rec["roce_pct"] = round(val, 1)
+            except Exception:
+                pass
+
+            # Upstox V2 Fundamentals: Shareholdings (Promoters %, FII %, DII %)
+            try:
+                sh = requests.get(f"https://api.upstox.com/v2/fundamentals/{isin}/share-holdings", headers=hdrs, timeout=10)
+                if sh.status_code == 200:
+                    sdata = sh.json().get("data")
+                    if isinstance(sdata, list) and sdata:
+                        for row_s in sdata:
+                            cat = str(row_s.get("category") or row_s.get("holder_type") or "").lower()
+                            if "promoter" in cat:
+                                vals = row_s.get("values") or row_s.get("holdings") or []
+                                if isinstance(vals, list) and vals:
+                                    rec["promoter_pct"] = str(vals[0])
+                                break
+            except Exception:
+                pass
+
+            out[sym] = rec
+            time.sleep(0.05)  # stay comfortably under Upstox 50 req/s limit
+        except Exception:
+            continue
+
+    print(f"[OK] Upstox V3 + Fundamentals enriched {len(out)}/{len(symbols)} symbols")
+    return out
+
+
 def enrich_with_yfinance(symbols: list[str], nifty_ret20: float) -> dict[str, dict[str, Any]]:
     if not symbols:
         return {}
@@ -542,6 +680,8 @@ def build_radar_record(
         score += 5
     if (tech.get("roe_pct") or 0) >= 15:
         score += 4
+    if (tech.get("roce_pct") or 0) >= 15:
+        score += 4
     if (tech.get("rev_growth_pct") or 0) >= 10 and (tech.get("earn_growth_pct") or 0) >= 10:
         score += 4
     sec_low = str(tech.get("sector", "")).lower()
@@ -595,6 +735,8 @@ def build_radar_record(
         fin_bits.append(f"OPM {tech['op_margin_pct']:.0f}%")
     if tech.get("roe_pct") is not None:
         fin_bits.append(f"ROE {tech['roe_pct']:.0f}%")
+    if tech.get("roce_pct") is not None:
+        fin_bits.append(f"ROCE {tech['roce_pct']:.0f}%")
     if tech.get("debt_to_eq") is not None:
         fin_bits.append(f"D/E {tech['debt_to_eq']}")
 
@@ -799,7 +941,17 @@ def run_eod_scan(out_path: str) -> None:
 
     all_short_syms = list(dict.fromkeys(list(fno_shortlist["SYMBOL"]) + list(swing_shortlist["SYMBOL"])))
     print(f"[INFO] Enriching {len(all_short_syms)} shortlisted stocks (from {len(bhav)} total NSE EQ stocks)...")
-    tech_map = enrich_with_yfinance(all_short_syms, nifty.get("ret_20d_pct", 0.0))
+    upstox_tok = (os.environ.get("UPSTOX_ACCESS_TOKEN") or "").strip()
+    if upstox_tok:
+        print("[INFO] UPSTOX_ACCESS_TOKEN detected — using Upstox V3 Historical Candles + V2 Company Fundamentals API!")
+        tech_map = enrich_with_upstox(all_short_syms, isin_map, upstox_tok, nifty.get("ret_20d_pct", 0.0))
+        if len(tech_map) < max(5, len(all_short_syms) // 4):
+            print("[WARN] Upstox returned few records — supplementing missing symbols from yfinance.")
+            yf_fill = enrich_with_yfinance([s for s in all_short_syms if s not in tech_map], nifty.get("ret_20d_pct", 0.0))
+            tech_map.update(yf_fill)
+    else:
+        print("[INFO] UPSTOX_ACCESS_TOKEN not set — using yfinance fallback for 1Y OHLCV & fundamentals.")
+        tech_map = enrich_with_yfinance(all_short_syms, nifty.get("ret_20d_pct", 0.0))
 
     def passes_strict(t: dict[str, Any]) -> bool:
         return bool(
