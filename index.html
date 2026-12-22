@@ -5826,7 +5826,49 @@
                 <td style="padding:5px 6px;text-align:right;color:#c9a15a;">${cv > 0 ? (pv / cv).toFixed(2) : "—"}</td>
               </tr>`;
             }).join("");
-            const vLog = window.__sparrowVol15mHtml || "";
+            let vLog = window.__sparrowVol15mHtml || "";
+            if (!vLog) {
+              const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+              const bars5 = (_owt && Array.isArray(_owt.candles5m)) ? _owt.candles5m : [];
+              const bm = new Map();
+              bars5.forEach((b) => {
+                const ts = String(b[0] || ""), m = ts.match(/T(\d{2}):(\d{2})/), day = ts.slice(0, 10);
+                if (!day || !m) return;
+                const hm = Number(m[1]) * 60 + Number(m[2]);
+                if (hm < 555 || hm > 930) return;
+                const bk = Math.floor(hm / 15) * 15;
+                const hh = String(Math.floor(bk / 60)).padStart(2, "0"), mm = String(bk % 60).padStart(2, "0");
+                const key = `${day} ${hh}:${mm}`;
+                const v = Number(b[5] || 0), c = Number(b[4] || 0), o = Number(b[1] || 0);
+                if (!bm.has(key)) bm.set(key, { slot: `${hh}:${mm}`, day, vol: v, o, c });
+                else { const x = bm.get(key); x.vol += v; x.c = c; }
+              });
+              const arr = [...bm.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+              const latestDay = arr.length ? arr[arr.length - 1].day : "";
+              const dayArr = arr.filter((x) => x.day === latestDay);
+              if (dayArr.length) {
+                const rowsH = dayArr.slice().reverse().map((x, idx, rev) => {
+                  const prev = rev[idx + 1];
+                  const pct = (prev && prev.vol > 0) ? (((x.vol - prev.vol) / prev.vol) * 100) : 0;
+                  const dir = x.c >= x.o ? "BULL" : "BEAR";
+                  const dCol = x.c >= x.o ? "#3fa88a" : "#e05252";
+                  return `<tr style="border-bottom:1px solid #232933;">
+                    <td style="padding:3px 4px;text-align:left;font-weight:700;color:#e7e2d8;">${x.slot}</td>
+                    <td style="padding:3px 4px;text-align:right;color:#d6d0c4;">${x.vol > 0 ? fmt(x.vol) : "—"}</td>
+                    <td style="padding:3px 4px;text-align:right;font-weight:700;color:${pct >= 0 ? "#6fd1b4" : "#f28a8a"};">${prev && prev.vol > 0 ? `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%` : "—"}</td>
+                    <td style="padding:3px 4px;text-align:right;color:${dCol};font-weight:700;">${dir}</td>
+                  </tr>`;
+                }).join("");
+                const hasVol = dayArr.some((x) => x.vol > 0);
+                vLog = hasVol
+                  ? `<div style="margin-top:10px;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Volume Δ% Log (${latestDay} · 9:15–3:30 IST)</div>
+                     <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px;">
+                       <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">Vol</th><th style="text-align:right;padding:3px 4px;">Vol Δ%</th><th style="text-align:right;padding:3px 4px;">Bar</th></tr></thead>
+                       <tbody>${rowsH}</tbody>
+                     </table>`
+                  : `<div style="margin-top:10px;font-size:10px;color:#8a8377;">Note: Index spot candles have 0 volume; 15-min Option Chain CE+PE Vol Δ% logs automatically as you poll during 9:15–3:30 IST.</div>`;
+              }
+            }
             return `<div style="margin-bottom:8px;padding:7px 10px;background:#161a20;border:1px solid #2b313b;border-radius:6px;">
               3-Strike Vol — CE: <b>${fmt(s && s.win3CallVol)}</b> · PE: <b>${fmt(s && s.win3PutVol)}</b><br>
               <span style="color:${s && s.liqColor ? s.liqColor : "#8a8377"};">${s && s.liqText ? s.liqText : "Active liquidity"}</span>
@@ -5891,6 +5933,19 @@
                 <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Period</th><th style="text-align:right;padding:4px 6px;">5m EMA</th><th style="text-align:right;padding:4px 6px;">15m EMA</th></tr></thead>
                 <tbody>${trs}</tbody>
               </table>`;
+          }
+          if (targetId === "modal-straddle-dir") {
+            const sd = window.__sparrowStrdDir || null;
+            if (!sd) return '<div style="color:#8a8377;">Waiting for ATM Straddle quotes. Tap Fetch Live.</div>';
+            return `<div class="mono" style="background:#161a20;border:1px solid ${sd.col}88;border-radius:8px;padding:12px;">
+              <div style="font-size:13.5px;font-weight:700;color:${sd.col};margin-bottom:6px;">${sd.lbl}</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;margin-bottom:8px;">
+                <div>ATM Strike: <b>${sd.atm}</b></div><div>Straddle: <b>₹${sd.strd.toFixed(1)}</b></div>
+                <div>Session Δ: <b style="color:${sd.dStrd >= 0 ? "#f2c464" : "#6fd1b4"};">${sd.dStrd >= 0 ? "+" : ""}${sd.dStrd.toFixed(1)} (${sd.dPct >= 0 ? "+" : ""}${sd.dPct.toFixed(1)}%)</b></div>
+                <div>Spot Δ: <b>${sd.dSpot >= 0 ? "+" : ""}${sd.dSpot.toFixed(0)} pts</b></div>
+              </div>
+              <div style="font-size:11.5px;color:#e7e2d8;line-height:1.5;border-top:1px dashed #2b313b;padding-top:8px;">${sd.sig}</div>
+            </div>`;
           }
           if (targetId === "modal-sweep") {
             const sw = window.__sparrowSweep || null;
@@ -6403,6 +6458,49 @@
                 }
                 window.__sparrowSweep = { lbl, col, detail };
                 return row("15i. Liquidity Sweep", `<b style="color:${col};">${lbl}</b>`, `Prev ${swingLo.toFixed(0)}–${swingHi.toFixed(0)}`, "modal-sweep");
+              })(),
+              (() => {
+                const rows = (s && Array.isArray(s.nearAtmRows)) ? s.nearAtmRows : [];
+                const atmRow = rows.find((r) => s && r.strike === s.atmStrike);
+                const strd = (atmRow && atmRow.callLtp != null && atmRow.putLtp != null)
+                  ? (Number(atmRow.callLtp) + Number(atmRow.putLtp))
+                  : ((s && s.straddle != null) ? Number(s.straddle) : null);
+                const spot = (s && s.spotNum != null) ? Number(s.spotNum) : null;
+                if (strd == null || !Number.isFinite(strd) || spot == null) {
+                  return row("15j. ATM Straddle Direction", `<span style="color:#8a8377;">—</span>`, "Loading ATM straddle", "modal-straddle-dir");
+                }
+                const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+                const ymd = ist.toISOString().slice(0, 10);
+                const sk = `sparrow-strd-base-${ymd}-${(s.symbolLabel || "NIFTY").replace(/[^A-Z0-9]/gi, "").toUpperCase()}`;
+                let base = null;
+                try { base = JSON.parse(localStorage.getItem(sk) || "null"); } catch (_e) {}
+                if (!base || !base.strd) {
+                  base = { strd, spot };
+                  try { localStorage.setItem(sk, JSON.stringify(base)); } catch (_e) {}
+                }
+                const dStrd = strd - Number(base.strd);
+                const dPct = (dStrd / Math.max(Number(base.strd), 0.1)) * 100;
+                const dSpot = spot - Number(base.spot);
+                let lbl = "RANGE / THETA DECAY", col = "#c9a15a",
+                    sig = "Straddle melting while Spot stays tight — option sellers controlling the range. Favor mean-reversion.";
+                if (dPct >= 3 && dSpot <= -15) {
+                  lbl = "VOL EXPANSION · BEARISH ▼"; col = "#e05252";
+                  sig = "Rising straddle + falling Spot indicates fear/panic buying and downside momentum expansion.";
+                } else if (dPct >= 3 && dSpot >= 15) {
+                  lbl = "VOL EXPANSION · BULLISH ▲"; col = "#3fa88a";
+                  sig = "Rising straddle + rising Spot signals breakout/short-covering expansion with strong momentum.";
+                } else if (dPct <= -3 && dSpot >= 15) {
+                  lbl = "MELTING STRADDLE · BULLISH"; col = "#6fd1b4";
+                  sig = "Falling straddle while Spot climbs means confident put writing and steady bullish drift.";
+                } else if (dPct <= -3 && dSpot <= -15) {
+                  lbl = "MELTING STRADDLE · MILD BEAR"; col = "#f28a8a";
+                  sig = "Slow drift lower without IV spike — controlled selling rather than panic breakdown.";
+                } else if (dPct >= 5) {
+                  lbl = "VOLATILITY SPIKE · WATCH"; col = "#f2c464";
+                  sig = "Sharp straddle expansion before directional break — expect a strong breakout soon.";
+                }
+                window.__sparrowStrdDir = { atm: s.atmStrike || "—", strd, dStrd, dPct, dSpot, lbl, col, sig };
+                return row("15j. ATM Straddle Direction", `<b style="color:${col};">${lbl}</b>`, `₹${strd.toFixed(1)} (${dPct >= 0 ? "+" : ""}${dPct.toFixed(1)}%) · Spot ${dSpot >= 0 ? "+" : ""}${dSpot.toFixed(0)}`, "modal-straddle-dir");
               })(),
             ];
           })(),
