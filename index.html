@@ -321,7 +321,7 @@
               <thead>
                 <tr style="background:#161a20;color:#c9a15a;text-align:left;border-bottom:1px solid #2b313b;">
                   <th style="padding:6px 8px;">Stock</th>
-                  <th style="padding:6px 8px;">21 Dec Close</th>
+                  <th id="radar-fno-close-th" style="padding:6px 8px;">Live LTP / Close</th>
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / Q2)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
@@ -390,7 +390,7 @@
               <thead>
                 <tr style="background:#161a20;color:#c9a15a;text-align:left;border-bottom:1px solid #2b313b;">
                   <th style="padding:6px 8px;">Stock</th>
-                  <th style="padding:6px 8px;">21 Dec Close</th>
+                  <th id="radar-swing-close-th" style="padding:6px 8px;">Live LTP / Close</th>
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / EPS)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
@@ -4629,7 +4629,11 @@
         const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
         if (!fnoList.length && !swList.length) return;
         if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
-        if (el("radar-meta-pill")) {
+        const shortScanDt = String(data.scan_date || "").replace(/^[A-Za-z]+,\s*/, "").replace(/\s+\d{4}$/, "");
+          const thLabel = shortScanDt ? `Live LTP / ${shortScanDt} Close` : "Live LTP / Close";
+          if (el("radar-fno-close-th")) el("radar-fno-close-th").textContent = thLabel;
+          if (el("radar-swing-close-th")) el("radar-swing-close-th").textContent = thLabel;
+          if (el("radar-meta-pill")) {
           const liveTs = data.live_updated_at_ist ? ` · Live ${data.live_updated_at_ist}` : "";
           el("radar-meta-pill").textContent = `Scanned ${data.universe_scanned || "?"} NSE + ${data.fno_universe || "?"} F&O${liveTs}`;
         }
