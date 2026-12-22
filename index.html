@@ -286,6 +286,7 @@
           </tbody>
         </table>
       </div>
+        <div id="oi-15m-log-wrap" style="margin-top:8px;"></div>
     </div>
 
     <!-- Bullish F&O & Swing Watchlist (EOD Mon, 21 Dec 2026 -> Tue, 22 Dec 2026) -->
@@ -3837,6 +3838,8 @@
           liqColor,
           win3CallVol,
           win3PutVol,
+          win3CallOI,
+          win3PutOI,
           win3CallChg: winCallChg,
           win3PutChg: winPutChg,
           win3Strikes: win3.map((r) => r.strike),
@@ -5804,15 +5807,21 @@
           }
         } catch (_e) {}
 
+        const _ceBase3 = s ? Math.max((s.win3CallOI || 0) - (s.win3CallChg || 0), 1) : 1;
+        const _peBase3 = s ? Math.max((s.win3PutOI || 0) - (s.win3PutChg || 0), 1) : 1;
+        const _ceUnwPct = s && s.callUnwindTotal < 0 ? ((s.callUnwindTotal / _ceBase3) * 100).toFixed(1) : "0.0";
+        const _peUnwPct = s && s.putUnwindTotal < 0 ? ((s.putUnwindTotal / _peBase3) * 100).toFixed(1) : "0.0";
         const unHtml = s
-          ? `CE <b style="color:${s.callUnwindTotal < 0 ? "#3fa88a" : "#8a8377"};">${s.callUnwindTotal < 0 ? fmtN(s.callUnwindTotal) : "0"}</b> · PE <b style="color:${s.putUnwindTotal < 0 ? "#e05252" : "#8a8377"};">${s.putUnwindTotal < 0 ? fmtN(s.putUnwindTotal) : "0"}</b>`
+          ? `CE <b style="color:${s.callUnwindTotal < 0 ? "#3fa88a" : "#8a8377"};">${s.callUnwindTotal < 0 ? fmtN(s.callUnwindTotal) + " (" + _ceUnwPct + "%)" : "0 (0%)"}</b> · PE <b style="color:${s.putUnwindTotal < 0 ? "#e05252" : "#8a8377"};">${s.putUnwindTotal < 0 ? fmtN(s.putUnwindTotal) + " (" + _peUnwPct + "%)" : "0 (0%)"}</b>`
           : `<span style="color:#8a8377;">—</span>`;
         const unSub = s && (s.callUnwindStrikes?.length || s.putUnwindStrikes?.length)
           ? [s.callUnwindStrikes?.[0] ? `CE ${s.callUnwindStrikes[0]}` : "", s.putUnwindStrikes?.[0] ? `PE ${s.putUnwindStrikes[0]}` : ""].filter(Boolean).join(" · ")
           : "";
 
+        const _ceAddPct = s && s.callAddTotal > 0 ? ((s.callAddTotal / _ceBase3) * 100).toFixed(1) : "0.0";
+        const _peAddPct = s && s.putAddTotal > 0 ? ((s.putAddTotal / _peBase3) * 100).toFixed(1) : "0.0";
         const addHtml = s
-          ? `CE <b style="color:#e05252;">+${fmtN(s.callAddTotal)}</b> · PE <b style="color:#3fa88a;">+${fmtN(s.putAddTotal)}</b>`
+          ? `CE <b style="color:#e05252;">+${fmtN(s.callAddTotal)} (+${_ceAddPct}%)</b> · PE <b style="color:#3fa88a;">+${fmtN(s.putAddTotal)} (+${_peAddPct}%)</b>`
           : `<span style="color:#8a8377;">—</span>`;
 
         const ivHtml = s && (s.callIV != null || s.putIV != null || s.atmIV != null)
@@ -5950,8 +5959,10 @@
               if (isTrendBull) { conc = "CALL SUPPLY (CONFLICT / DIP)"; cCol = "#f2c464"; }
               else { conc = "CALL WRITING · BEARISH"; cCol = "#e05252"; }
             }
+            const _ceChgPct = (cc3 / _ceBase3) * 100;
+            const _peChgPct = (pc3 / _peBase3) * 100;
             const cpChgHtml = s && (cc3 !== 0 || pc3 !== 0)
-              ? `CE <b style="color:${cc3 <= 0 ? "#3fa88a" : "#e05252"};">${cc3 >= 0 ? "+" : ""}${fmtN(cc3)}</b> · PE <b style="color:${pc3 >= 0 ? "#3fa88a" : "#e05252"};">${pc3 >= 0 ? "+" : ""}${fmtN(pc3)}</b>`
+              ? `CE <b style="color:${cc3 <= 0 ? "#3fa88a" : "#e05252"};">${cc3 >= 0 ? "+" : ""}${fmtN(cc3)} (${_ceChgPct >= 0 ? "+" : ""}${_ceChgPct.toFixed(1)}%)</b> · PE <b style="color:${pc3 >= 0 ? "#3fa88a" : "#e05252"};">${pc3 >= 0 ? "+" : ""}${fmtN(pc3)} (${_peChgPct >= 0 ? "+" : ""}${_peChgPct.toFixed(1)}%)</b>`
               : `<span style="color:#8a8377;">—</span>`;
             const winTag = s && s.oiChgModeLabel ? (s.oiChgUsingFallback ? "Day Δ · building 15m" : `${s.selectedOiInterval || "15"}m Δ`) : "15m Δ";
             const cpChgSub = s ? `<b style="color:${cCol};">${conc}</b> · ${winTag} · Net PE−CE: <b>${net3 >= 0 ? "+" : ""}${fmtN(net3)}</b> (3 ATM: ${(s.win3Strikes || []).join(", ")})` : "";
@@ -6092,6 +6103,81 @@
             ];
           })(),
         ].join("");
+
+        // ---- 15-Min Intraday Call/Put OI Flow Log (09:15 – 15:30 IST) ----
+        try {
+          const logWrap = document.getElementById("oi-15m-log-wrap");
+          if (logWrap && s && s.spotNum != null) {
+            const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+            const ymd = ist.toISOString().slice(0, 10);
+            const hh = ist.getUTCHours(), mm = ist.getUTCMinutes();
+            const mins = hh * 60 + mm;
+            const symKey = (s.symbolLabel || "NIFTY").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+            const lsKey = `sparrow-oi-15m-log-${ymd}-${symKey}`;
+            let slots = {};
+            try { slots = JSON.parse(localStorage.getItem(lsKey) || "{}"); } catch (_e) { slots = {}; }
+            if (mins >= 555 && mins <= 935) {
+              const bucketMins = Math.floor(mins / 15) * 15;
+              const bH = String(Math.floor(bucketMins / 60)).padStart(2, "0");
+              const bM = String(bucketMins % 60).padStart(2, "0");
+              const slotLbl = `${bH}:${bM}`;
+              const ceB = Math.max((s.win3CallOI || 0) - (s.win3CallChg || 0), 1);
+              const peB = Math.max((s.win3PutOI || 0) - (s.win3PutChg || 0), 1);
+              const ceAddP = Number((((s.callAddTotal || 0) / ceB) * 100).toFixed(1));
+              const peAddP = Number((((s.putAddTotal || 0) / peB) * 100).toFixed(1));
+              const ceUnwP = Number((((s.callUnwindTotal || 0) / ceB) * 100).toFixed(1));
+              const peUnwP = Number((((s.putUnwindTotal || 0) / peB) * 100).toFixed(1));
+              const ceNetP = Number((((s.win3CallChg || 0) / ceB) * 100).toFixed(1));
+              const peNetP = Number((((s.win3PutChg || 0) / peB) * 100).toFixed(1));
+              let trend = "MIXED", tCol = "#c9a15a";
+              if ((s.win3PutChg || 0) > 0 && (s.win3CallChg || 0) < 0) { trend = "SHORT COV"; tCol = "#3fa88a"; }
+              else if ((s.win3CallChg || 0) > 0 && (s.win3PutChg || 0) < 0) { trend = "LONG UNW"; tCol = "#e05252"; }
+              else if (peNetP - ceNetP >= 3) { trend = "BULL"; tCol = "#3fa88a"; }
+              else if (ceNetP - peNetP >= 3) { trend = "BEAR"; tCol = "#e05252"; }
+              slots[slotLbl] = {
+                slot: slotLbl,
+                spot: Math.round(Number(s.spotNum)),
+                ceAdd: s.callAddTotal || 0,
+                peAdd: s.putAddTotal || 0,
+                ceUnw: s.callUnwindTotal || 0,
+                peUnw: s.putUnwindTotal || 0,
+                ceAddP, peAddP, ceUnwP, peUnwP, ceNetP, peNetP, trend, tCol,
+              };
+              try { localStorage.setItem(lsKey, JSON.stringify(slots)); } catch (_e) {}
+            }
+            const list = Object.values(slots).sort((a, b) => (a.slot < b.slot ? 1 : -1));
+            if (list.length) {
+              const rowsHtml = list.map((x) =>
+                `<tr style="border-bottom:1px solid #232933;">
+                  <td style="padding:4px 5px;color:#e7e2d8;font-weight:700;">${x.slot}</td>
+                  <td style="padding:4px 5px;color:#b8b2a6;">${x.spot}</td>
+                  <td style="padding:4px 5px;color:#e05252;">+${fmtN(x.ceAdd)} <span style="font-size:9px;">(+${x.ceAddP}%)</span></td>
+                  <td style="padding:4px 5px;color:#3fa88a;">+${fmtN(x.peAdd)} <span style="font-size:9px;">(+${x.peAddP}%)</span></td>
+                  <td style="padding:4px 5px;color:#6fd1b4;">${x.ceUnw < 0 ? `${fmtN(x.ceUnw)} <span style="font-size:9px;">(${x.ceUnwP}%)</span>` : "0"}</td>
+                  <td style="padding:4px 5px;color:#f28a8a;">${x.peUnw < 0 ? `${fmtN(x.peUnw)} <span style="font-size:9px;">(${x.peUnwP}%)</span>` : "0"}</td>
+                  <td style="padding:4px 5px;color:${x.tCol};font-weight:700;">${x.trend}</td>
+                </tr>`
+              ).join("");
+              logWrap.innerHTML = `<details open style="background:#14181e;border:1px solid #2b313b;border-radius:8px;padding:6px 8px;">
+                <summary class="mono" style="cursor:pointer;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put OI % Log (9:15–3:30 IST · ${list.length} slots · 3 Nearest Strikes)</summary>
+                <div style="overflow-x:auto;margin-top:6px;">
+                  <table class="mono" style="width:100%;border-collapse:collapse;font-size:9.8px;min-width:520px;text-align:right;">
+                    <thead><tr style="color:#8a8377;border-bottom:1px solid #2b313b;">
+                      <th style="padding:4px 5px;text-align:left;">Time</th>
+                      <th style="padding:4px 5px;">Spot</th>
+                      <th style="padding:4px 5px;">CE Add (%)</th>
+                      <th style="padding:4px 5px;">PE Add (%)</th>
+                      <th style="padding:4px 5px;">CE Unw (%)</th>
+                      <th style="padding:4px 5px;">PE Unw (%)</th>
+                      <th style="padding:4px 5px;">Trend</th>
+                    </tr></thead>
+                    <tbody>${rowsHtml}</tbody>
+                  </table>
+                </div>
+              </details>`;
+            }
+          }
+        } catch (_e) {}
       };
 
       document.getElementById("snap-toggle-btn")?.addEventListener("click", () => {
