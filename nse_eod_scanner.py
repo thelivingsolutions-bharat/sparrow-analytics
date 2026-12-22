@@ -154,6 +154,32 @@ def fetch_fno_ban_list(sess: requests.Session, candidates: list[datetime]) -> li
     return []
 
 
+def fetch_isin_map(sess: requests.Session) -> dict[str, str]:
+    """Fetch official NSE SYMBOL -> ISIN mapping so frontend can query Upstox /market-quote/quotes directly."""
+    for base in ("https://nsearchives.nseindia.com", "https://archives.nseindia.com"):
+        url = f"{base}/content/equities/EQUITY_L.csv"
+        try:
+            r = sess.get(url, timeout=20)
+            if r.status_code == 200 and "ISIN" in r.text[:250].upper():
+                df = pd.read_csv(io.StringIO(r.text))
+                df.columns = [c.strip().upper() for c in df.columns]
+                sym_col = "SYMBOL" if "SYMBOL" in df.columns else None
+                isin_col = next((c for c in df.columns if "ISIN" in c), None)
+                if sym_col and isin_col:
+                    out: dict[str, str] = {}
+                    for _, row in df[[sym_col, isin_col]].dropna().iterrows():
+                        s = str(row[sym_col]).strip().upper()
+                        isin = str(row[isin_col]).strip().upper()
+                        if s and isin.startswith("INE"):
+                            out[s] = isin
+                    if len(out) > 200:
+                        print(f"[OK] Loaded NSE EQUITY_L ISIN map: {len(out)} symbols")
+                        return out
+        except Exception as e:
+            print(f"[WARN] ISIN map fetch failed ({url}): {e}")
+    return {}
+
+
 def fetch_fno_oi_map(sess: requests.Session, candidates: list[datetime]) -> tuple[set[str], dict[str, dict[str, float]]]:
     for dt in candidates:
         ymd = dt.strftime("%Y%m%d")
@@ -435,6 +461,7 @@ def build_radar_record(
     oi_info: dict[str, float] | None,
     anns: list[dict[str, str]],
     is_fno: bool,
+    isin: str | None = None,
 ) -> dict[str, Any]:
     sym = str(row["SYMBOL"])
     close = round(float(row["CLOSE_PRICE"]), 2)
@@ -532,6 +559,8 @@ def build_radar_record(
 
     return {
         "symbol": sym,
+        "isin": isin,
+        "instrument_key": f"NSE_EQ|{isin}" if isin else None,
         "sector": tech.get("sector", "Equity"),
         "close": close,
         "chg_pct": chg_pct,
@@ -660,6 +689,7 @@ def run_eod_scan(out_path: str) -> None:
 
     ban_list = fetch_fno_ban_list(sess, [scan_dt] + cand_dates)
     ban_set = set(ban_list)
+    isin_map = fetch_isin_map(sess)
     fno_set, oi_map = fetch_fno_oi_map(sess, [scan_dt] + cand_dates)
     ann_map = fetch_corporate_announcements(sess, scan_dt)
     nifty = fetch_nifty_snapshot()
@@ -669,42 +699,65 @@ def run_eod_scan(out_path: str) -> None:
     bhav["IS_FNO"] = bhav["SYMBOL"].isin(fno_set)
     bhav["HAS_CAT"] = bhav["SYMBOL"].isin(ann_map.keys())
 
-    # Anti-exhaustion filters: catch early accumulation & tight breakouts, NOT already-exhausted +10% spikes
+    # Strict anti-exhaustion + institutional accumulation filters
     fno_pool = bhav[
         bhav["IS_FNO"]
         & (~bhav["SYMBOL"].isin(ban_set))
         & (bhav["PCT_CHG"] >= 0.4)
-        & (bhav["PCT_CHG"] <= 4.0)
-        & (bhav["CLOSE_POS"] >= 0.60)
+        & (bhav["PCT_CHG"] <= 3.8)
+        & (bhav["CLOSE_POS"] >= 0.65)
         & (bhav["CLOSE_PRICE"] >= 50)
-        & (bhav["DELIV_PER"].fillna(35) >= 35)
+        & (bhav["DELIV_PER"].fillna(0) >= 38)
     ].copy()
     fno_pool["PRE_SCORE"] = (
-        fno_pool["DELIV_PER"].fillna(40) * 0.25
-        + (4.0 - (fno_pool["PCT_CHG"] - 1.6).abs()) * 2.0
+        fno_pool["DELIV_PER"].fillna(38) * 0.28
+        + (3.8 - (fno_pool["PCT_CHG"] - 1.5).abs()) * 2.0
         + fno_pool["HAS_CAT"].astype(int) * 4.0
     )
-    fno_shortlist = fno_pool.sort_values("PRE_SCORE", ascending=False).head(40)
+    fno_shortlist = fno_pool.sort_values("PRE_SCORE", ascending=False).head(45)
 
     swing_pool = bhav[
         (~bhav["IS_FNO"])
         & (bhav["PCT_CHG"] >= 0.5)
-        & (bhav["PCT_CHG"] <= 5.5)
-        & (bhav["CLOSE_POS"] >= 0.62)
+        & (bhav["PCT_CHG"] <= 5.0)
+        & (bhav["CLOSE_POS"] >= 0.65)
         & (bhav["CLOSE_PRICE"] >= 40)
-        & (bhav["TURNOVER_LACS"] >= 1000)
-        & (bhav["DELIV_PER"].fillna(40) >= 40)
+        & (bhav["TURNOVER_LACS"] >= 1200)
+        & (bhav["DELIV_PER"].fillna(0) >= 42)
     ].copy()
     swing_pool["PRE_SCORE"] = (
-        swing_pool["DELIV_PER"].fillna(40) * 0.30
-        + (5.5 - (swing_pool["PCT_CHG"] - 2.2).abs()) * 1.8
+        swing_pool["DELIV_PER"].fillna(42) * 0.32
+        + (5.0 - (swing_pool["PCT_CHG"] - 2.0).abs()) * 1.8
         + swing_pool["HAS_CAT"].astype(int) * 5.0
     )
-    swing_shortlist = swing_pool.sort_values("PRE_SCORE", ascending=False).head(50)
+    swing_shortlist = swing_pool.sort_values("PRE_SCORE", ascending=False).head(55)
 
     all_short_syms = list(dict.fromkeys(list(fno_shortlist["SYMBOL"]) + list(swing_shortlist["SYMBOL"])))
     print(f"[INFO] Enriching {len(all_short_syms)} shortlisted stocks (from {len(bhav)} total NSE EQ stocks)...")
     tech_map = enrich_with_yfinance(all_short_syms, nifty.get("ret_20d_pct", 0.0))
+
+    def passes_stage2(t: dict[str, Any]) -> bool:
+        return bool(
+            t.get("above_ema20")
+            and t.get("above_ema50")
+            and t.get("st_bull")
+            and t.get("macd_bull")
+            and t.get("adx14", 0) >= 18.0
+            and 50.0 <= t.get("rsi14", 50.0) <= 68.0
+            and t.get("vol_ratio", 0) >= 1.2
+            and t.get("rs_vs_nifty", -99.0) > 0.0
+        )
+
+    nf_chg = nifty.get("chg_pct") if nifty.get("chg_pct") is not None else 0.0
+    nf_ret20 = nifty.get("ret_20d_pct") if nifty.get("ret_20d_pct") is not None else 0.0
+    bearish_regime = (nf_chg <= -0.5) or (nf_ret20 <= -2.0)
+    min_score = 60 if bearish_regime else 48
+    max_per_bucket = 5 if bearish_regime else 8
+    regime_warning = (
+        f"Bearish NIFTY regime ({nf_chg:+.2f}% 1D / {nf_ret20:+.1f}% 20D) — strict cap active (Score >= {min_score}, max {max_per_bucket}/bucket). Favor 15m ORB confirmation & smaller size."
+        if bearish_regime
+        else None
+    )
 
     fno_records = []
     for _, row in fno_shortlist.iterrows():
@@ -712,9 +765,11 @@ def run_eod_scan(out_path: str) -> None:
         if sym not in tech_map:
             continue
         t = tech_map[sym]
-        if not (t["above_ema20"] and t["above_ema50"] and t["st_bull"] and 48 <= t.get("rsi14", 50) <= 68 and t.get("vol_ratio", 0) >= 1.15):
+        if not passes_stage2(t):
             continue
-        fno_records.append(build_radar_record(row, t, oi_map.get(sym), ann_map.get(sym, []), is_fno=True))
+        rec = build_radar_record(row, t, oi_map.get(sym), ann_map.get(sym, []), is_fno=True, isin=isin_map.get(sym))
+        if rec["score"] >= min_score:
+            fno_records.append(rec)
 
     swing_records = []
     for _, row in swing_shortlist.iterrows():
@@ -722,9 +777,11 @@ def run_eod_scan(out_path: str) -> None:
         if sym not in tech_map:
             continue
         t = tech_map[sym]
-        if not (t["above_ema20"] and t["above_ema50"] and t["st_bull"] and 48 <= t.get("rsi14", 50) <= 68 and t.get("vol_ratio", 0) >= 1.15):
+        if not passes_stage2(t):
             continue
-        swing_records.append(build_radar_record(row, t, None, ann_map.get(sym, []), is_fno=False))
+        rec = build_radar_record(row, t, None, ann_map.get(sym, []), is_fno=False, isin=isin_map.get(sym))
+        if rec["score"] >= min_score:
+            swing_records.append(rec)
 
     fno_records.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
     swing_records.sort(key=lambda x: (x["score"], x["chg_pct"]), reverse=True)
@@ -739,8 +796,10 @@ def run_eod_scan(out_path: str) -> None:
         "fno_universe": int(len(fno_set)),
         "fno_ban_list": ban_list,
         "nifty": nifty,
-        "fno_bullish": fno_records[:10],
-        "swing_bullish": swing_records[:10],
+        "regime": "BEARISH" if bearish_regime else "CONSTRUCTIVE",
+        "regime_warning": regime_warning,
+        "fno_bullish": fno_records[:max_per_bucket],
+        "swing_bullish": swing_records[:max_per_bucket],
     }
 
     with open(out_path, "w", encoding="utf-8") as f:
