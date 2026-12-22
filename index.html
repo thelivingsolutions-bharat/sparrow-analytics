@@ -225,6 +225,8 @@
           <option value="NSE_INDEX|Nifty Bank">BANKNIFTY</option>
           <option value="NSE_INDEX|Nifty Fin Service">FINNIFTY</option>
           <option value="BSE_INDEX|SENSEX">SENSEX</option>
+          <option value="MCX_FO|CRUDEOIL">CRUDE OIL (MCX)</option>
+          <option value="MCX_FO|NATURALGAS">NATURAL GAS (MCX)</option>
         </select>
         <select id="upstox-expiry" class="inp mono" style="font-size:12.5px;min-width:145px;">
           <option value="auto">Nearest Expiry (auto)</option>
@@ -294,7 +296,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span id="radar-title-txt" style="font-size:13.5px;font-weight:700;color:#e7e2d8;">Bullish F&amp;O &amp; Swing Radar — Tue, 22 Dec 2026</span>
-          <span id="radar-meta-pill" class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#16241f;border:1px solid #3fa88a77;color:#6fd1b4;">EOD 21 Dec Close</span>
+          <span id="radar-meta-pill" class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#16241f;border:1px solid #3fa88a77;color:#6fd1b4;">EOD Ready</span>
           <span id="radar-ban-pill" class="mono" style="font-size:10px;padding:2px 8px;border-radius:999px;background:#261a1a;border:1px solid #d96b6b66;color:#e0a3a3;">F&amp;O Ban: SAIL, BANDHANBNK, AMBUJACEM, KAYNES, MANAPPURAM</span>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
@@ -321,7 +323,7 @@
               <thead>
                 <tr style="background:#161a20;color:#c9a15a;text-align:left;border-bottom:1px solid #2b313b;">
                   <th style="padding:6px 8px;">Stock</th>
-                  <th id="radar-fno-close-th" style="padding:6px 8px;">Live LTP / Close</th>
+                  <th id="radar-fno-close-th" style="padding:6px 8px;">LTP</th>
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / Q2)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
@@ -390,7 +392,7 @@
               <thead>
                 <tr style="background:#161a20;color:#c9a15a;text-align:left;border-bottom:1px solid #2b313b;">
                   <th style="padding:6px 8px;">Stock</th>
-                  <th id="radar-swing-close-th" style="padding:6px 8px;">Live LTP / Close</th>
+                  <th id="radar-swing-close-th" style="padding:6px 8px;">LTP</th>
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / EPS)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
@@ -4629,10 +4631,8 @@
         const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
         if (!fnoList.length && !swList.length) return;
         if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
-        const shortScanDt = String(data.scan_date || "").replace(/^[A-Za-z]+,\s*/, "").replace(/\s+\d{4}$/, "");
-          const thLabel = shortScanDt ? `Live LTP / ${shortScanDt} Close` : "Live LTP / Close";
-          if (el("radar-fno-close-th")) el("radar-fno-close-th").textContent = thLabel;
-          if (el("radar-swing-close-th")) el("radar-swing-close-th").textContent = thLabel;
+        if (el("radar-fno-close-th")) el("radar-fno-close-th").textContent = "LTP";
+          if (el("radar-swing-close-th")) el("radar-swing-close-th").textContent = "LTP";
           if (el("radar-meta-pill")) {
           const liveTs = data.live_updated_at_ist ? ` · Live ${data.live_updated_at_ist}` : "";
           el("radar-meta-pill").textContent = `Scanned ${data.universe_scanned || "?"} NSE + ${data.fno_universe || "?"} F&O${liveTs}`;
@@ -4763,7 +4763,7 @@
               || null;
             if (!q || q.last_price == null) return;
             const ltp = Number(q.last_price);
-            const prev = (q.ohlc && q.ohlc.close > 0) ? Number(q.ohlc.close) : Number(r.close || ltp);
+            const prev = (Number(r.close) > 0) ? Number(r.close) : ((q.net_change != null && ltp - Number(q.net_change) > 0) ? (ltp - Number(q.net_change)) : ((q.ohlc && q.ohlc.close > 0) ? Number(q.ohlc.close) : ltp));
             const dh = (q.ohlc && q.ohlc.high > 0) ? Number(q.ohlc.high) : ltp;
             r.live_ltp = Number(ltp.toFixed(2));
             r.live_chg_pct = Number((((ltp - prev) / Math.max(prev, 0.01)) * 100).toFixed(2));
@@ -5760,13 +5760,160 @@
           return;
         }
 
+        window.__sparrowBuildSnapModalHtml = function (targetId, titleText, s) {
+          const fmt = (n) => {
+            if (n == null || !Number.isFinite(Number(n))) return "—";
+            const v = Number(n), av = Math.abs(v);
+            if (av >= 1e7) return (v / 1e7).toFixed(2) + "Cr";
+            if (av >= 1e5) return (v / 1e5).toFixed(2) + "L";
+            if (av >= 1e3) return (v / 1e3).toFixed(1) + "K";
+            return v.toFixed(0);
+          };
+          const rows = (s && Array.isArray(s.nearAtmRows)) ? s.nearAtmRows : [];
+          if (targetId === "modal-unwind" || targetId === "modal-adding") {
+            const isUnw = targetId === "modal-unwind";
+            if (!rows.length) return '<div style="color:#8a8377;">No option chain rows loaded yet. Tap Fetch Live first.</div>';
+            const trs = rows.map((r) => {
+              const cc = Number(r.callChg || 0), pc = Number(r.putChg || 0);
+              const cb = Math.max(Number(r.callOI || 0) - cc, 1), pb = Math.max(Number(r.putOI || 0) - pc, 1);
+              const cShow = isUnw ? (cc < 0) : (cc > 0);
+              const pShow = isUnw ? (pc < 0) : (pc > 0);
+              if (!cShow && !pShow) return "";
+              const cPct = ((cc / cb) * 100).toFixed(1), pPct = ((pc / pb) * 100).toFixed(1);
+              const isAtm = s && s.atmStrike === r.strike;
+              return `<tr style="border-bottom:1px solid #262c36;${isAtm ? "background:#222833;" : ""}">
+                <td style="padding:5px 6px;font-weight:700;color:${isAtm ? "#f2c464" : "#e7e2d8"};">${r.strike}${isAtm ? " ★" : ""}</td>
+                <td style="padding:5px 6px;text-align:right;color:${cShow ? (isUnw ? "#6fd1b4" : "#e05252") : "#555"};">${cShow ? `${cc >= 0 ? "+" : ""}${fmt(cc)} (${cc >= 0 ? "+" : ""}${cPct}%)` : "—"}</td>
+                <td style="padding:5px 6px;text-align:right;color:${pShow ? (isUnw ? "#f28a8a" : "#3fa88a") : "#555"};">${pShow ? `${pc >= 0 ? "+" : ""}${fmt(pc)} (${pc >= 0 ? "+" : ""}${pPct}%)` : "—"}</td>
+              </tr>`;
+            }).filter(Boolean).join("");
+            return `<div style="margin-bottom:8px;color:#b8b2a6;font-size:11px;">${isUnw ? "Active Call/Put OI unwinding (negative Δ) across ATM strikes:" : "Fresh Call/Put OI buildup (positive Δ) across ATM strikes:"}</div>
+              <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;">
+                <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Strike</th><th style="text-align:right;padding:4px 6px;">Call OI Δ (%)</th><th style="text-align:right;padding:4px 6px;">Put OI Δ (%)</th></tr></thead>
+                <tbody>${trs || '<tr><td colspan="3" style="padding:8px;text-align:center;color:#8a8377;">No active changes in this window.</td></tr>'}</tbody>
+              </table>`;
+          }
+          if (targetId === "modal-iv") {
+            if (!rows.length) return '<div style="color:#8a8377;">No IV data yet. Tap Fetch Live.</div>';
+            const trs = rows.slice(0, 7).map((r) => {
+              const ci = r.callIV != null ? Number(r.callIV).toFixed(2) + "%" : "—";
+              const pi = r.putIV != null ? Number(r.putIV).toFixed(2) + "%" : "—";
+              const avg = (r.callIV != null && r.putIV != null) ? ((Number(r.callIV) + Number(r.putIV)) / 2).toFixed(2) + "%" : "—";
+              const isAtm = s && s.atmStrike === r.strike;
+              return `<tr style="border-bottom:1px solid #262c36;${isAtm ? "background:#222833;" : ""}">
+                <td style="padding:5px 6px;font-weight:700;color:${isAtm ? "#f2c464" : "#e7e2d8"};">${r.strike}${isAtm ? " ATM" : ""}</td>
+                <td style="padding:5px 6px;text-align:right;color:#e0a3a3;">${ci}</td>
+                <td style="padding:5px 6px;text-align:right;color:#6fd1b4;">${pi}</td>
+                <td style="padding:5px 6px;text-align:right;color:#c9a15a;">${avg}</td>
+              </tr>`;
+            }).join("");
+            const atmRow = rows.find((r) => s && r.strike === s.atmStrike);
+            const strd = (atmRow && atmRow.callLtp != null && atmRow.putLtp != null) ? (Number(atmRow.callLtp) + Number(atmRow.putLtp)).toFixed(1) : (s && s.straddle != null ? s.straddle : "—");
+            return `<div style="margin-bottom:8px;padding:7px 10px;background:#161a20;border:1px solid #2b313b;border-radius:6px;">ATM Straddle: <b style="color:#f2c464;">₹${strd}</b> · Avg ATM IV: <b>${s && s.atmAvgIV != null ? Number(s.atmAvgIV).toFixed(2) + "%" : "—"}</b></div>
+              <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;">
+                <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Strike</th><th style="text-align:right;padding:4px 6px;">CE IV</th><th style="text-align:right;padding:4px 6px;">PE IV</th><th style="text-align:right;padding:4px 6px;">Avg IV</th></tr></thead>
+                <tbody>${trs}</tbody>
+              </table>`;
+          }
+          if (targetId === "modal-volume") {
+            const trs = rows.map((r) => {
+              const cv = Number(r.callVol || 0), pv = Number(r.putVol || 0);
+              const isAtm = s && s.atmStrike === r.strike;
+              return `<tr style="border-bottom:1px solid #262c36;${isAtm ? "background:#222833;" : ""}">
+                <td style="padding:5px 6px;font-weight:700;color:${isAtm ? "#f2c464" : "#e7e2d8"};">${r.strike}${isAtm ? " ★" : ""}</td>
+                <td style="padding:5px 6px;text-align:right;color:#e0a3a3;">${fmt(cv)}</td>
+                <td style="padding:5px 6px;text-align:right;color:#6fd1b4;">${fmt(pv)}</td>
+                <td style="padding:5px 6px;text-align:right;color:#c9a15a;">${cv > 0 ? (pv / cv).toFixed(2) : "—"}</td>
+              </tr>`;
+            }).join("");
+            const vLog = window.__sparrowVol15mHtml || "";
+            return `<div style="margin-bottom:8px;padding:7px 10px;background:#161a20;border:1px solid #2b313b;border-radius:6px;">
+              3-Strike Vol — CE: <b>${fmt(s && s.win3CallVol)}</b> · PE: <b>${fmt(s && s.win3PutVol)}</b><br>
+              <span style="color:${s && s.liqColor ? s.liqColor : "#8a8377"};">${s && s.liqText ? s.liqText : "Active liquidity"}</span>
+            </div>
+            <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;">
+              <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Strike</th><th style="text-align:right;padding:4px 6px;">CE Vol</th><th style="text-align:right;padding:4px 6px;">PE Vol</th><th style="text-align:right;padding:4px 6px;">P/C Vol</th></tr></thead>
+              <tbody>${trs}</tbody>
+            </table>${vLog}`;
+          }
+          if (targetId === "modal-fib") {
+            if (!s || !s.fib) return '<div style="color:#8a8377;">No Fibonacci levels computed yet.</div>';
+            const sp = Number(s.spotNum || 0);
+            const fl = [
+              ["0.0% (High)", s.fib.high], ["23.6%", s.fib.l236], ["38.2%", s.fib.l382],
+              ["50.0%", s.fib.l500], ["61.8% ★", s.fib.l618], ["78.6%", s.fib.l786], ["100% (Low)", s.fib.low],
+            ];
+            const trs = fl.map(([k, v]) => {
+              const dist = v - sp;
+              const role = dist >= 0 ? "Resistance" : "Support";
+              const col = k.includes("61.8") ? "#f2c464" : (dist >= 0 ? "#e0a3a3" : "#6fd1b4");
+              return `<tr style="border-bottom:1px solid #262c36;">
+                <td style="padding:5px 6px;font-weight:700;color:${col};">${k}</td>
+                <td style="padding:5px 6px;text-align:right;font-weight:700;">${Number(v).toFixed(1)}</td>
+                <td style="padding:5px 6px;text-align:right;color:#8a8377;">${dist >= 0 ? "+" : ""}${dist.toFixed(0)} pts</td>
+                <td style="padding:5px 6px;text-align:right;color:${col};">${role}</td>
+              </tr>`;
+            }).join("");
+            return `<div style="margin-bottom:8px;color:#b8b2a6;font-size:11px;">Range (${s.fib.src}): <b>${s.fib.low} – ${s.fib.high}</b> · Current Spot: <b style="color:#f2c464;">${sp.toFixed(1)}</b></div>
+              <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;">
+                <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Level</th><th style="text-align:right;padding:4px 6px;">Price</th><th style="text-align:right;padding:4px 6px;">vs Spot</th><th style="text-align:right;padding:4px 6px;">Zone</th></tr></thead>
+                <tbody>${trs}</tbody>
+              </table>`;
+          }
+          if (targetId === "modal-trade-plan") {
+            const p = window.__sparrowTradePlan || null;
+            if (!p) return '<div style="color:#8a8377;">Waiting for live spot to compute Trade Plan.</div>';
+            return `<div class="mono" style="background:#161a20;border:1px solid ${p.col}88;border-radius:8px;padding:12px;">
+              <div style="font-size:14px;font-weight:700;color:${p.col};margin-bottom:8px;">${p.lbl}</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;">
+                <div>Spot: <b>${p.spot}</b></div><div>Bias Score: <b>${p.wPct >= 0 ? "+" : ""}${p.wPct}%</b></div>
+                <div>5m SuperTrend: <b>${p.st}</b></div><div>Support / Res: <b>${p.sup} / ${p.res}</b></div>
+              </div>
+              <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #2b313b;font-size:12px;color:#e7e2d8;">${p.sub}</div>
+              <div style="margin-top:8px;font-size:9.5px;color:#8a8377;">Analytical &amp; educational research only — not SEBI-registered investment advice.</div>
+            </div>`;
+          }
+          if (targetId === "modal-ema-grid") {
+            const eg = window.__sparrowEmaGrid || null;
+            if (!eg) return '<div style="color:#8a8377;">Waiting for 5m/15m candles to calculate EMAs.</div>';
+            const trs = [10, 20, 30, 50, 100, 200].map((p) => {
+              const v5 = eg.e5[p], v15 = eg.e15[p], sp = eg.spot;
+              const c5 = v5 != null ? (sp >= v5 ? "#3fa88a" : "#e05252") : "#8a8377";
+              const c15 = v15 != null ? (sp >= v15 ? "#3fa88a" : "#e05252") : "#8a8377";
+              return `<tr style="border-bottom:1px solid #262c36;">
+                <td style="padding:5px 6px;font-weight:700;">EMA ${p}</td>
+                <td style="padding:5px 6px;text-align:right;color:${c5};">${v5 != null ? v5.toFixed(1) + (sp >= v5 ? " ↑" : " ↓") : "—"}</td>
+                <td style="padding:5px 6px;text-align:right;color:${c15};">${v15 != null ? v15.toFixed(1) + (sp >= v15 ? " ↑" : " ↓") : "—"}</td>
+              </tr>`;
+            }).join("");
+            return `<div style="margin-bottom:8px;color:#b8b2a6;">Spot: <b style="color:#f2c464;">${eg.spot.toFixed(1)}</b> · 50/200 Golden Cross (5m): <b style="color:${eg.gc5 ? "#3fa88a" : "#e05252"};">${eg.gc5 ? "BULL" : "BEAR"}</b> · (15m): <b style="color:${eg.gc15 ? "#3fa88a" : "#e05252"};">${eg.gc15 ? "BULL" : "BEAR"}</b></div>
+              <table class="mono" style="width:100%;border-collapse:collapse;font-size:11.5px;">
+                <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Period</th><th style="text-align:right;padding:4px 6px;">5m EMA</th><th style="text-align:right;padding:4px 6px;">15m EMA</th></tr></thead>
+                <tbody>${trs}</tbody>
+              </table>`;
+          }
+          if (targetId === "modal-sweep") {
+            const sw = window.__sparrowSweep || null;
+            if (!sw) return '<div style="color:#8a8377;">Waiting for intraday 5m candles.</div>';
+            return `<div class="mono" style="background:#161a20;border:1px solid ${sw.col}77;border-radius:8px;padding:12px;">
+              <div style="font-size:13.5px;font-weight:700;color:${sw.col};margin-bottom:6px;">${sw.lbl}</div>
+              <div style="font-size:11.5px;color:#e7e2d8;line-height:1.5;">${sw.detail}</div>
+            </div>`;
+          }
+          if (targetId === "modal-option-chain") {
+            const oc = document.getElementById("chain-body") || document.getElementById("near-atm-container");
+            if (oc) return oc.outerHTML;
+          }
+          return "";
+        };
         window.__sparrowCloseModal = function () {
           const m = document.getElementById("sparrow-snap-modal");
           if (m) m.remove();
         };
         window.__sparrowJumpTo = function (targetId, titleText) {
           const t = document.getElementById(targetId);
-          if (!t) return;
+          const isCustomModal = String(targetId || "").startsWith("modal-");
+          if (!t && !isCustomModal) return;
           window.__sparrowCloseModal();
           const overlay = document.createElement("div");
           overlay.id = "sparrow-snap-modal";
@@ -5789,8 +5936,10 @@
           goBtn.className = "btn";
           goBtn.textContent = "Go ↓";
           goBtn.style.cssText = "padding:3px 9px;font-size:10.5px;color:#c9a15a;border-color:#c9a15a66;";
+          if (!t) goBtn.style.display = "none";
           goBtn.onclick = () => {
             window.__sparrowCloseModal();
+            if (!t) return;
             if (t.classList && t.classList.contains("hidden")) t.classList.remove("hidden");
             if (t.style && t.style.display === "none") t.style.display = "";
             t.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -5808,14 +5957,21 @@
           hdr.appendChild(actions);
 
           const body = document.createElement("div");
-          body.style.cssText = "padding:12px 14px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;color:#e7e2d8;font-size:12px;";
-          const clone = t.cloneNode(true);
-          clone.classList?.remove("hidden");
-          if (clone.style) clone.style.display = "";
-          // Strip duplicate IDs inside modal clone so DOM IDs stay unique
-          clone.removeAttribute("id");
-          clone.querySelectorAll?.("[id]").forEach((elx) => elx.removeAttribute("id"));
-          body.appendChild(clone);
+          body.style.cssText = "padding:12px 14px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;color:#e7e2d8;font-size:11.5px;";
+          const snapData = window.__sparrowSnapshot || null;
+          const customHtml = (typeof window.__sparrowBuildSnapModalHtml === "function")
+            ? window.__sparrowBuildSnapModalHtml(targetId, titleText, snapData)
+            : "";
+          if (customHtml) {
+            body.innerHTML = customHtml;
+          } else {
+            const clone = t.cloneNode(true);
+            clone.classList?.remove("hidden");
+            if (clone.style) clone.style.display = "";
+            clone.removeAttribute("id");
+            clone.querySelectorAll?.("[id]").forEach((elx) => elx.removeAttribute("id"));
+            body.appendChild(clone);
+          }
 
           box.appendChild(hdr);
           box.appendChild(body);
@@ -6032,9 +6188,9 @@
           })(),
           row("9. Near DEMA / WEMA", maHtml, "", "index-ma-alert-badge"),
           row("10. Sector Movers", secHtml, secSub, "sector-movers-card"),
-          row("11. Call / Put Unwind", unHtml, unSub, "oi-15m-log-wrap"),
-          row("12. Call / Put Adding", addHtml, "", "oi-15m-log-wrap"),
-          row("13. Strike IV (ATM)", ivHtml, ivSub, "options-summary-grid"),
+          row("11. Call / Put Unwind", unHtml, unSub, "modal-unwind"),
+          row("12. Call / Put Adding", addHtml, "", "modal-adding"),
+          row("13. Strike IV (ATM)", ivHtml, ivSub, "modal-iv"),
           row("14. SuperTrend / RSI", stHtml, "", "owt-widget-body"),
           row("15. MaxPain / Straddle", mpHtml, "", "options-summary-grid"),
           ...(() => {
@@ -6095,9 +6251,9 @@
             const cpChgSub = s ? `<b style="color:${cCol};">${conc}</b> · ${winTag} · Net PE−CE: <b>${net3 >= 0 ? "+" : ""}${fmtN(net3)}</b> (3 ATM: ${(s.win3Strikes || []).join(", ")})` : "";
             return [
               row("15a. Bias Score / Regime", bHtml, bSub, "quick-summary-container"),
-              row("15b. Volume &amp; Liquidity", vHtml, vSub, "quick-summary-container"),
-              row("15c. Fibonacci Levels", fibHtml, fibSub, "quick-summary-container"),
-              row("15d. 3-Strike Call/Put Δ", cpChgHtml, cpChgSub, "oi-15m-log-wrap"),
+              row("15b. Volume &amp; Liquidity", vHtml, vSub, "modal-volume"),
+              row("15c. Fibonacci Levels", fibHtml, fibSub, "modal-fib"),
+              row("15d. 3-Strike Call/Put Δ", cpChgHtml, cpChgSub, "modal-option-chain"),
               (() => {
                 const rk = window.__sparrowRenko || null;
                 if (!rk || !rk.dir) return row("15e. Renko Conclusion", `<span style="color:#8a8377;">—</span>`, "Loading 5m Renko bricks");
@@ -6189,7 +6345,64 @@
                   pCol = "#f28a8a";
                   planSub = `Res ${res.toFixed(0)} · Sup ${sup.toFixed(0)} · Wait for 5m ST Bear confirm`;
                 }
-                return row("15g. Trade Plan", `<b style="color:${pCol};">${planLbl}</b>`, planSub, "quick-summary-container");
+                window.__sparrowTradePlan = { lbl: planLbl, col: pCol, sub: planSub, spot: spot.toFixed(1), wPct, st: st || "—", sup: sup.toFixed(0), res: res.toFixed(0) }; return row("15g. Trade Plan", `<b style="color:${pCol};">${planLbl}</b>`, planSub, "modal-trade-plan");
+              })(),
+              (() => {
+                const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+                const bars5 = (_owt && Array.isArray(_owt.candles5m)) ? _owt.candles5m : [];
+                const spot = (s && s.spotNum != null) ? Number(s.spotNum) : (bars5.length ? Number(bars5[bars5.length - 1][4]) : null);
+                if (!bars5.length || spot == null) return row("15h. EMA 10–200 (5m/15m)", `<span style="color:#8a8377;">—</span>`, "Loading candles", "modal-ema-grid");
+                const calcEma = (arr, n) => {
+                  if (arr.length < Math.min(n, 10)) return null;
+                  const k = 2 / (n + 1);
+                  let e = arr[0];
+                  for (let i = 1; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
+                  return e;
+                };
+                const c5 = bars5.map((b) => Number(b[4]));
+                const bMap = new Map();
+                bars5.forEach((b) => {
+                  const ts = String(b[0] || ""), m = ts.match(/T(\d{2}):(\d{2})/), day = ts.slice(0, 10);
+                  if (!day || !m) return;
+                  const key = `${day}-${Math.floor((Number(m[1]) * 60 + Number(m[2])) / 15) * 15}`;
+                  bMap.set(key, Number(b[4]));
+                });
+                const c15 = [...bMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+                const periods = [10, 20, 30, 50, 100, 200];
+                const e5 = {}, e15 = {};
+                let abv5 = 0, abv15 = 0;
+                periods.forEach((p) => {
+                  e5[p] = calcEma(c5, p); if (e5[p] != null && spot >= e5[p]) abv5++;
+                  e15[p] = calcEma(c15, p); if (e15[p] != null && spot >= e15[p]) abv15++;
+                });
+                const gc5 = (e5[50] != null && e5[200] != null) ? (e5[50] > e5[200]) : (e5[20] > e5[50]);
+                const gc15 = (e15[50] != null && e15[200] != null) ? (e15[50] > e15[200]) : (e15[20] > e15[50]);
+                window.__sparrowEmaGrid = { spot, e5, e15, gc5, gc15 };
+                const col5 = abv5 >= 4 ? "#3fa88a" : (abv5 <= 2 ? "#e05252" : "#c9a15a");
+                const col15 = abv15 >= 4 ? "#3fa88a" : (abv15 <= 2 ? "#e05252" : "#c9a15a");
+                const val = `<b style="color:${col5};">5m: ${abv5}/6 ↑</b> · <b style="color:${col15};">15m: ${abv15}/6 ↑</b>`;
+                const sub = `5m 20:${e5[20] ? e5[20].toFixed(0) : "—"} · 50:${e5[50] ? e5[50].toFixed(0) : "—"} · 200:${e5[200] ? e5[200].toFixed(0) : "—"} · GC:${gc5 ? "Bull" : "Bear"}`;
+                return row("15h. EMA 10–200 (5m/15m)", val, sub, "modal-ema-grid");
+              })(),
+              (() => {
+                const _owt = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+                const bars5 = (_owt && Array.isArray(_owt.candles5m)) ? _owt.candles5m : [];
+                if (bars5.length < 15) return row("15i. Liquidity Sweep", `<span style="color:#8a8377;">—</span>`, "Loading 5m bars", "modal-sweep");
+                const prevWin = bars5.slice(-14, -2);
+                const swingHi = Math.max(...prevWin.map((b) => Number(b[2])));
+                const swingLo = Math.min(...prevWin.map((b) => Number(b[3])));
+                const last = bars5[bars5.length - 2];
+                const lh = Number(last[2]), ll = Number(last[3]), lc = Number(last[4]);
+                let lbl = "NO SWEEP", col = "#8a8377", detail = `Range intact: Prev 1h Low ${swingLo.toFixed(0)} – High ${swingHi.toFixed(0)}. Last close ${lc.toFixed(0)}.`;
+                if (ll < swingLo && lc > swingLo) {
+                  lbl = "SSL SWEEP + RECLAIM ▲"; col = "#3fa88a";
+                  detail = `Swept below ${swingLo.toFixed(0)} (low ${ll.toFixed(0)}) and reclaimed close ${lc.toFixed(0)} — bullish stop-hunt signal.`;
+                } else if (lh > swingHi && lc < swingHi) {
+                  lbl = "BSL SWEEP + REJECT ▼"; col = "#e05252";
+                  detail = `Swept above ${swingHi.toFixed(0)} (high ${lh.toFixed(0)}) and closed back below ${lc.toFixed(0)} — bearish liquidity grab.`;
+                }
+                window.__sparrowSweep = { lbl, col, detail };
+                return row("15i. Liquidity Sweep", `<b style="color:${col};">${lbl}</b>`, `Prev ${swingLo.toFixed(0)}–${swingHi.toFixed(0)}`, "modal-sweep");
               })(),
             ];
           })(),
@@ -6311,7 +6524,7 @@
             }
             return [
               row("16. ATM OI Outlook (30m)", outHtml, outSub, "near-atm-container"),
-              row("17. Unusual OI Activity", uoaHtml, uoaSub, "buildup-alert-container"),
+              row("17. Unusual OI Activity", uoaHtml, uoaSub, "modal-option-chain"),
             ];
           })(),
         ].join("");
@@ -6346,6 +6559,10 @@
               else if ((s.win3CallChg || 0) > 0 && (s.win3PutChg || 0) < 0) { trend = "LONG UNW"; tCol = "#e05252"; }
               else if (peNetP - ceNetP >= 3) { trend = "BULL"; tCol = "#3fa88a"; }
               else if (ceNetP - peNetP >= 3) { trend = "BEAR"; tCol = "#e05252"; }
+              const totVol = Number(s.win3CallVol || 0) + Number(s.win3PutVol || 0);
+              const prevKeys = Object.keys(slots).filter((k) => k < slotLbl).sort();
+              const prevTotVol = prevKeys.length ? Number(slots[prevKeys[prevKeys.length - 1]].totVol || 0) : 0;
+              const volChgP = prevTotVol > 0 ? Number((((totVol - prevTotVol) / prevTotVol) * 100).toFixed(1)) : 0;
               slots[slotLbl] = {
                 slot: slotLbl,
                 spot: Math.round(Number(s.spotNum)),
@@ -6354,11 +6571,25 @@
                 ceUnw: s.callUnwindTotal || 0,
                 peUnw: s.putUnwindTotal || 0,
                 ceAddP, peAddP, ceUnwP, peUnwP, ceNetP, peNetP, trend, tCol,
+                totVol, volChgP,
               };
               try { localStorage.setItem(lsKey, JSON.stringify(slots)); } catch (_e) {}
             }
             const list = Object.values(slots).sort((a, b) => (a.slot < b.slot ? 1 : -1));
             if (list.length) {
+              const vRows = list.map((x) =>
+                `<tr style="border-bottom:1px solid #232933;">
+                  <td style="padding:4px 4px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}</td>
+                  <td style="padding:4px 4px;text-align:right;color:#d6d0c4;">${fmtN(x.totVol || 0)}</td>
+                  <td style="padding:4px 4px;text-align:right;font-weight:700;color:${(x.volChgP || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">${(x.volChgP || 0) >= 0 ? "+" : ""}${x.volChgP || 0}%</td>
+                  <td style="padding:4px 4px;text-align:right;color:${x.tCol};font-weight:700;">${x.trend}</td>
+                </tr>`
+              ).join("");
+              window.__sparrowVol15mHtml = `<div style="margin-top:10px;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Volume Δ% Log (9:15–3:30 IST)</div>
+                <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px;">
+                  <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">Total Vol</th><th style="text-align:right;padding:3px 4px;">Vol Δ%</th><th style="text-align:right;padding:3px 4px;">Trend</th></tr></thead>
+                  <tbody>${vRows}</tbody>
+                </table>`;
               const rowsHtml = list.map((x) =>
                 `<tr style="border-bottom:1px solid #232933;">
                   <td style="padding:4px 2px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}<div style="font-size:8.5px;color:#8a8377;font-weight:400;">${x.spot}</div></td>
@@ -6366,7 +6597,7 @@
                   <td style="padding:4px 2px;color:#3fa88a;">+${fmtN(x.peAdd)}<div style="font-size:8.5px;">+${x.peAddP}%</div></td>
                   <td style="padding:4px 2px;color:#6fd1b4;">${x.ceUnw < 0 ? `${fmtN(x.ceUnw)}<div style="font-size:8.5px;">${x.ceUnwP}%</div>` : "0"}</td>
                   <td style="padding:4px 2px;color:#f28a8a;">${x.peUnw < 0 ? `${fmtN(x.peUnw)}<div style="font-size:8.5px;">${x.peUnwP}%</div>` : "0"}</td>
-                  <td style="padding:4px 2px;color:${x.tCol};font-weight:700;font-size:8.8px;">${x.trend}</td>
+                  <td style="padding:4px 2px;color:${(x.volChgP || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};font-size:8.6px;">${(x.volChgP || 0) >= 0 ? "+" : ""}${x.volChgP || 0}%<div style="color:${x.tCol};font-weight:700;">${x.trend}</div></td>
                 </tr>`
               ).join("");
               logWrap.innerHTML = `<details open style="background:#14181e;border:1px solid #2b313b;border-radius:8px;padding:6px;max-width:100%;box-sizing:border-box;">
@@ -6379,7 +6610,7 @@
                       <th style="padding:3px 2px;width:17%;">PE Add<br>(%)</th>
                       <th style="padding:3px 2px;width:17%;">CE Unw<br>(%)</th>
                       <th style="padding:3px 2px;width:17%;">PE Unw<br>(%)</th>
-                      <th style="padding:3px 2px;width:17%;">Trend</th>
+                      <th style="padding:3px 2px;width:17%;">Vol Δ%<br>Trend</th>
                     </tr></thead>
                     <tbody>${rowsHtml}</tbody>
                   </table>
