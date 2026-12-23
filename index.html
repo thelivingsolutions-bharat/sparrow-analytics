@@ -283,6 +283,7 @@
         <div id="exec-oc-verdict" class="mono" style="margin-bottom:8px;padding:8px 10px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11px;line-height:1.45;color:#d6d0c4;">
           <span style="color:#8a8377;">Tap <b>Fetch Live</b> to see Market Direction &amp; brief Option Chain analysis.</span>
         </div>
+        <div id="exec-4gate-banner" class="mono" style="margin-bottom:8px;padding:8px 10px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11px;display:none;"></div>
         <table class="mono" style="width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.35;">
           <tbody id="exec-snapshot-tbody">
             <tr><td colspan="2" style="padding:8px;color:#8a8377;text-align:center;">Tap <b>Fetch Live</b> above to populate all widget highlights on one screen.</td></tr>
@@ -6751,7 +6752,229 @@
               row("17. Unusual OI Activity", uoaHtml, uoaSub, "modal-option-chain"),
             ];
           })(),
-        ].join("");
+          (() => {
+            // Row 29: Tomorrow Gap Up / Gap Down Probability (locks daily at 3:15 PM IST)
+            const istNow = new Date(Date.now() + 5.5 * 3600 * 1000);
+            const ymd = istNow.toISOString().slice(0, 10);
+            const mins = istNow.getUTCHours() * 60 + istNow.getUTCMinutes();
+            const symKey = (s && s.symbolLabel ? s.symbolLabel : "NIFTY").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+            const lockKey = `sparrow-gap-pred-${ymd}-${symKey}`;
+            const isAfter315 = mins >= (15 * 60 + 15);
+            let cached = null;
+            try { cached = JSON.parse(localStorage.getItem(lockKey) || "null"); } catch (_e) { cached = null; }
+            if (isAfter315 && cached && cached.lbl) {
+              return row("29. Tomorrow Gap Up / Down", `<b style="color:${cached.col};">${cached.lbl}</b>`, cached.sub + " · Locked 15:15", "quick-summary-container");
+            }
+            if (!s || s.spotNum == null) {
+              return row("29. Tomorrow Gap Up / Down", `<span style="color:#8a8377;">—</span>`, "Waiting for live data (locks 3:15 PM)", "quick-summary-container");
+            }
+            let score = 0;
+            const reasons = [];
+            // 1. PE vs CE writers dominance
+            const pePct = Number(s.peSharePct);
+            if (isFinite(pePct)) {
+              if (pePct >= 55) { score += 2; reasons.push(`PE ${pePct.toFixed(0)}%`); }
+              else if (pePct <= 45) { score -= 2; reasons.push(`CE ${(100 - pePct).toFixed(0)}%`); }
+            }
+            // 2. PCR
+            const pcrV = Number(s.pcrOI);
+            if (isFinite(pcrV) && pcrV > 0) {
+              if (pcrV >= 1.12) { score += 1.5; reasons.push(`PCR ${pcrV.toFixed(2)}`); }
+              else if (pcrV <= 0.85) { score -= 1.5; reasons.push(`PCR ${pcrV.toFixed(2)}`); }
+            }
+            // 3. Breadth A/D
+            const br = (typeof breadthState !== "undefined" && breadthState) ? breadthState : null;
+            if (br && (br.adv + br.dec) > 0) {
+              const diff = br.adv - br.dec;
+              if (diff >= 10) { score += 1.5; reasons.push(`A/D +${diff}`); }
+              else if (diff <= -10) { score -= 1.5; reasons.push(`A/D ${diff}`); }
+            }
+            // 4. India VIX change
+            const vx = Number(s.vixChgPct);
+            if (isFinite(vx)) {
+              if (vx <= -2.0) { score += 1; reasons.push(`VIX ${vx.toFixed(1)}%`); }
+              else if (vx >= 2.0) { score -= 1; reasons.push(`VIX +${vx.toFixed(1)}%`); }
+            }
+            // 5. Intraday close position in day range
+            const dH = Number(s.dayHigh), dL = Number(s.dayLow), sp = Number(s.spotNum);
+            if (isFinite(dH) && isFinite(dL) && dH > dL) {
+              const pos = (sp - dL) / (dH - dL);
+              if (pos >= 0.70) { score += 1.5; reasons.push("Strong close"); }
+              else if (pos <= 0.30) { score -= 1.5; reasons.push("Weak close"); }
+            }
+            // 6. SuperTrend
+            const stTxt = String(s.superTrend5m || "").toUpperCase();
+            if (stTxt.includes("BULL")) score += 1;
+            else if (stTxt.includes("BEAR")) score -= 1;
+
+            const maxScore = 8.5;
+            const norm = Math.max(-1, Math.min(1, score / maxScore));
+            const prob = Math.round(50 + Math.abs(norm) * 32); // capped realistically 50%-82%
+            let lbl = `Flat / Mixed (~${Math.max(48, 60 - Math.abs(score) * 4).toFixed(0)}%)`, col = "#c9a15a";
+            if (score >= 1.8) { lbl = `Gap Up ${prob}%`; col = "#3fa88a"; }
+            else if (score <= -1.8) { lbl = `Gap Down ${prob}%`; col = "#e05252"; }
+            const sub = (reasons.slice(0, 3).join(" · ") || "Balanced positioning") + (isAfter315 ? "" : " · Live (locks 15:15)");
+            if (isAfter315) {
+              try { localStorage.setItem(lockKey, JSON.stringify({ lbl, col, sub: reasons.slice(0, 3).join(" · ") || "Balanced positioning" })); } catch (_e) {}
+            }
+            return row("29. Tomorrow Gap Up / Down", `<b style="color:${col};">${lbl}</b>`, sub, "quick-summary-container");
+          })(),
+        ].flat().filter(Boolean).map((htmlRow) => {
+          // Exact 1–29 remapping requested by user
+          const map = [
+            ["1. Spot Price", 1, "1. Spot Price"],
+            ["2. PCR (OI / Vol)", 2, "2. PCR (OI / Vol)"],
+            ["3. India VIX (±)", 3, "3. India VIX (±)"],
+            ["6. Advance / Decline", 4, "4. Advance / Decline"],
+            ["10. Sector Movers", 5, "5. Sector Movers"],
+            ["7. Breadth Alert", 6, "6. Breadth Alert"],
+            ["4. Pos. / Intra Trend", 7, "7. Pos. / Intra Trend"],
+            ["13. Strike IV (ATM)", 8, "8. Strike IV (ATM)"],
+            ["8a. OI Support / Resist.", 9, "9. OI Support / Resist."],
+            ["5. PE / CE Writers", 10, "10. PE / CE Writers"],
+            ["11. Call / Put Unwind", 11, "11. Call / Put Unwind"],
+            ["12. Call / Put Adding", 12, "12. Call / Put Adding"],
+            ["15d. 3-Strike Call/Put Δ", 13, "13. 3-Strike Call/Put Δ"],
+            ["17. Unusual OI Activity", 14, "14. Unusual OI Activity"],
+            ["15b. Volume &amp; Liquidity", 15, "15. Volume &amp; Liquidity"],
+            ["8. Intraday S / R", 16, "16. Intraday S / R"],
+            ["15h. EMA 10–200 (5m/15m)", 17, "17. EMA 10–200 (5m/15m)"],
+            ["15c. Fibonacci Levels", 18, "18. Fibonacci Levels"],
+            ["9. Near DEMA / WEMA", 19, "19. Near DEMA / WEMA"],
+            ["14. SuperTrend / RSI", 20, "20. SuperTrend / RSI"],
+            ["15a. Bias Score / Regime", 21, "21. Bias Score / Regime"],
+            ["15. MaxPain / Straddle", 22, "22. MaxPain / Straddle"],
+            ["15e. Renko Conclusion", 23, "23. Renko Conclusion"],
+            ["15f. Price Action (15m)", 24, "24. Price Action (15m)"],
+            ["15j. ATM Straddle Direction", 25, "25. ATM Straddle Direction"],
+            ["16. ATM OI Outlook (30m)", 26, "26. ATM OI Outlook (30m)"],
+            ["15i. Liquidity Sweep", 27, "27. Liquidity Sweep"],
+            ["15g. Trade Plan", 28, "28. Trade Plan"],
+            ["29. Tomorrow Gap Up / Down", 29, "29. Tomorrow Gap Up / Down"],
+          ];
+          for (const [oldLbl, order, newLbl] of map) {
+            if (htmlRow.includes(`>${oldLbl}<`) || htmlRow.includes(`>${oldLbl} `)) {
+              return { order, html: htmlRow.replace(oldLbl, newLbl) };
+            }
+          }
+          return { order: 99, html: htmlRow };
+        }).sort((a, b) => a.order - b.order).map((x) => x.html).join("");
+
+        // ---- 4-Gate Decision Strip (15m HTF + VWAP + OI Writers + ADX >= 16) ----
+        try {
+          const gEl = document.getElementById("exec-4gate-banner");
+          if (gEl && s && s.spotNum != null) {
+            const owtG = typeof window.__sparrowOwtExtras === "function" ? window.__sparrowOwtExtras() : null;
+            const bars5G = (owtG && Array.isArray(owtG.candles5m)) ? owtG.candles5m : [];
+            const spotG = Number(s.spotNum);
+
+            // Gate 1: 15m HTF Trend (EMA 9/20 + close vs EMA20 on aggregated 15m bars)
+            let g1 = "CHOP", g1Col = "#c9a15a", g1Txt = "15m: CHOP";
+            if (bars5G.length >= 18) {
+              const m15 = new Map();
+              for (const b of bars5G) {
+                const ts = String(b[0] || ""), mt = ts.match(/T(\d{2}):(\d{2})/), dy = ts.slice(0, 10);
+                if (!dy || !mt) continue;
+                const k = `${dy}-${Math.floor((Number(mt[1]) * 60 + Number(mt[2])) / 15) * 15}`;
+                const bo = Number(b[1]), bh = Number(b[2]), bl = Number(b[3]), bc = Number(b[4]);
+                if (!m15.has(k)) m15.set(k, [k, bo, bh, bl, bc]);
+                else { const x = m15.get(k); x[2] = Math.max(x[2], bh); x[3] = Math.min(x[3], bl); x[4] = bc; }
+              }
+              const hBars = [...m15.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+              if (hBars.length >= 8) {
+                const hc = hBars.map((b) => Number(b[4]));
+                const emaCalc = (arr, n) => {
+                  const k = 2 / (n + 1);
+                  let e = arr[0];
+                  for (let i = 1; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
+                  return e;
+                };
+                const hE9 = emaCalc(hc, 9), hE20 = emaCalc(hc, Math.min(20, hc.length)), hLast = hc[hc.length - 1];
+                if (hLast > hE20 && hE9 >= hE20) { g1 = "BULL"; g1Col = "#3fa88a"; g1Txt = "15m: BULL"; }
+                else if (hLast < hE20 && hE9 <= hE20) { g1 = "BEAR"; g1Col = "#e05252"; g1Txt = "15m: BEAR"; }
+              }
+            } else {
+              const stS = String(s.superTrend5m || "").toUpperCase();
+              if (stS.includes("BULL")) { g1 = "BULL"; g1Col = "#3fa88a"; g1Txt = "ST: BULL"; }
+              else if (stS.includes("BEAR")) { g1 = "BEAR"; g1Col = "#e05252"; g1Txt = "ST: BEAR"; }
+            }
+
+            // Gate 2: Intraday Session VWAP side
+            let g2 = "WAIT", g2Col = "#c9a15a", g2Txt = "VWAP: —";
+            if (bars5G.length >= 2) {
+              const dayG = String(bars5G[bars5G.length - 1][0] || "").slice(0, 10);
+              let pv = 0, vs = 0;
+              for (let j = bars5G.length - 1; j >= 0; j--) {
+                if (String(bars5G[j][0] || "").slice(0, 10) !== dayG) break;
+                const bh = Number(bars5G[j][2]), bl = Number(bars5G[j][3]), bc = Number(bars5G[j][4]);
+                const bv = Math.max(1, Number(bars5G[j][5] || 1));
+                pv += ((bh + bl + bc) / 3) * bv; vs += bv;
+              }
+              const vwapG = vs > 0 ? pv / vs : spotG;
+              if (spotG >= vwapG * 1.0002) { g2 = "BULL"; g2Col = "#3fa88a"; g2Txt = `VWAP: ABOVE (${vwapG.toFixed(0)})`; }
+              else if (spotG <= vwapG * 0.9998) { g2 = "BEAR"; g2Col = "#e05252"; g2Txt = `VWAP: BELOW (${vwapG.toFixed(0)})`; }
+              else { g2Txt = `VWAP: AT (${vwapG.toFixed(0)})`; }
+            }
+
+            // Gate 3: OI Writers Dominance (PE vs CE %)
+            let g3 = "WAIT", g3Col = "#c9a15a", g3Txt = "OI: —";
+            const pePctG = Number(s.peSharePct);
+            if (isFinite(pePctG)) {
+              if (pePctG >= 54) { g3 = "BULL"; g3Col = "#3fa88a"; g3Txt = `OI: PE ${pePctG.toFixed(0)}%`; }
+              else if (pePctG <= 46) { g3 = "BEAR"; g3Col = "#e05252"; g3Txt = `OI: CE ${(100 - pePctG).toFixed(0)}%`; }
+              else { g3Txt = `OI: BAL ${pePctG.toFixed(0)}%`; }
+            }
+
+            // Gate 4: Trend Strength (ADX >= 16)
+            let adxValG = null;
+            if (bars5G.length >= 20) {
+              const p = 14;
+              let trS = 0, pS = 0, mS = 0;
+              for (let i = Math.max(1, bars5G.length - p); i < bars5G.length; i++) {
+                const bh = Number(bars5G[i][2]), bl = Number(bars5G[i][3]);
+                const ph = Number(bars5G[i - 1][2]), pl = Number(bars5G[i - 1][3]), pc = Number(bars5G[i - 1][4]);
+                const tr = Math.max(bh - bl, Math.abs(bh - pc), Math.abs(bl - pc));
+                const up = bh - ph, dn = pl - bl;
+                trS += tr; pS += (up > dn && up > 0) ? up : 0; mS += (dn > up && dn > 0) ? dn : 0;
+              }
+              const pdi = trS > 0 ? (100 * pS / trS) : 0, mdi = trS > 0 ? (100 * mS / trS) : 0;
+              adxValG = (pdi + mdi) > 0 ? (100 * Math.abs(pdi - mdi) / (pdi + mdi)) : 0;
+            }
+            const g4Ok = adxValG == null ? false : adxValG >= 16;
+            const g4Col = g4Ok ? "#3fa88a" : "#c9a15a";
+            const g4Txt = adxValG == null ? "ADX: —" : `ADX: ${adxValG.toFixed(0)}${g4Ok ? " OK" : " LOW"}`;
+
+            const bullVotes = [g1, g2, g3].filter((x) => x === "BULL").length;
+            const bearVotes = [g1, g2, g3].filter((x) => x === "BEAR").length;
+            let vLbl = "WAIT · CONFLICTING", vSub = "Mixed signals — stay selective & wait for 3/4 alignment.", vCol = "#c9a15a", vBg = "#262117", vBd = "#c9a15a66";
+            if (g1 === "CHOP" || (adxValG != null && adxValG < 16)) {
+              vLbl = "NO-TRADE · CHOP";
+              vSub = "Sideways / low momentum — protect capital until trend clears.";
+              vCol = "#f2c464"; vBg = "#262117"; vBd = "#c9a15a77";
+            } else if (bullVotes >= 3 || (bullVotes === 2 && bearVotes === 0 && g4Ok)) {
+              vLbl = `GO · BUY BIAS (${bullVotes}/3${g4Ok ? " + ADX" : ""})`;
+              vSub = "Tier-1 gates aligned bullish — take only pullback/breakout longs above VWAP.";
+              vCol = "#6fd1b4"; vBg = "#142620"; vBd = "#3fa88a88";
+            } else if (bearVotes >= 3 || (bearVotes === 2 && bullVotes === 0 && g4Ok)) {
+              vLbl = `GO · SELL BIAS (${bearVotes}/3${g4Ok ? " + ADX" : ""})`;
+              vSub = "Tier-1 gates aligned bearish — take only pullback/breakdown shorts below VWAP.";
+              vCol = "#f28a8a"; vBg = "#2a1719"; vBd = "#e0525288";
+            }
+
+            const chip = (txt, col) => `<span style="padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#111418;border:1px solid ${col}66;color:${col};white-space:nowrap;">${txt}</span>`;
+            gEl.style.display = "block";
+            gEl.style.background = vBg;
+            gEl.style.borderColor = vBd;
+            gEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px;">
+                <span style="font-size:9.5px;color:#b8b2a6;letter-spacing:.04em;">4-GATE DECISION CHECK</span>
+                <b style="font-size:12px;color:${vCol};">${vLbl}</b>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px;">
+                ${chip(g1Txt, g1Col)}${chip(g2Txt, g2Col)}${chip(g3Txt, g3Col)}${chip(g4Txt, g4Col)}
+              </div>
+              <div style="font-size:10px;color:#d6d0c4;">${vSub}</div>`;
+          }
+        } catch (_e) {}
 
         // ---- 15-Min Intraday Call/Put OI Flow Log (09:15 – 15:30 IST) ----
         try {
@@ -7506,13 +7729,22 @@
         let changed = false;
 
         if (state.open) {
+          // CRITICAL: Never evaluate an open trade on a different symbol or stale/earlier candle (fixes 12-23 entry exiting on 12-22 bar!)
+          const curSym = ptGetSym();
+          const barIsAfterEntry = !state.open.time || (liveTsDisp >= state.open.time);
+          const sameSym = !state.open.sym || state.open.sym === curSym;
+          if (!sameSym || !barIsAfterEntry) {
+            if (diagEl) diagEl.innerHTML = `<span style="color:#f2c464;">⏸ Open ${state.open.sym} ${state.open.side} paused</span> · Switch dropdown back to ${state.open.sym} to track exits`;
+            return;
+          }
           let exitPx = null, reason = "";
           const risk = Number(state.open.risk || Math.abs(state.open.entry - state.open.sl) || 20);
+          const sigClose = Number(sigBar[4]);
           if (state.open.side === "BUY") {
             if (liveL <= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
             else if (liveH >= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
             else if (liveHm != null && liveHm >= 1520) { exitPx = liveSpot; reason = "EOD"; }
-            else if (ind.stDir[sigIdx] === -1 && ind.e9[sigIdx] < ind.e21[sigIdx] && state.lastBarTs !== sigTs) { exitPx = liveSpot; reason = "FLIP"; }
+            else if (ind.stDir[sigIdx] === -1 && ind.e9[sigIdx] < ind.e21[sigIdx] && sigClose < ind.e21[sigIdx] && state.lastBarTs !== sigTs) { exitPx = liveSpot; reason = "FLIP"; }
             else if (!state.open.beMoved && liveH >= state.open.entry + risk) {
               state.open.sl = state.open.entry + 2.0;
               state.open.beMoved = true;
@@ -7522,7 +7754,7 @@
             if (liveH >= state.open.sl) { exitPx = state.open.sl; reason = state.open.beMoved ? "BE" : "SL"; }
             else if (liveL <= state.open.tp) { exitPx = state.open.tp; reason = "TP"; }
             else if (liveHm != null && liveHm >= 1520) { exitPx = liveSpot; reason = "EOD"; }
-            else if (ind.stDir[sigIdx] === 1 && ind.e9[sigIdx] > ind.e21[sigIdx] && state.lastBarTs !== sigTs) { exitPx = liveSpot; reason = "FLIP"; }
+            else if (ind.stDir[sigIdx] === 1 && ind.e9[sigIdx] > ind.e21[sigIdx] && sigClose > ind.e21[sigIdx] && state.lastBarTs !== sigTs) { exitPx = liveSpot; reason = "FLIP"; }
             else if (!state.open.beMoved && liveL <= state.open.entry - risk) {
               state.open.sl = state.open.entry - 2.0;
               state.open.beMoved = true;
@@ -8092,7 +8324,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v32") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v34") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
