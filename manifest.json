@@ -1,45 +1,32 @@
-```javascript
-const CACHE_NAME = "sparrow-analytics-v29";
-const ASSETS = ["./", "./index.html", "./manifest.json"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener("fetch", (event) => {
-  const url = event.request.url || "";
-  // Always bypass cache for live broker, Telegram, and Supabase license calls
-  if (
-    url.includes("api.upstox.com") ||
-    url.includes("api.telegram.org") ||
-    url.includes("supabase.co") ||
-    url.includes("eod_radar.json") ||
-    event.request.method !== "GET"
-  ) {
-    return;
-  }
-  event.respondWith(
-    fetch(event.request)
-      .then((resp) => {
-        if (resp && resp.status === 200 && resp.type === "basic") {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
-        }
-        return resp;
-      })
-      .catch(() => caches.match(event.request))
-  );
-});
-```
+{
+  "id": "./",
+  "name": "Sparrow Analytics",
+  "short_name": "Sparrow",
+  "description": "Live Options Analytics, Option Writers Trend (OWT), CPR/Pivot Levels, 5m/15m Candles & EMA Dashboard by MALPRA India.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#181d23",
+  "theme_color": "#181d23",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
