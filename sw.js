@@ -1,5 +1,12 @@
-const CACHE_NAME = "sparrow-analytics-v26";
-const ASSETS = ["./", "./index.html", "./manifest.json"];
+const CACHE_NAME = "sparrow-analytics-v30";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -19,11 +26,12 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = event.request.url || "";
-  // Always bypass cache for live broker, Telegram, and Supabase license calls
+  // Always bypass cache for live broker, Telegram, Supabase, and EOD radar calls
   if (
     url.includes("api.upstox.com") ||
     url.includes("api.telegram.org") ||
     url.includes("supabase.co") ||
+    url.includes("eod_radar.json") ||
     event.request.method !== "GET"
   ) {
     return;
