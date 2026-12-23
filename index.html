@@ -235,6 +235,7 @@
           <option value="current_month">current_month</option>
         </select>
         <input id="upstox-token" type="password" placeholder="Optional for 7-day trial (auto-uses secure server feed) or paste own token" class="inp mono" style="flex:1;min-width:190px;font-size:12.5px;" />
+        <button id="btn-clear-token" type="button" class="btn" title="Clear saved token" style="padding:5px 9px;font-size:11px;color:#e0a3a3;border-color:#e0525255;">Clear</button>
         <button id="btn-upstox-fetch" class="btn" style="color:#6fd1b4;border-color:#3fa88a55;">Fetch Live</button>
         <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#8a8377;cursor:pointer;">
           <input id="upstox-auto" type="checkbox" /> Auto (30s)
@@ -1046,6 +1047,7 @@
       try { const rh = localStorage.getItem("oi-chg-rolling-history"); if (rh) oiChgHistory = JSON.parse(rh); } catch (e) {}
       try { const iv = localStorage.getItem("oi-chg-interval"); if (iv) selectedOiInterval = iv; } catch (e) {}
       try { const u = localStorage.getItem("oi-upstox-token"); if (u) { el("upstox-token").value = u; el("token-saved-badge").classList.remove("hidden"); } } catch (e) {}
+      if (el("btn-clear-token")) el("btn-clear-token").addEventListener("click", () => { try { localStorage.removeItem("oi-upstox-token"); } catch (_e) {} if (el("upstox-token")) el("upstox-token").value = ""; if (el("token-saved-badge")) el("token-saved-badge").classList.add("hidden"); if (el("upstox-status")) el("upstox-status").textContent = "Token cleared — using server proxy"; if (el("upstox-error")) el("upstox-error").classList.add("hidden"); });
       try { const tt = localStorage.getItem("oi-tg-token"); if (tt) el("tg-token").value = tt; } catch (e) {}
       try { const tc = localStorage.getItem("oi-tg-chat"); if (tc) el("tg-chat-id").value = tc; } catch (e) {}
       try { const cs = localStorage.getItem("oi-custom-stocks"); if (cs) el("custom-stocks").value = cs; } catch (e) {}
@@ -5350,17 +5352,8 @@
         function unlockUI(data) {
           if (gate) { gate.style.display = "none"; gate.classList.add("hidden"); }
           if (errEl) errEl.style.display = "none";
-          if (data && data.activated === false) {
-            setBadge(`${data.duration_days || 7}d Trial (starts on API setup)`, "#c9a15a", "#c9a15a66", "#2b2416");
-          } else {
-            const d = Math.max(1, Number((data && data.days_left) || 1));
-            setBadge(
-              `License · ${d}d left`,
-              d <= 2 ? "#e0a3a3" : "#6fd1b4",
-              d <= 2 ? "#e0525266" : "#3fa88a66",
-              d <= 2 ? "#2a1719" : "#142620"
-            );
-          }
+          // Hide License · Xd left badge while keeping sparrow-license-key active silently for proxy auth
+          if (typeof badge !== "undefined" && badge) badge.style.display = "none";
         }
 
         async function checkRemote(key, activate, profileArg) {
