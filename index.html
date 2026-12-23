@@ -7253,6 +7253,19 @@
         return cnt >= 2 ? { high: orbH, low: orbL } : null;
       }
 
+      function ptCalcSessionVwapAt(bars, idx) {
+        const day = String(bars[idx][0] || "").slice(0, 10);
+        let pv = 0, volSum = 0;
+        for (let j = idx; j >= 0; j--) {
+          if (String(bars[j][0] || "").slice(0, 10) !== day) break;
+          const h = Number(bars[j][2]), l = Number(bars[j][3]), c = Number(bars[j][4]);
+          const v = Math.max(1, Number(bars[j][5] || 1));
+          pv += ((h + l + c) / 3) * v;
+          volSum += v;
+        }
+        return volSum > 0 ? (pv / volSum) : Number(bars[idx][4]);
+      }
+
       // Unified Sharp Signal Evaluator (used identically by Backtest 5m and Live Auto Paper Trade)
       function ptEvaluateSignal(bars, i, ind) {
         if (i < 22) return null;
@@ -7262,6 +7275,20 @@
         const o = Number(bars[i][1]), h = Number(bars[i][2]), l = Number(bars[i][3]), c = Number(bars[i][4]);
         const prevC = Number(bars[i - 1][4]);
         const rng = Math.max(0.01, h - l);
+        // Anti-Chase Guard: reject overextended exhaustion spikes (>1.9x recent ATR)
+        let atrSum = 0, atrCnt = 0;
+        for (let a = Math.max(1, i - 13); a <= i; a++) {
+          const ah = Number(bars[a][2]), al = Number(bars[a][3]), pc = Number(bars[a - 1][4]);
+          atrSum += Math.max(ah - al, Math.abs(ah - pc), Math.abs(al - pc));
+          atrCnt++;
+        }
+        const atr14 = atrCnt > 0 ? atrSum / atrCnt : rng;
+        if (atr14 > 0 && rng > atr14 * 1.9) return null;
+        // Session VWAP alignment gate (BUY >= VWAP, SELL <= VWAP)
+        const vwap = ptCalcSessionVwapAt(bars, i);
+        const aboveVwap = c >= vwap * 0.9994;
+        const belowVwap = c <= vwap * 1.0006;
+
         const bodyRatio = Math.abs(c - o) / rng;
         const strongBullBar = c > o && bodyRatio >= 0.40 && ((c - l) / rng) >= 0.62;
         const strongBearBar = c < o && bodyRatio >= 0.40 && ((h - c) / rng) >= 0.62;
@@ -7307,8 +7334,8 @@
         const sweepBuy = l < swLow6 && c > swLow6 && strongBullBar && rsi[i - 1] <= 38 && c > e9[i];
         const sweepSell = h > swHigh6 && c < swHigh6 && strongBearBar && rsi[i - 1] >= 62 && c < e9[i];
 
-        if (bullCross || bullPullback || stFlipUp || sweepBuy) return "BUY";
-        if (bearCross || bearPullback || stFlipDn || sweepSell) return "SELL";
+        if (aboveVwap && (bullCross || bullPullback || stFlipUp || sweepBuy)) return "BUY";
+        if (belowVwap && (bearCross || bearPullback || stFlipDn || sweepSell)) return "SELL";
         return null;
       }
 
@@ -7537,8 +7564,8 @@
 
         const chopBlocked = ptIsChopBlocked(sigTs);
         if (autoOn && !state.open && sigIdx > (state.cooldownUntilIdx || 0) && htfTrend !== "CHOP") {
-          // Check last 3 closed 5m bars (15-min catch-up window) — STRICTLY aligned with 15m HTF trend
-          const scanStart = Math.max(25, sigIdx - 2);
+          // Check last 2 closed 5m bars (max 10-min catch-up) — STRICTLY aligned with 15m HTF trend + Anti-Drift Guard
+          const scanStart = Math.max(25, sigIdx - 1);
           for (let k = sigIdx; k >= scanStart; k--) {
             const kTs = String(bars[k][0]);
             if (state.lastBarTs && kTs <= state.lastBarTs) break;
@@ -7547,8 +7574,12 @@
             if (!sig) continue;
             if (sig === "BUY" && htfTrend !== "BULL") continue;
             if (sig === "SELL" && htfTrend !== "BEAR") continue;
-            const entryPx = liveSpot > 0 ? liveSpot : Number(bars[k][4]);
+            const sigClose = Number(bars[k][4]);
+            const entryPx = liveSpot > 0 ? liveSpot : sigClose;
             const risk = ptRiskFor(bars, k, entryPx, sig);
+            // Skip late chased entry if liveSpot drifted >0.35R past signal bar close
+            const drift = sig === "BUY" ? (entryPx - sigClose) : (sigClose - entryPx);
+            if (drift > risk * 0.35) continue;
             const sl = sig === "BUY" ? (entryPx - risk) : (entryPx + risk);
             const tp = sig === "BUY" ? (entryPx + risk * 1.8) : (entryPx - risk * 1.8);
             const kDisp = kTs.slice(5, 16).replace("T", " ");
@@ -8061,7 +8092,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v31") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v32") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
