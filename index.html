@@ -7512,6 +7512,17 @@
         const aboveVwap = c >= vwap * 0.9994;
         const belowVwap = c <= vwap * 1.0006;
 
+        // Relative Volume (RVOL) filter — skips low-volume fakeouts when volume is reported
+        let volSum20 = 0, volCnt20 = 0;
+        for (let v = Math.max(0, i - 20); v < i; v++) {
+          const vv = Number(bars[v][5] || 0);
+          if (vv > 0) { volSum20 += vv; volCnt20++; }
+        }
+        const curVol = Number(bars[i][5] || 0);
+        const avgVol20 = volCnt20 >= 5 ? (volSum20 / volCnt20) : 0;
+        const rvolOk = (avgVol20 <= 0 || curVol <= 0) ? true : (curVol >= avgVol20 * 1.10);
+        if (!rvolOk) return null;
+
         const bodyRatio = Math.abs(c - o) / rng;
         const strongBullBar = c > o && bodyRatio >= 0.40 && ((c - l) / rng) >= 0.62;
         const strongBearBar = c < o && bodyRatio >= 0.40 && ((h - c) / rng) >= 0.62;
@@ -7794,9 +7805,21 @@
           else if (hCloses[hi] < hE20[hi] && hE9[hi] <= hE20[hi] && hSt[hi] === -1) htfTrend = "BEAR";
         }
 
+        // Daily Discipline Cap: max 3 LIVE trades/day or stop after 2 live SL losses today
+        const todayMmDd = liveTsDisp.slice(0, 5);
+        const todayLive = (state.trades || []).filter((t) => String(t.src || "").startsWith("HTF") && String(t.time || "").startsWith(todayMmDd));
+        const todaySlCount = todayLive.filter((t) => t.reason === "SL").length;
+        const dailyCapHit = todayLive.length >= 3 || todaySlCount >= 2;
+
+        // OI Wall Clearance Check: avoid buying right under Call wall or selling right into Put wall
+        const oiResWall = Number((snap && (snap.oiResAbove ?? snap.topRes)) || 0);
+        const oiSupWall = Number((snap && (snap.oiSupBelow ?? snap.topSup)) || 0);
+        const wallBufferPct = 0.0022; // ~0.22% room (~55 pts on NIFTY)
+
         const chopBlocked = ptIsChopBlocked(sigTs);
-        if (autoOn && !state.open && sigIdx > (state.cooldownUntilIdx || 0) && htfTrend !== "CHOP") {
-          // Check last 2 closed 5m bars (max 10-min catch-up) — STRICTLY aligned with 15m HTF trend + Anti-Drift Guard
+        let wallBlockedMsg = "";
+        if (autoOn && !dailyCapHit && !state.open && sigIdx > (state.cooldownUntilIdx || 0) && htfTrend !== "CHOP") {
+          // Check last 2 closed 5m bars (max 10-min catch-up) — STRICTLY aligned with 15m HTF trend + Anti-Drift + OI Wall
           const scanStart = Math.max(25, sigIdx - 1);
           for (let k = sigIdx; k >= scanStart; k--) {
             const kTs = String(bars[k][0]);
@@ -7808,6 +7831,14 @@
             if (sig === "SELL" && htfTrend !== "BEAR") continue;
             const sigClose = Number(bars[k][4]);
             const entryPx = liveSpot > 0 ? liveSpot : sigClose;
+            if (sig === "BUY" && oiResWall > entryPx && ((oiResWall - entryPx) / entryPx) < wallBufferPct) {
+              wallBlockedMsg = `Skipped BUY — Call OI wall ${oiResWall.toFixed(0)} too close`;
+              continue;
+            }
+            if (sig === "SELL" && oiSupWall > 0 && oiSupWall < entryPx && ((entryPx - oiSupWall) / entryPx) < wallBufferPct) {
+              wallBlockedMsg = `Skipped SELL — Put OI wall ${oiSupWall.toFixed(0)} too close`;
+              continue;
+            }
             const risk = ptRiskFor(bars, k, entryPx, sig);
             // Skip late chased entry if liveSpot drifted >0.35R past signal bar close
             const drift = sig === "BUY" ? (entryPx - sigClose) : (sigClose - entryPx);
@@ -7834,6 +7865,10 @@
             diagEl.innerHTML = `<span style="color:#6fd1b4;">● ACTIVE ${state.open.side}</span> · Watching live Spot (${liveSpot.toFixed(1)}) for SL / TP / 1R BE trail`;
           } else if (!autoOn) {
             diagEl.textContent = `Auto OFF · Use + Paper BUY / SELL for manual paper trade, or enable Auto.`;
+          } else if (dailyCapHit) {
+            diagEl.innerHTML = `<span style="color:#f28a8a;">🛑 Daily Cap reached</span> (${todayLive.length}/3 live trades · ${todaySlCount}/2 SL) — protecting capital for today`;
+          } else if (wallBlockedMsg) {
+            diagEl.innerHTML = `<span style="color:#f2c464;">🧱 ${wallBlockedMsg}</span> (needs ≥0.22% room to OI wall)`;
           } else if (chopBlocked) {
             diagEl.innerHTML = `<span style="color:#f2c464;">⏸ Chop Guard active</span> (bar ${sigTsDisp.slice(6)} inside 12:00–13:15 / <09:20 / >15:05) — uncheck Chop Guard to trade midday`;
           } else {
@@ -8324,7 +8359,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v34") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v35") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
