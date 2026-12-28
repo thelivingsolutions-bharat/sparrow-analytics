@@ -5952,7 +5952,28 @@
               <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;">
                 <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Strike</th><th style="text-align:right;padding:4px 6px;">Call OI Δ (%)</th><th style="text-align:right;padding:4px 6px;">Put OI Δ (%)</th></tr></thead>
                 <tbody>${trs || '<tr><td colspan="3" style="padding:8px;text-align:center;color:#8a8377;">No active changes in this window.</td></tr>'}</tbody>
-              </table>`;
+              </table>${isUnw ? (window.__sparrowUnwind15mHtml || "") : (window.__sparrowAdd15mHtml || "")}`;
+          }
+          if (targetId === "modal-pos-intra") {
+            return `<div style="margin-bottom:8px;padding:7px 10px;background:#161a20;border:1px solid #2b313b;border-radius:6px;font-size:11px;">Positional: <b>${s && s.posTrend ? s.posTrend : "—"}</b> · Intraday: <b>${s && s.intraTrend ? s.intraTrend : "—"}</b> · PE Writers: <b>${s && s.peWriterPct != null ? s.peWriterPct + "%" : "—"}</b></div>${window.__sparrowPosIntra15mHtml || '<div style="color:#8a8377;">No 15-min slots logged yet — keep Auto (30s) on during 9:15–3:30 IST.</div>'}`;
+          }
+          if (targetId === "modal-uoa") {
+            const flagTrs = rows.map((r) => {
+              const cc = Number(r.callChg || 0), pc = Number(r.putChg || 0);
+              const cb = Math.max(Number(r.callOI || 0) - cc, 1), pb = Math.max(Number(r.putOI || 0) - pc, 1);
+              const cp = (cc / cb) * 100, pp = (pc / pb) * 100;
+              if (Math.abs(cp) < 15 && Math.abs(pp) < 15) return "";
+              return `<tr style="border-bottom:1px solid #262c36;">
+                <td style="padding:5px 6px;font-weight:700;color:#e7e2d8;">${r.strike}</td>
+                <td style="padding:5px 6px;text-align:right;color:${cp >= 0 ? "#e05252" : "#6fd1b4"};">${cp >= 0 ? "+" : ""}${cp.toFixed(1)}%</td>
+                <td style="padding:5px 6px;text-align:right;color:${pp >= 0 ? "#3fa88a" : "#f28a8a"};">${pp >= 0 ? "+" : ""}${pp.toFixed(1)}%</td>
+              </tr>`;
+            }).filter(Boolean).join("");
+            return `<div style="margin-bottom:8px;color:#b8b2a6;font-size:11px;">Near-ATM strikes with ≥15% OI change spike:</div>
+              <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;">
+                <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Strike</th><th style="text-align:right;padding:4px 6px;">CE Δ%</th><th style="text-align:right;padding:4px 6px;">PE Δ%</th></tr></thead>
+                <tbody>${flagTrs || '<tr><td colspan="3" style="padding:8px;text-align:center;color:#8a8377;">No ≥15% OI spikes right now.</td></tr>'}</tbody>
+              </table>${window.__sparrowUoa15mHtml || ""}`;
           }
           if (targetId === "modal-iv") {
             if (!rows.length) return '<div style="color:#8a8377;">No IV data yet. Tap Fetch Live.</div>';
@@ -6355,7 +6376,7 @@
           row("1. Spot Price", spotHtml, "", "owt-widget-body"),
           row("2. PCR (OI / Vol)", pcrHtml, "", "owt-widget-body"),
           row("3. India VIX (±)", vixHtml, "", "owt-widget-body"),
-          row("4. Pos. / Intra Trend", trendHtml, "", "owt-widget-body"),
+          row("4. Pos. / Intra Trend", trendHtml, "", "modal-pos-intra"),
           row("5. PE / CE Writers", writersHtml, "", "owt-widget-body"),
           row("6. Advance / Decline", adHtml, "", "breadth-roc-box"),
           row("7. Breadth Alert", bAlertHtml, "", "breadth-roc-box"),
@@ -6790,7 +6811,7 @@
             }
             return [
               row("16. ATM OI Outlook (30m)", outHtml, outSub, "near-atm-container"),
-              row("17. Unusual OI Activity", uoaHtml, uoaSub, "modal-option-chain"),
+              row("17. Unusual OI Activity", uoaHtml, uoaSub, "modal-uoa"),
             ];
           })(),
           (() => {
@@ -7051,15 +7072,46 @@
               const prevKeys = Object.keys(slots).filter((k) => k < slotLbl).sort();
               const prevTotVol = prevKeys.length ? Number(slots[prevKeys[prevKeys.length - 1]].totVol || 0) : 0;
               const volChgP = prevTotVol > 0 ? Number((((totVol - prevTotVol) / prevTotVol) * 100).toFixed(1)) : 0;
+              const prevSlot = prevKeys.length ? slots[prevKeys[prevKeys.length - 1]] : null;
+              const spotVal = Number(s.spotNum);
+              const spotChgP = (prevSlot && prevSlot.spot > 0) ? Number((((spotVal - prevSlot.spot) / prevSlot.spot) * 100).toFixed(2)) : 0;
+              const posT = String(s.posTrend || s.chainPosTrend || "—").replace(/\s*\([^)]*\)/g, "").trim();
+              const intraT = String(s.intraTrend || "—").replace(/\s*\([^)]*\)/g, "").trim();
+              const peShare = s.peWriterPct != null ? Number(s.peWriterPct) : null;
+              const prevPeShare = (prevSlot && prevSlot.peShare != null) ? Number(prevSlot.peShare) : peShare;
+              const peShareChg = (peShare != null && prevPeShare != null) ? Number((peShare - prevPeShare).toFixed(1)) : 0;
+              // Unusual OI spike count & max % jump across near-ATM rows
+              let uoaCnt = 0, maxOiJumpP = 0, topUoaTxt = "Normal";
+              (Array.isArray(s.nearAtmRows) ? s.nearAtmRows : []).forEach((r) => {
+                const cc = Number(r.callChg || 0), pc = Number(r.putChg || 0);
+                const cb = Math.max(Number(r.callOI || 0) - cc, 1), pb = Math.max(Number(r.putOI || 0) - pc, 1);
+                const cp = Math.abs((cc / cb) * 100), pp = Math.abs((pc / pb) * 100);
+                const mx = Math.max(cp, pp);
+                if (mx >= 15) {
+                  uoaCnt++;
+                  if (mx > maxOiJumpP) {
+                    maxOiJumpP = Number(mx.toFixed(1));
+                    topUoaTxt = `${r.strike} ${cp >= pp ? "CE" : "PE"} ${(cp >= pp ? (cc/cb*100) : (pc/pb*100)).toFixed(0)}%`;
+                  }
+                }
+              });
+              const prevAddSum = prevSlot ? (Number(prevSlot.ceAddP || 0) + Number(prevSlot.peAddP || 0)) : 0;
+              const addDeltaP = Number(((ceAddP + peAddP) - prevAddSum).toFixed(1));
+              const prevUnwSum = prevSlot ? (Math.abs(Number(prevSlot.ceUnwP || 0)) + Math.abs(Number(prevSlot.peUnwP || 0))) : 0;
+              const unwDeltaP = Number(((Math.abs(ceUnwP) + Math.abs(peUnwP)) - prevUnwSum).toFixed(1));
               slots[slotLbl] = {
                 slot: slotLbl,
-                spot: Math.round(Number(s.spotNum)),
+                spot: Math.round(spotVal),
+                spotChgP,
                 ceAdd: s.callAddTotal || 0,
                 peAdd: s.putAddTotal || 0,
                 ceUnw: s.callUnwindTotal || 0,
                 peUnw: s.putUnwindTotal || 0,
                 ceAddP, peAddP, ceUnwP, peUnwP, ceNetP, peNetP, trend, tCol,
                 totVol, volChgP,
+                posT, intraT, peShare, peShareChg,
+                uoaCnt, maxOiJumpP, topUoaTxt,
+                addDeltaP, unwDeltaP,
               };
               try { localStorage.setItem(lsKey, JSON.stringify(slots)); } catch (_e) {}
             }
@@ -7077,6 +7129,67 @@
                 <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px;">
                   <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">Total Vol</th><th style="text-align:right;padding:3px 4px;">Vol Δ%</th><th style="text-align:right;padding:3px 4px;">Trend</th></tr></thead>
                   <tbody>${vRows}</tbody>
+                </table>`;
+
+              const posRows = list.map((x) => {
+                const sc = Number(x.spotChgP || 0), ps = Number(x.peShareChg || 0);
+                return `<tr style="border-bottom:1px solid #232933;">
+                  <td style="padding:4px 4px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}</td>
+                  <td style="padding:4px 4px;text-align:right;color:${sc >= 0 ? "#6fd1b4" : "#f28a8a"};">${x.spot} (${sc >= 0 ? "+" : ""}${sc.toFixed(2)}%)</td>
+                  <td style="padding:4px 4px;text-align:right;color:#d6d0c4;">${x.posT || "—"}</td>
+                  <td style="padding:4px 4px;text-align:right;color:${x.tCol};font-weight:700;">${x.intraT || x.trend}</td>
+                  <td style="padding:4px 4px;text-align:right;color:${ps >= 0 ? "#6fd1b4" : "#f28a8a"};">${ps >= 0 ? "+" : ""}${ps.toFixed(1)}%</td>
+                </tr>`;
+              }).join("");
+              window.__sparrowPosIntra15mHtml = `<div style="margin-top:10px;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Pos / Intra Trend Δ% Log (9:15–3:30 IST)</div>
+                <table class="mono" style="width:100%;border-collapse:collapse;font-size:10px;margin-top:4px;">
+                  <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">Spot Δ%</th><th style="text-align:right;padding:3px 4px;">Pos</th><th style="text-align:right;padding:3px 4px;">Intra</th><th style="text-align:right;padding:3px 4px;">PE Δ%</th></tr></thead>
+                  <tbody>${posRows}</tbody>
+                </table>`;
+
+              const unwRows = list.map((x) => {
+                const du = Number(x.unwDeltaP || 0);
+                return `<tr style="border-bottom:1px solid #232933;">
+                  <td style="padding:4px 4px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}</td>
+                  <td style="padding:4px 4px;text-align:right;color:#6fd1b4;">${x.ceUnwP || 0}%</td>
+                  <td style="padding:4px 4px;text-align:right;color:#f28a8a;">${x.peUnwP || 0}%</td>
+                  <td style="padding:4px 4px;text-align:right;font-weight:700;color:${du >= 0 ? "#c9a15a" : "#8a8377"};">${du >= 0 ? "+" : ""}${du}%</td>
+                </tr>`;
+              }).join("");
+              window.__sparrowUnwind15mHtml = `<div style="margin-top:10px;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put Unwind % Log (9:15–3:30 IST)</div>
+                <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px;">
+                  <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">CE Unw %</th><th style="text-align:right;padding:3px 4px;">PE Unw %</th><th style="text-align:right;padding:3px 4px;">15m Δ%</th></tr></thead>
+                  <tbody>${unwRows}</tbody>
+                </table>`;
+
+              const addRows = list.map((x) => {
+                const da = Number(x.addDeltaP || 0);
+                return `<tr style="border-bottom:1px solid #232933;">
+                  <td style="padding:4px 4px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}</td>
+                  <td style="padding:4px 4px;text-align:right;color:#e05252;">+${x.ceAddP || 0}%</td>
+                  <td style="padding:4px 4px;text-align:right;color:#3fa88a;">+${x.peAddP || 0}%</td>
+                  <td style="padding:4px 4px;text-align:right;font-weight:700;color:${da >= 0 ? "#6fd1b4" : "#f28a8a"};">${da >= 0 ? "+" : ""}${da}%</td>
+                </tr>`;
+              }).join("");
+              window.__sparrowAdd15mHtml = `<div style="margin-top:10px;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Call/Put Adding % Log (9:15–3:30 IST)</div>
+                <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px;">
+                  <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">CE Add %</th><th style="text-align:right;padding:3px 4px;">PE Add %</th><th style="text-align:right;padding:3px 4px;">15m Δ%</th></tr></thead>
+                  <tbody>${addRows}</tbody>
+                </table>`;
+
+              const uoaRows = list.map((x) => {
+                const has = Number(x.uoaCnt || 0) > 0;
+                return `<tr style="border-bottom:1px solid #232933;">
+                  <td style="padding:4px 4px;text-align:left;color:#e7e2d8;font-weight:700;">${x.slot}</td>
+                  <td style="padding:4px 4px;text-align:right;color:${has ? "#f2c464" : "#8a8377"};font-weight:700;">${x.uoaCnt || 0}</td>
+                  <td style="padding:4px 4px;text-align:right;color:${has ? "#6fd1b4" : "#8a8377"};">${x.maxOiJumpP || 0}%</td>
+                  <td style="padding:4px 4px;text-align:right;color:#d6d0c4;">${x.topUoaTxt || "Normal"}</td>
+                </tr>`;
+              }).join("");
+              window.__sparrowUoa15mHtml = `<div style="margin-top:10px;font-size:10.5px;font-weight:700;color:#c9a15a;">15-Min Unusual OI Activity % Log (9:15–3:30 IST)</div>
+                <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px;">
+                  <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:3px 4px;">Time</th><th style="text-align:right;padding:3px 4px;">Spikes</th><th style="text-align:right;padding:3px 4px;">Max Δ%</th><th style="text-align:right;padding:3px 4px;">Top Strike</th></tr></thead>
+                  <tbody>${uoaRows}</tbody>
                 </table>`;
               const rowsHtml = list.map((x) =>
                 `<tr style="border-bottom:1px solid #232933;">
@@ -8400,7 +8513,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v37") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v38") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
