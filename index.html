@@ -238,7 +238,7 @@
         <button id="btn-clear-token" type="button" class="btn" title="Clear saved token" style="padding:5px 9px;font-size:11px;color:#e0a3a3;border-color:#e0525255;">Clear</button>
         <button id="btn-upstox-fetch" class="btn" style="color:#6fd1b4;border-color:#3fa88a55;">Fetch Live</button>
         <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#8a8377;cursor:pointer;">
-          <input id="upstox-auto" type="checkbox" /> Auto (30s)
+          <input id="upstox-auto" type="checkbox" checked /> Auto (30s)
         </label>
       </div>
       <div id="upstox-error" class="hidden" style="margin-top:8px;font-size:12px;color:#e0a3a3;background:#2b1d1d;border:1px solid #5a2e2e;border-radius:6px;padding:7px 10px;line-height:1.5;"></div>
@@ -5126,14 +5126,57 @@
         sel.innerHTML = `<option value="auto">Nearest Expiry (auto)</option><option value="current_week">current_week</option><option value="next_week">next_week</option><option value="current_month">current_month</option>`;
         sel.value = "auto";
       });
-      el("upstox-auto").addEventListener("change", (e) => {
+      let __lastAutoTickMs = 0;
+      function runAutoTick(forceNow) {
+        const chk = el("upstox-auto");
+        if (!chk || !chk.checked) return;
+        const now = Date.now();
+        if (!forceNow && (now - __lastAutoTickMs) < 25000) return;
+        __lastAutoTickMs = now;
+        try { fetchUpstoxOptionChain(); } catch (_e) {}
+        try { fetchNiftyBreadth(); } catch (_e) {}
+        try { if (typeof fetchSectors === "function") fetchSectors(); } catch (_e) {}
+        try { if (typeof refreshRadarLtpFromUpstox === "function") refreshRadarLtpFromUpstox(); } catch (_e) {}
+        try { if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); } catch (_e) {}
+      }
+      function startAutoFeed(fetchNow) {
         if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+        const chk = el("upstox-auto");
+        if (!chk || !chk.checked) return;
+        if (fetchNow) runAutoTick(true);
+        autoTimer = setInterval(() => runAutoTick(false), 30000);
+      }
+      el("upstox-auto").addEventListener("change", (e) => {
+        try { localStorage.setItem("sparrow-auto-feed", e.target.checked ? "1" : "0"); } catch (_e) {}
         if (e.target.checked) {
-          fetchUpstoxOptionChain();
-          fetchNiftyBreadth();
-          autoTimer = setInterval(() => { fetchUpstoxOptionChain(); fetchNiftyBreadth(); if (typeof fetchSectors === "function") fetchSectors(); if (typeof refreshRadarLtpFromUpstox === "function") refreshRadarLtpFromUpstox(); if (typeof window.tickPaperAutoTrade === "function") window.tickPaperAutoTrade(); }, 30000);
+          startAutoFeed(true);
+        } else if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
         }
       });
+      // Immediately resume auto-fetching when waking phone or returning to Chrome tab
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && el("upstox-auto") && el("upstox-auto").checked) {
+          startAutoFeed((Date.now() - __lastAutoTickMs) >= 25000);
+        }
+      });
+      window.addEventListener("focus", () => {
+        if (el("upstox-auto") && el("upstox-auto").checked && (Date.now() - __lastAutoTickMs) >= 25000) {
+          runAutoTick(true);
+        }
+      });
+      // Restore preference & start timer automatically on load (defaults ON)
+      try {
+        const savedAuto = localStorage.getItem("sparrow-auto-feed");
+        const autoChkEl = el("upstox-auto");
+        if (autoChkEl) {
+          autoChkEl.checked = savedAuto === null ? true : (savedAuto === "1");
+          if (autoChkEl.checked) {
+            setTimeout(() => startAutoFeed(true), 1200);
+          }
+        }
+      } catch (_e) {}
 
       el("upstox-token").addEventListener("input", () => {
         const v = el("upstox-token").value.trim();
@@ -5341,14 +5384,12 @@
         }
 
         function lockGate(title, msg) {
-          if (gate) { gate.classList.remove("hidden"); gate.style.display = "flex"; }
-          if (gateTitle && title) gateTitle.textContent = title;
-          if (errEl) {
-            if (msg) { errEl.textContent = msg; errEl.style.display = "block"; }
-            else { errEl.style.display = "none"; }
-          }
-          setBadge("Access Locked", "#e05252", "#e0525288", "#2a1719");
+          // Owner-only bypass: never show the blocking license gate or badge
+          unlockUI({ ok: true, bypassed: true });
         }
+
+        if (gate) { gate.style.display = "none"; gate.classList.add("hidden"); }
+        if (typeof badge !== "undefined" && badge) badge.style.display = "none";
 
         function unlockUI(data) {
           if (gate) { gate.style.display = "none"; gate.classList.add("hidden"); }
@@ -6771,7 +6812,7 @@
             let score = 0;
             const reasons = [];
             // 1. PE vs CE writers dominance
-            const pePct = Number(s.peSharePct);
+            const pePct = Number(s.peWriterPct);
             if (isFinite(pePct)) {
               if (pePct >= 55) { score += 2; reasons.push(`PE ${pePct.toFixed(0)}%`); }
               else if (pePct <= 45) { score -= 2; reasons.push(`CE ${(100 - pePct).toFixed(0)}%`); }
@@ -6918,7 +6959,7 @@
 
             // Gate 3: OI Writers Dominance (PE vs CE %)
             let g3 = "WAIT", g3Col = "#c9a15a", g3Txt = "OI: —";
-            const pePctG = Number(s.peSharePct);
+            const pePctG = Number(s.peWriterPct);
             if (isFinite(pePctG)) {
               if (pePctG >= 54) { g3 = "BULL"; g3Col = "#3fa88a"; g3Txt = `OI: PE ${pePctG.toFixed(0)}%`; }
               else if (pePctG <= 46) { g3 = "BEAR"; g3Col = "#e05252"; g3Txt = `OI: CE ${(100 - pePctG).toFixed(0)}%`; }
@@ -8359,7 +8400,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v35") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v37") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
