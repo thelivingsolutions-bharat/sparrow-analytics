@@ -290,7 +290,6 @@
           </tbody>
         </table>
       </div>
-        <div id="oi-15m-log-wrap" style="margin-top:8px;"></div>
     </div>
 
     <!-- Bullish F&O & Swing Watchlist (EOD Mon, 21 Dec 2026 -> Tue, 22 Dec 2026) -->
@@ -6403,15 +6402,20 @@
                   if (saved) prev = JSON.parse(saved);
                 }
                 const spNow = (s && Number(s.spotNum) > 0) ? Number(s.spotNum) : null;
+                const isDummyFeed = !spNow || spNow === 25000 || (s && Array.isArray(s.nearAtmRows) && s.nearAtmRows.length <= 2);
                 const staleForSpot = prev && spNow && (
-                  (prev.sup != null && Math.abs(Number(prev.sup) - spNow) > spNow * 0.35) ||
-                  (prev.res != null && Math.abs(Number(prev.res) - spNow) > spNow * 0.35)
+                  (prev.sup != null && spNow < Number(prev.sup)) ||
+                  (prev.res != null && spNow > Number(prev.res)) ||
+                  (prev.sup != null && Math.abs(Number(prev.sup) - spNow) > spNow * 0.025) ||
+                  (prev.res != null && Math.abs(Number(prev.res) - spNow) > spNow * 0.025)
                 );
                 const expired = !prev || staleForSpot || !prev.ts || (now - prev.ts) >= 30 * 60 * 1000;
                 const supChanged = prev && oiSup != null && prev.sup !== oiSup;
                 const resChanged = prev && oiRes != null && prev.res !== oiRes;
-                if (expired || (!prev.sup && oiSup != null) || (!prev.res && oiRes != null)) {
-                  prev = { sup: oiSup, res: oiRes, ts: now, sym: symLbl };
+                if (isDummyFeed) {
+                  lockTag = "Live OI";
+                } else if (expired || (!prev.sup && oiSup != null) || (!prev.res && oiRes != null)) {
+                  prev = { sup: oiSup, res: oiRes, spot: spNow, ts: now, sym: symLbl };
                   window.__sparrowOiSr30mBySym[symLbl] = prev;
                   localStorage.setItem(rawKey, JSON.stringify(prev));
                 } else {
@@ -6916,11 +6920,15 @@
           ];
           for (const [oldLbl, order, newLbl] of map) {
             if (htmlRow.includes(`>${oldLbl}<`) || htmlRow.includes(`>${oldLbl} `)) {
-              return { order, html: htmlRow.replace(oldLbl, newLbl) };
+              return { order, html: htmlRow.split(oldLbl).join(newLbl) };
             }
           }
           return { order: 99, html: htmlRow };
-        }).sort((a, b) => a.order - b.order).map((x) => x.html).join("");
+        }).sort((a, b) => a.order - b.order).map((x) =>
+          x.order === 1
+            ? x.html + `<tr style="border-bottom:1px solid #262c36;"><td colspan="2" style="padding:6px 0;"><div id="oi-15m-log-wrap"></div></td></tr>`
+            : x.html
+        ).join("");
 
         // ---- 4-Gate Decision Strip (15m HTF + VWAP + OI Writers + ADX >= 16) ----
         try {
@@ -8513,7 +8521,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v38") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v39") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
