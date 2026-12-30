@@ -830,7 +830,7 @@
     <!-- Stacked Vertical Open Interest & Change in Open Interest Charts (11 Strikes Around ATM) -->
     <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:18px;">
       <!-- Vertical Open Interest Card -->
-      <div style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;padding:16px 14px 12px;">
+      <div id="oi-vertical-card" style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;padding:16px 14px 12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px 4px;flex-wrap:wrap;gap:8px;">
           <div>
             <div style="font-size:14px;font-weight:700;color:#e7e2d8;">Open Interest</div>
@@ -855,7 +855,7 @@
       </div>
 
       <!-- Vertical Change in Open Interest Card -->
-      <div style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;padding:16px 14px 12px;">
+      <div id="oi-chg-vertical-card" style="background:#1e232b;border:1px solid #2b313b;border-radius:10px;padding:16px 14px 12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px 4px;flex-wrap:wrap;gap:8px;">
           <div>
             <div style="font-size:14px;font-weight:700;color:#e7e2d8;">Change in Open Interest</div>
@@ -1890,7 +1890,7 @@
               el("index-ma-title").textContent = `${instLabel} Daily EMA (DEMA) & Weekly EMA (WEMA)`;
               el("index-ma-alert-badge").textContent = alerts.length ? `ALERT: ${alerts.join(" · ")}` : "No MA proximity alert (±0.4%)";
               el("index-ma-alert-badge").style.color = alerts.length ? "#f2c464" : "#8a8377";
-              window.__sparrowMaSummary = { alerts: [...alerts], nearCount: alerts.length, maRows: maRows.map((m) => ({ p: m.p, dema: m.dema, wema: m.wema, demaNear: m.demaNear, wemaNear: m.wemaNear })) };
+              window.__sparrowMaSummary = { spot: curPrice, instLabel, alerts: [...alerts], nearCount: alerts.length, maRows: maRows.map((m) => ({ p: m.p, dema: m.dema, wema: m.wema, sma: m.sma, demaNear: m.demaNear, wemaNear: m.wemaNear })) };
               try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
               if (alerts.length) {
                 const ipMa = `${instLabel} (${curPrice}): ${alerts.join(" · ")}`;
@@ -1906,7 +1906,13 @@
                   sendTelegramAlert(maMsg);
                 }
               }
+              const dAbove = maRows.filter((m) => m.dema != null && curPrice >= m.dema).length;
+              const wAbove = maRows.filter((m) => m.wema != null && curPrice >= m.wema).length;
               el("index-ma-body").innerHTML = `
+                <div class="mono" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding:6px 10px;border-radius:7px;background:#161a20;border:1px solid #c9a15a66;font-size:11.5px;">
+                  <span>Spot Price: <b style="color:#f2c464;font-size:12.5px;">${Number(curPrice).toFixed(2)}</b></span>
+                  <span style="font-size:10.5px;color:#b8b2a6;">Above DEMA: <b style="color:${dAbove >= 4 ? "#3fa88a" : (dAbove <= 2 ? "#e05252" : "#c9a15a")};">${dAbove}/${maRows.length}</b> · Above WEMA: <b style="color:${wAbove >= 4 ? "#3fa88a" : (wAbove <= 2 ? "#e05252" : "#c9a15a")};">${wAbove}/${maRows.length}</b></span>
+                </div>
                 <div style="overflow-x:auto;">
                   <table class="oi-table mono" style="font-size:11.5px;width:100%;">
                     <thead>
@@ -2678,11 +2684,18 @@
             : "200 EMA loading";
 
           const chip = (lbl, val, col) => `<span style="padding:2px 7px;border-radius:5px;background:#161a20;border:1px solid #2b313b;color:#b8b2a6;">${lbl}: <b style="color:${col};">${val != null ? val.toFixed(0) : "—"}</b></span>`;
+          const spotNowEma = (lastC != null && Number.isFinite(Number(lastC))) ? Number(lastC) : null;
+          const emaVals = [e10, e20, e30, e50, e100, e200].filter((v) => v != null && Number.isFinite(v));
+          const aboveCnt = spotNowEma != null ? emaVals.filter((v) => spotNowEma >= v).length : 0;
           emaBox.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
               <span style="font-weight:700;color:${sColor};">5m EMA Strategy: ${sLabel}</span>
               <span style="font-size:10.5px;display:flex;gap:8px;align-items:center;"><b style="color:${trend15mColor};">${trend15m}</b><span style="color:#8a8377;">· ${macroNote} · 2-bar lock ON</span></span>
             </div>
+            ${spotNowEma != null ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;padding:4px 9px;border-radius:6px;background:#262117;border:1px solid #c9a15a88;font-size:11px;">
+              <span style="color:#f2c464;font-weight:700;">━━ SPOT PRICE: ${spotNowEma.toFixed(2)} ━━</span>
+              <span style="color:#b8b2a6;font-size:10px;">Above <b style="color:${aboveCnt >= 4 ? "#3fa88a" : (aboveCnt <= 2 ? "#e05252" : "#c9a15a")};">${aboveCnt}/${emaVals.length}</b> EMAs (10–200)</span>
+            </div>` : ""}
             <div style="font-size:10.5px;color:#b8b2a6;margin-bottom:6px;">${sRule}</div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${chip("10", e10, "#f2c464")}
@@ -6109,10 +6122,15 @@
                 <td style="padding:5px 6px;text-align:right;color:${c15};">${v15 != null ? v15.toFixed(1) + (sp >= v15 ? " ↑" : " ↓") : "—"}</td>
               </tr>`;
             }).join("");
-            return `<div style="margin-bottom:8px;color:#b8b2a6;">Spot: <b style="color:#f2c464;">${eg.spot.toFixed(1)}</b> · 50/200 Golden Cross (5m): <b style="color:${eg.gc5 ? "#3fa88a" : "#e05252"};">${eg.gc5 ? "BULL" : "BEAR"}</b> · (15m): <b style="color:${eg.gc15 ? "#3fa88a" : "#e05252"};">${eg.gc15 ? "BULL" : "BEAR"}</b></div>
+            const spotRow = `<tr style="background:#262117;border-top:1px solid #c9a15a88;border-bottom:1px solid #c9a15a88;">
+              <td style="padding:6px 6px;font-weight:700;color:#f2c464;">━━ SPOT PRICE</td>
+              <td style="padding:6px 6px;text-align:right;font-weight:700;color:#f2c464;">${eg.spot.toFixed(2)}</td>
+              <td style="padding:6px 6px;text-align:right;font-weight:700;color:#f2c464;">${eg.spot.toFixed(2)}</td>
+            </tr>`;
+            return `<div style="margin-bottom:8px;color:#b8b2a6;">Spot: <b style="color:#f2c464;">${eg.spot.toFixed(2)}</b> · 50/200 Golden Cross (5m): <b style="color:${eg.gc5 ? "#3fa88a" : "#e05252"};">${eg.gc5 ? "BULL" : "BEAR"}</b> · (15m): <b style="color:${eg.gc15 ? "#3fa88a" : "#e05252"};">${eg.gc15 ? "BULL" : "BEAR"}</b></div>
               <table class="mono" style="width:100%;border-collapse:collapse;font-size:11.5px;">
                 <thead><tr style="color:#8a8377;border-bottom:1px solid #333b47;"><th style="text-align:left;padding:4px 6px;">Period</th><th style="text-align:right;padding:4px 6px;">5m EMA</th><th style="text-align:right;padding:4px 6px;">15m EMA</th></tr></thead>
-                <tbody>${trs}</tbody>
+                <tbody>${spotRow}${trs}</tbody>
               </table>`;
           }
           if (targetId === "modal-straddle-dir") {
@@ -6157,10 +6175,10 @@
           overlay.addEventListener("click", (e) => { if (e.target === overlay) window.__sparrowCloseModal(); });
 
           const box = document.createElement("div");
-          box.style.cssText = "background:#1e232b;border:1px solid #c9a15a88;border-radius:12px;width:100%;max-width:680px;max-height:84vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.65);";
+          box.style.cssText = "background:#1e232b;border:1px solid #c9a15a88;border-radius:12px;width:100%;max-width:720px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.65);";
 
           const hdr = document.createElement("div");
-          hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#161a20;border-bottom:1px solid #2b313b;";
+          hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#161a20;border-bottom:1px solid #2b313b;flex-shrink:0;";
           const title = document.createElement("span");
           title.style.cssText = "font-size:13px;font-weight:700;color:#e7e2d8;";
           title.textContent = titleText || "Widget Details";
@@ -6193,7 +6211,7 @@
           hdr.appendChild(actions);
 
           const body = document.createElement("div");
-          body.style.cssText = "padding:12px 14px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;color:#e7e2d8;font-size:11.5px;";
+          body.style.cssText = "flex:1;min-height:0;padding:12px 14px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;color:#e7e2d8;font-size:11.5px;";
           const snapData = window.__sparrowSnapshot || null;
           const customHtml = (typeof window.__sparrowBuildSnapModalHtml === "function")
             ? window.__sparrowBuildSnapModalHtml(targetId, titleText, snapData)
@@ -6203,7 +6221,39 @@
           } else {
             const clone = t.cloneNode(true);
             clone.classList?.remove("hidden");
-            if (clone.style) clone.style.display = "";
+            if (clone.style) {
+              clone.style.display = "";
+              clone.style.marginBottom = "0";
+              clone.style.maxHeight = "none";
+              clone.style.overflow = "visible";
+            }
+            // Copy live <canvas> bitmaps so Chart.js / Renko canvases render complete & uncropped
+            try {
+              const srcCanvases = t.querySelectorAll ? t.querySelectorAll("canvas") : [];
+              const dstCanvases = clone.querySelectorAll ? clone.querySelectorAll("canvas") : [];
+              srcCanvases.forEach((srcC, idx) => {
+                const dstC = dstCanvases[idx];
+                if (!dstC || !srcC.width || !srcC.height) return;
+                dstC.width = srcC.width;
+                dstC.height = srcC.height;
+                dstC.style.width = "100%";
+                dstC.style.height = "auto";
+                dstC.style.display = "block";
+                const dCtx = dstC.getContext("2d");
+                if (dCtx) dCtx.drawImage(srcC, 0, 0);
+                if (dstC.parentElement && dstC.parentElement.style) {
+                  dstC.parentElement.style.height = "auto";
+                  dstC.parentElement.style.overflow = "visible";
+                }
+              });
+            } catch (_e) {}
+            // Ensure Renko / Early Trigger Desk inner blocks never clip horizontally or vertically
+            if (targetId === "early-trigger-card") {
+              clone.querySelectorAll?.("div").forEach((d) => {
+                if (d.style && d.style.overflow === "hidden") d.style.overflow = "visible";
+                if (d.style && d.style.maxHeight) d.style.maxHeight = "none";
+              });
+            }
             clone.removeAttribute("id");
             clone.querySelectorAll?.("[id]").forEach((elx) => elx.removeAttribute("id"));
             body.appendChild(clone);
@@ -6434,7 +6484,27 @@
               : `<span style="color:#8a8377;">—</span>`;
             return row("8a. OI Support / Resist.", oiHtml, oiSub, "near-atm-container");
           })(),
-          row("9. Near DEMA / WEMA", maHtml, "", "index-ma-alert-badge"),
+          row("9. Near DEMA / WEMA", maHtml, "", "index-ma-card"),
+          (() => {
+            const ceTot = s && s.totCallOI != null ? fmtN(s.totCallOI) : "—";
+            const peTot = s && s.totPutOI != null ? fmtN(s.totPutOI) : "—";
+            const oiVal = s && (s.totCallOI != null || s.totPutOI != null)
+              ? `CE <b style="color:#e05252;">${ceTot}</b> · PE <b style="color:#3fa88a;">${peTot}</b>`
+              : `<span style="color:#8a8377;">View OI Chart</span>`;
+            const oiSub = s && (s.chainMaxSup != null || s.chainMaxRes != null)
+              ? `Max PE ${s.chainMaxSup ?? "—"} · Max CE ${s.chainMaxRes ?? "—"}`
+              : "11 Strikes Around ATM";
+            return row("10a. Open Interest", oiVal, oiSub, "oi-vertical-card");
+          })(),
+          (() => {
+            const ceChg = s && s.totCallChg != null ? s.totCallChg : (s && s.callAdd != null ? s.callAdd : null);
+            const peChg = s && s.totPutChg != null ? s.totPutChg : (s && s.putAdd != null ? s.putAdd : null);
+            const fmtSigned = (v) => (v == null || !Number.isFinite(Number(v))) ? "—" : ((Number(v) >= 0 ? "+" : "") + fmtN(v));
+            const chgVal = (ceChg != null || peChg != null)
+              ? `CE <b style="color:${Number(ceChg) >= 0 ? "#e05252" : "#f2a65a"};">${fmtSigned(ceChg)}</b> · PE <b style="color:${Number(peChg) >= 0 ? "#3fa88a" : "#5fa8e8"};">${fmtSigned(peChg)}</b>`
+              : `<span style="color:#8a8377;">View Chg in OI</span>`;
+            return row("10b. Change in Open Interest", chgVal, "Intraday Call vs Put OI Δ", "oi-chg-vertical-card");
+          })(),
           row("10. Sector Movers", secHtml, secSub, "sector-movers-card"),
           row("11. Call / Put Unwind", unHtml, unSub, "modal-unwind"),
           row("12. Call / Put Adding", addHtml, "", "modal-adding"),
@@ -6898,25 +6968,27 @@
             ["13. Strike IV (ATM)", 8, "8. Strike IV (ATM)"],
             ["8a. OI Support / Resist.", 9, "9. OI Support / Resist."],
             ["5. PE / CE Writers", 10, "10. PE / CE Writers"],
-            ["11. Call / Put Unwind", 11, "11. Call / Put Unwind"],
-            ["12. Call / Put Adding", 12, "12. Call / Put Adding"],
-            ["15d. 3-Strike Call/Put Δ", 13, "13. 3-Strike Call/Put Δ"],
-            ["17. Unusual OI Activity", 14, "14. Unusual OI Activity"],
-            ["15b. Volume &amp; Liquidity", 15, "15. Volume &amp; Liquidity"],
-            ["8. Intraday S / R", 16, "16. Intraday S / R"],
-            ["15h. EMA 10–200 (5m/15m)", 17, "17. EMA 10–200 (5m/15m)"],
-            ["15c. Fibonacci Levels", 18, "18. Fibonacci Levels"],
-            ["9. Near DEMA / WEMA", 19, "19. Near DEMA / WEMA"],
-            ["14. SuperTrend / RSI", 20, "20. SuperTrend / RSI"],
-            ["15a. Bias Score / Regime", 21, "21. Bias Score / Regime"],
-            ["15. MaxPain / Straddle", 22, "22. MaxPain / Straddle"],
-            ["15e. Renko Conclusion", 23, "23. Renko Conclusion"],
-            ["15f. Price Action (15m)", 24, "24. Price Action (15m)"],
-            ["15j. ATM Straddle Direction", 25, "25. ATM Straddle Direction"],
-            ["16. ATM OI Outlook (30m)", 26, "26. ATM OI Outlook (30m)"],
-            ["15i. Liquidity Sweep", 27, "27. Liquidity Sweep"],
-            ["15g. Trade Plan", 28, "28. Trade Plan"],
-            ["29. Tomorrow Gap Up / Down", 29, "29. Tomorrow Gap Up / Down"],
+            ["10a. Open Interest", 11, "11. Open Interest"],
+            ["10b. Change in Open Interest", 12, "12. Change in Open Interest"],
+            ["11. Call / Put Unwind", 13, "13. Call / Put Unwind"],
+            ["12. Call / Put Adding", 14, "14. Call / Put Adding"],
+            ["15d. 3-Strike Call/Put Δ", 15, "15. 3-Strike Call/Put Δ"],
+            ["17. Unusual OI Activity", 16, "16. Unusual OI Activity"],
+            ["15b. Volume &amp; Liquidity", 17, "17. Volume &amp; Liquidity"],
+            ["8. Intraday S / R", 18, "18. Intraday S / R"],
+            ["15h. EMA 10–200 (5m/15m)", 19, "19. EMA 10–200 (5m/15m)"],
+            ["15c. Fibonacci Levels", 20, "20. Fibonacci Levels"],
+            ["9. Near DEMA / WEMA", 21, "21. Near DEMA / WEMA"],
+            ["14. SuperTrend / RSI", 22, "22. SuperTrend / RSI"],
+            ["15a. Bias Score / Regime", 23, "23. Bias Score / Regime"],
+            ["15. MaxPain / Straddle", 24, "24. MaxPain / Straddle"],
+            ["15e. Renko Conclusion", 25, "25. Renko Conclusion"],
+            ["15f. Price Action (15m)", 26, "26. Price Action (15m)"],
+            ["15j. ATM Straddle Direction", 27, "27. ATM Straddle Direction"],
+            ["16. ATM OI Outlook (30m)", 28, "28. ATM OI Outlook (30m)"],
+            ["15i. Liquidity Sweep", 29, "29. Liquidity Sweep"],
+            ["15g. Trade Plan", 30, "30. Trade Plan"],
+            ["29. Tomorrow Gap Up / Down", 31, "31. Tomorrow Gap Up / Down"],
           ];
           for (const [oldLbl, order, newLbl] of map) {
             if (htmlRow.includes(`>${oldLbl}<`) || htmlRow.includes(`>${oldLbl} `)) {
@@ -6926,7 +6998,7 @@
           return { order: 99, html: htmlRow };
         }).sort((a, b) => a.order - b.order).map((x) =>
           x.order === 1
-            ? x.html + `<tr style="border-bottom:1px solid #262c36;"><td colspan="2" style="padding:6px 0;"><div id="oi-15m-log-wrap"></div></td></tr>`
+            ? `<tr style="border-bottom:1px solid #262c36;"><td colspan="2" style="padding:6px 0;"><div id="oi-15m-log-wrap"></div></td></tr>` + x.html
             : x.html
         ).join("");
 
@@ -8521,7 +8593,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v39") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v40") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
