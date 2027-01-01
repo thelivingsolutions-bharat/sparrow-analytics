@@ -10205,9 +10205,166 @@
       }
 
       // ================================================================
-      // 4. PRO TECHNICAL SETUP ENGINE (v49: VWAP, ST, S/R, Pivot, ATR, Supply/Demand, GC/DC, 52W H/L, Vol Shocker — No EMA clutter)
+      // 4. PRO TECHNICAL SETUP ENGINE (v50: VWAP, ST, CPR TC/P/BC, S/R, ATR Bull/Bear, RSI, ADX Bull/Bear, Supply/Demand, GC/DC, 52W H/L, Vol Shocker, Deliv %, OI Buildup — No EMA clutter)
       // ================================================================
       const proTechCache = {};
+      const screenerCacheKey = "sparrow-screener-cache-v1";
+      let screenerMemCache = {};
+      try {
+        screenerMemCache = JSON.parse(localStorage.getItem(screenerCacheKey) || "{}") || {};
+      } catch (_e) { screenerMemCache = {}; }
+
+      function saveScreenerCache() {
+        try {
+          const keys = Object.keys(screenerMemCache);
+          if (keys.length > 80) {
+            keys.sort((a, b) => (screenerMemCache[a].ts || 0) - (screenerMemCache[b].ts || 0));
+            keys.slice(0, keys.length - 80).forEach((k) => delete screenerMemCache[k]);
+          }
+          localStorage.setItem(screenerCacheKey, JSON.stringify(screenerMemCache));
+        } catch (_e) {}
+      }
+
+      async function fetchWithCorsRelay(targetUrl, timeoutMs) {
+        const relays = [
+          (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+          (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+        ];
+        for (const build of relays) {
+          try {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 7000) : null;
+            const res = await fetch(build(targetUrl), ctrl ? { signal: ctrl.signal } : {});
+            if (timer) clearTimeout(timer);
+            if (res && res.ok) {
+              const txt = await res.text();
+              if (txt && txt.length > 200) return txt;
+            }
+          } catch (_e) {}
+        }
+        return null;
+      }
+
+      function parseScreenerHtml(htmlText) {
+        try {
+          const doc = new DOMParser().parseFromString(htmlText, "text/html");
+          const ratios = {};
+          doc.querySelectorAll("#top-ratios li").forEach((li) => {
+            const nameEl = li.querySelector(".name");
+            const valEl = li.querySelector(".value");
+            if (!nameEl || !valEl) return;
+            const k = nameEl.textContent.replace(/\s+/g, " ").trim().toLowerCase();
+            const v = valEl.textContent.replace(/\s+/g, " ").trim();
+            ratios[k] = v;
+          });
+          const mcap = ratios["market cap"] || "";
+          const pe = ratios["stock p/e"] || "";
+          const roce = ratios["roce"] || "";
+          const roe = ratios["roe"] || "";
+          const highLow = ratios["high / low"] || "";
+
+          // Extract latest quarter Sales & Net Profit YoY from #quarters table
+          let qtrSummary = "";
+          const qTable = doc.querySelector("#quarters table");
+          if (qTable) {
+            const rows = Array.from(qTable.querySelectorAll("tbody tr"));
+            const parseNums = (tr) => Array.from(tr.querySelectorAll("td")).slice(1).map((td) => {
+              const n = parseFloat(td.textContent.replace(/[,%\s]/g, ""));
+              return Number.isFinite(n) ? n : null;
+            });
+            const salesRow = rows.find((r) => /sales|revenue/i.test((r.cells[0] && r.cells[0].textContent) || ""));
+            const patRow = rows.find((r) => /net profit/i.test((r.cells[0] && r.cells[0].textContent) || ""));
+            const qParts = [];
+            if (salesRow) {
+              const vals = parseNums(salesRow);
+              const cur = vals[vals.length - 1], prevY = vals.length >= 5 ? vals[vals.length - 5] : null;
+              if (cur != null && prevY != null && Math.abs(prevY) > 0) {
+                const yoy = ((cur - prevY) / Math.abs(prevY) * 100).toFixed(0);
+                qParts.push(`Rev ${Number(yoy) >= 0 ? "+" : ""}${yoy}% YoY`);
+              }
+            }
+            if (patRow) {
+              const vals = parseNums(patRow);
+              const cur = vals[vals.length - 1], prevY = vals.length >= 5 ? vals[vals.length - 5] : null;
+              if (cur != null && prevY != null && Math.abs(prevY) > 0) {
+                const yoy = ((cur - prevY) / Math.abs(prevY) * 100).toFixed(0);
+                qParts.push(`PAT ${Number(yoy) >= 0 ? "+" : ""}${yoy}% YoY`);
+              }
+            }
+            if (qParts.length) qtrSummary = qParts.join(" · ");
+          }
+
+          // Extract sector/industry breadcrumb
+          let sector = "";
+          const peerLinks = Array.from(doc.querySelectorAll("#peers p.sub a"));
+          if (peerLinks.length) {
+            sector = peerLinks[peerLinks.length - 1].textContent.trim();
+          }
+
+          // Extract first Pro highlight as fundamental note
+          let proNote = "";
+          const firstPro = doc.querySelector(".pros ul li");
+          if (firstPro) proNote = firstPro.textContent.replace(/\s+/g, " ").trim();
+
+          const finParts = [];
+          if (mcap) finParts.push(`MCap ${mcap}`);
+          if (pe) finParts.push(`P/E ${pe}`);
+          if (roce) finParts.push(`ROCE ${roce}`);
+          else if (roe) finParts.push(`ROE ${roe}`);
+          if (qtrSummary) finParts.push(qtrSummary);
+
+          if (!finParts.length) return null;
+          return {
+            financials: finParts.join(" | "),
+            sector,
+            highLow,
+            proNote,
+          };
+        } catch (_e) { return null; }
+      }
+
+      async function fetchGoogleNewsHeadline(symbol) {
+        try {
+          const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(symbol + " NSE stock")}&hl=en-IN&gl=IN&ceid=IN:en`;
+          const xml = await fetchWithCorsRelay(rssUrl, 5500);
+          if (!xml) return "";
+          const doc = new DOMParser().parseFromString(xml, "text/xml");
+          const item = doc.querySelector("item");
+          if (!item) return "";
+          const title = (item.querySelector("title") && item.querySelector("title").textContent || "").trim();
+          return title.length > 130 ? title.slice(0, 127) + "…" : title;
+        } catch (_e) { return ""; }
+      }
+
+      async function fetchLiveScreenerData(symbol) {
+        const up = String(symbol || "").trim().toUpperCase();
+        if (!up) return null;
+        const cached = screenerMemCache[up];
+        if (cached && cached.ts && (Date.now() - cached.ts) < 6 * 3600 * 1000 && (cached.financials || cached.news)) {
+          return cached;
+        }
+        const [htmlCons, newsTitle] = await Promise.all([
+          fetchWithCorsRelay(`https://www.screener.in/company/${encodeURIComponent(up)}/consolidated/`, 6500),
+          fetchGoogleNewsHeadline(up),
+        ]);
+        let parsed = htmlCons ? parseScreenerHtml(htmlCons) : null;
+        if (!parsed) {
+          const htmlSolo = await fetchWithCorsRelay(`https://www.screener.in/company/${encodeURIComponent(up)}/`, 6000);
+          if (htmlSolo) parsed = parseScreenerHtml(htmlSolo);
+        }
+        const result = {
+          financials: parsed ? parsed.financials : "",
+          sector: parsed ? parsed.sector : "",
+          proNote: parsed ? parsed.proNote : "",
+          news: newsTitle || (parsed && parsed.proNote ? parsed.proNote : ""),
+          ts: Date.now(),
+        };
+        if (result.financials || result.news) {
+          screenerMemCache[up] = result;
+          saveScreenerCache();
+        }
+        return result;
+      }
 
       function stripEmaClutter(txt) {
         if (!txt) return "";
@@ -10225,16 +10382,97 @@
         return kept.join(" | ");
       }
 
-      function calcAtr14(candles) {
-        if (!candles || candles.length < 15) return null;
+      function extractEodFlowMeta(rawEodTech) {
+        const res = { deliv: "", oi: "", cprTag: "", extras: [] };
+        if (!rawEodTech) return res;
+        const parts = String(rawEodTech).split("|").map((p) => p.trim()).filter(Boolean);
+        for (const p of parts) {
+          if (/^Deliv/i.test(p)) res.deliv = p;
+          else if (/^OI/i.test(p)) res.oi = p;
+          else if (/CPR/i.test(p)) res.cprTag = p;
+          else if (/^>?\d+\/\d+(\/\d+)?\s*EMA|^EMA\s*\d+\/\d+|^\d+EMA\s*PB|^RSI|^ADX|^Vol/i.test(p)) continue;
+          else res.extras.push(p);
+        }
+        return res;
+      }
+
+      function calcAtr14WithSeries(candles) {
+        if (!candles || candles.length < 15) return { atr: null, prevAtrAvg: null };
         const trs = [];
         for (let i = 1; i < candles.length; i++) {
           const h = candles[i].h, l = candles[i].l, pc = candles[i - 1].c;
           trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
         }
         let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
-        for (let i = 14; i < trs.length; i++) atr = (atr * 13 + trs[i]) / 14;
-        return Number(atr.toFixed(2));
+        const series = [atr];
+        for (let i = 14; i < trs.length; i++) {
+          atr = (atr * 13 + trs[i]) / 14;
+          series.push(atr);
+        }
+        const recent = series.slice(-11, -1);
+        const prevAtrAvg = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : atr;
+        return { atr: Number(atr.toFixed(2)), prevAtrAvg: Number(prevAtrAvg.toFixed(2)) };
+      }
+
+      function calcRsi14(candles) {
+        if (!candles || candles.length < 16) return null;
+        let gains = 0, losses = 0;
+        for (let i = 1; i <= 14; i++) {
+          const diff = candles[i].c - candles[i - 1].c;
+          if (diff >= 0) gains += diff; else losses -= diff;
+        }
+        let avgG = gains / 14, avgL = losses / 14;
+        for (let i = 15; i < candles.length; i++) {
+          const diff = candles[i].c - candles[i - 1].c;
+          avgG = (avgG * 13 + (diff > 0 ? diff : 0)) / 14;
+          avgL = (avgL * 13 + (diff < 0 ? -diff : 0)) / 14;
+        }
+        if (avgL === 0) return 100;
+        const rs = avgG / avgL;
+        return Number((100 - 100 / (1 + rs)).toFixed(1));
+      }
+
+      function calcAdx14(candles) {
+        if (!candles || candles.length < 29) return null;
+        const trs = [], pDMs = [], mDMs = [];
+        for (let i = 1; i < candles.length; i++) {
+          const h = candles[i].h, l = candles[i].l, ph = candles[i - 1].h, pl = candles[i - 1].l, pc = candles[i - 1].c;
+          const upMove = h - ph;
+          const downMove = pl - l;
+          trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+          pDMs.push(upMove > downMove && upMove > 0 ? upMove : 0);
+          mDMs.push(downMove > upMove && downMove > 0 ? downMove : 0);
+        }
+        let smTR = trs.slice(0, 14).reduce((a, b) => a + b, 0);
+        let smPDM = pDMs.slice(0, 14).reduce((a, b) => a + b, 0);
+        let smMDM = mDMs.slice(0, 14).reduce((a, b) => a + b, 0);
+        const dxs = [];
+        let lastPDI = 0, lastMDI = 0;
+        for (let i = 14; i < trs.length; i++) {
+          if (i > 14) {
+            smTR = smTR - smTR / 14 + trs[i];
+            smPDM = smPDM - smPDM / 14 + pDMs[i];
+            smMDM = smMDM - smMDM / 14 + mDMs[i];
+          }
+          const pDI = smTR > 0 ? (100 * smPDM) / smTR : 0;
+          const mDI = smTR > 0 ? (100 * smMDM) / smTR : 0;
+          const sum = pDI + mDI;
+          const dx = sum > 0 ? (100 * Math.abs(pDI - mDI)) / sum : 0;
+          dxs.push(dx);
+          lastPDI = pDI;
+          lastMDI = mDI;
+        }
+        if (dxs.length < 14) return null;
+        let adx = dxs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
+        for (let i = 14; i < dxs.length; i++) adx = (adx * 13 + dxs[i]) / 14;
+        const dir = lastPDI >= lastMDI ? "BULL" : "BEAR";
+        return {
+          adx: Number(adx.toFixed(1)),
+          pDI: Number(lastPDI.toFixed(1)),
+          mDI: Number(lastMDI.toFixed(1)),
+          dir,
+          strength: adx >= 25 ? "STRONG" : (adx >= 18 ? "MOD" : "WEAK"),
+        };
       }
 
       async function computeLiveProTechnicals(instrumentKey, token, quoteObj, fallbackSpot) {
@@ -10262,7 +10500,10 @@
 
         const lastBar30 = c30.length ? c30[c30.length - 1] : null;
         const lastBarDay = cDay.length ? cDay[cDay.length - 1] : null;
+        const prevDay = cDay.length >= 2 ? cDay[cDay.length - 2] : lastBarDay;
+        const prevDay2 = cDay.length >= 3 ? cDay[cDay.length - 3] : null;
         const spot = Number((quoteObj && quoteObj.last_price) || fallbackSpot || (lastBar30 ? lastBar30.c : (lastBarDay ? lastBarDay.c : 0)));
+        const prevClose = Number((quoteObj && quoteObj.ohlc && quoteObj.ohlc.close) || (prevDay ? prevDay.c : spot));
 
         // 1) Intraday VWAP (from latest trading day's 30m bars)
         let vwap = null;
@@ -10282,23 +10523,54 @@
         // 2) SuperTrend(10,3) on 30m (fallback Daily)
         const stObj = (c30.length >= 14) ? calcSuperTrend(c30, 10, 3.0) : (cDay.length >= 14 ? calcSuperTrend(cDay, 10, 3.0) : null);
 
-        // 3) Daily Classic Pivot & Intraday Support / Resistance
-        const prevDay = cDay.length >= 2 ? cDay[cDay.length - 2] : lastBarDay;
-        let pivot = null, r1 = null, s1 = null, r2 = null, s2 = null;
+        // 3) Daily CPR (TC, Pivot, BC + width & Narrow/Asc/Desc) & Intraday S/R (S1, R1, S2, R2)
+        let pivot = null, cprTc = null, cprBc = null, cprWidthPct = null, cprShape = "";
+        let r1 = null, s1 = null, r2 = null, s2 = null;
         if (prevDay) {
           const p = (prevDay.h + prevDay.l + prevDay.c) / 3;
+          const bcRaw = (prevDay.h + prevDay.l) / 2;
+          const tcRaw = (p - bcRaw) + p;
           pivot = Number(p.toFixed(1));
+          cprTc = Number(Math.max(tcRaw, bcRaw).toFixed(1));
+          cprBc = Number(Math.min(tcRaw, bcRaw).toFixed(1));
+          cprWidthPct = p > 0 ? Number((((cprTc - cprBc) / p) * 100).toFixed(2)) : null;
+          const tags = [];
+          if (cprWidthPct != null && cprWidthPct <= 0.35) tags.push("Narrow");
+          if (prevDay2) {
+            const p2 = (prevDay2.h + prevDay2.l + prevDay2.c) / 3;
+            if (p > p2 * 1.001) tags.push("Asc");
+            else if (p < p2 * 0.999) tags.push("Desc");
+          }
+          cprShape = tags.join(" ");
           r1 = Number((2 * p - prevDay.l).toFixed(1));
           s1 = Number((2 * p - prevDay.h).toFixed(1));
           r2 = Number((p + (prevDay.h - prevDay.l)).toFixed(1));
           s2 = Number((p - (prevDay.h - prevDay.l)).toFixed(1));
         }
 
-        // 4) Daily ATR(14)
-        const atr = calcAtr14(cDay);
+        // 4) Daily ATR(14) + Bullish / Bearish Directional Verdict
+        const atrInfo = calcAtr14WithSeries(cDay);
+        const atr = atrInfo.atr;
         const atrPct = (atr != null && spot > 0) ? Number(((atr / spot) * 100).toFixed(2)) : null;
+        let atrVerdict = "NEUT";
+        if (atr != null && spot > 0) {
+          const delta = spot - prevClose;
+          const expanding = atrInfo.prevAtrAvg ? (atr >= atrInfo.prevAtrAvg * 0.98) : true;
+          const aboveAnchor = (vwap != null ? spot >= vwap : (pivot != null ? spot >= pivot : delta >= 0));
+          if (delta > 0 && (aboveAnchor || delta >= atr * 0.25)) {
+            atrVerdict = expanding ? "BULL" : "BULL (SQZ)";
+          } else if (delta < 0 && (!aboveAnchor || Math.abs(delta) >= atr * 0.25)) {
+            atrVerdict = expanding ? "BEAR" : "BEAR (SQZ)";
+          } else {
+            atrVerdict = expanding ? "NEUT" : "SQUEEZE";
+          }
+        }
 
-        // 5) Liquidity Supply & Demand Zones (nearest swing high / swing low from recent 25 daily bars)
+        // 5) RSI(14) & ADX(14) with Bullish/Bearish (+DI vs -DI)
+        const rsi = calcRsi14(cDay.length >= 16 ? cDay : c30);
+        const adxObj = calcAdx14(cDay.length >= 29 ? cDay : c30);
+
+        // 6) Liquidity Supply & Demand Zones
         let supplyZone = null, demandZone = null;
         if (cDay.length >= 10) {
           const win = cDay.slice(-25);
@@ -10310,17 +10582,16 @@
           demandZone = Number((lows.length ? lows[Math.min(lows.length - 1, Math.floor(lows.length * 0.65))] : minL).toFixed(1));
         }
 
-        // 6) Golden Cross / Death Cross (Daily 50 vs 200 EMA — status only, no EMA dump)
+        // 7) Golden Cross / Death Cross (Daily 50 vs 200 EMA — status only)
         let crossStatus = null;
         if (cDay.length >= 200) {
           const dCloses = cDay.map((b) => b.c);
           const e50 = calcEmaArr(dCloses, 50);
           const e200 = calcEmaArr(dCloses, 200);
-          const cur50 = e50[e50.length - 1], cur200 = e200[e200.length - 1];
-          crossStatus = cur50 >= cur200 ? "GOLDEN CROSS" : "DEATH CROSS";
+          crossStatus = e50[e50.length - 1] >= e200[e200.length - 1] ? "GOLDEN CROSS" : "DEATH CROSS";
         }
 
-        // 7) 52-Week High & Low
+        // 8) 52-Week High & Low
         let high52w = null, low52w = null;
         if (cDay.length >= 20) {
           const yBars = cDay.slice(-252);
@@ -10328,7 +10599,7 @@
           low52w = Number(Math.min(...yBars.map((b) => b.l)).toFixed(1));
         }
 
-        // 8) Volume Shocker (Today / latest volume vs 20-day avg volume)
+        // 9) Volume & Volume Shocker (Today vs 20-day avg)
         let volRatio = null, isVolShocker = false;
         if (cDay.length >= 21) {
           const avg20 = cDay.slice(-21, -1).reduce((s, b) => s + Number(b.v || 0), 0) / 20;
@@ -10350,7 +10621,10 @@
           spot, vwap,
           stDir: stObj ? (stObj.dir === 1 ? "BULL" : "BEAR") : null,
           stLevel: stObj && stObj.level != null ? Number(stObj.level.toFixed(1)) : null,
-          pivot, r1, s1, r2, s2, atr, atrPct,
+          pivot, cprTc, cprBc, cprWidthPct, cprShape,
+          r1, s1, r2, s2,
+          atr, atrPct, atrVerdict,
+          rsi, adxObj,
           supplyZone, demandZone, crossStatus, high52w, low52w,
           volRatio, isVolShocker,
           trend_30m: t30 ? t30.dir : null,
@@ -10361,34 +10635,58 @@
 
       function formatProTechCell(symbol, rawEodTech, proObj, radarRow) {
         const pro = proObj || proTechCache[String(symbol || "").toUpperCase()] || null;
+        const eodFlow = extractEodFlowMeta(rawEodTech);
         if (pro) {
           const vwapCls = pro.vwap != null ? (pro.spot >= pro.vwap ? "#6fd1b4" : "#f28a8a") : "#8a8377";
           const stCls = pro.stDir === "BULL" ? "#6fd1b4" : (pro.stDir === "BEAR" ? "#f28a8a" : "#8a8377");
+          const atrCls = /^BULL/.test(pro.atrVerdict || "") ? "#6fd1b4" : (/^BEAR/.test(pro.atrVerdict || "") ? "#f28a8a" : "#f2c464");
+          const rsiCls = pro.rsi != null ? (pro.rsi >= 55 ? "#6fd1b4" : (pro.rsi <= 45 ? "#f28a8a" : "#f2c464")) : "#8a8377";
+          const rsiLbl = pro.rsi != null ? (pro.rsi >= 70 ? "OB" : (pro.rsi >= 55 ? "BULL" : (pro.rsi <= 30 ? "OS" : (pro.rsi <= 45 ? "BEAR" : "NEUT")))) : "";
+          const adxCls = pro.adxObj ? (pro.adxObj.dir === "BULL" ? "#6fd1b4" : "#f28a8a") : "#8a8377";
+
           const crossBadge = pro.crossStatus === "GOLDEN CROSS"
             ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:700;background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;">&#9733; GOLDEN CROSS</span>`
             : (pro.crossStatus === "DEATH CROSS"
               ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:700;background:#331818;color:#f28a8a;border:1px solid #d96b6b88;">&#9760; DEATH CROSS</span>`
               : "");
-          const volBadge = pro.volRatio != null
-            ? (pro.isVolShocker
-              ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:800;background:#2e220f;color:#f2c464;border:1px solid #f2c464;">&#9889; VOL SHOCKER ${pro.volRatio}x</span>`
-              : `<span style="color:#9aa3b2;">Vol ${pro.volRatio}x</span>`)
+          const volVal = pro.volRatio != null ? pro.volRatio : (radarRow && radarRow.vol_ratio != null ? radarRow.vol_ratio : null);
+          const volBadge = volVal != null
+            ? (volVal >= 1.8
+              ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:800;background:#2e220f;color:#f2c464;border:1px solid #f2c464;">&#9889; VOL SHOCKER ${volVal}x</span>`
+              : `<span style="color:#c8c2b6;">Vol <b>${volVal}x</b></span>`)
             : "";
-          const line1 = `VWAP <b style="color:${vwapCls};">${pro.vwap != null ? "₹" + pro.vwap : "—"}</b> · ST <b style="color:${stCls};">${pro.stDir || "—"}${pro.stLevel ? " ₹" + pro.stLevel : ""}</b> · ATR <b style="color:#f2c464;">${pro.atr != null ? "₹" + pro.atr + " (" + pro.atrPct + "%)" : "—"}</b>`;
-          const line2 = `Pivot <b style="color:#e7e2d8;">${pro.pivot != null ? pro.pivot : "—"}</b> · S/R <b style="color:#6fd1b4;">${pro.s1 != null ? pro.s1 : "—"}</b> / <b style="color:#f28a8a;">${pro.r1 != null ? pro.r1 : "—"}</b>`;
-          const line3 = `Liq Demand <b style="color:#6fd1b4;">₹${pro.demandZone ?? "—"}</b> · Supply <b style="color:#f28a8a;">₹${pro.supplyZone ?? "—"}</b>`;
-          const line4 = `52W: <b style="color:#c8c2b6;">₹${pro.low52w ?? "—"} – ₹${pro.high52w ?? "—"}</b>`;
-          return `<div style="font-size:10px;line-height:1.42;">
+
+          const line1 = `VWAP <b style="color:${vwapCls};">${pro.vwap != null ? "₹" + pro.vwap : "—"}</b> · ST <b style="color:${stCls};">${pro.stDir || "—"}${pro.stLevel ? " ₹" + pro.stLevel : ""}</b> · ATR <b style="color:#e7e2d8;">${pro.atr != null ? "₹" + pro.atr + " (" + pro.atrPct + "%)" : "—"}</b> <b style="color:${atrCls};">${pro.atrVerdict || ""}</b>`;
+          const cprStr = pro.pivot != null
+            ? `CPR${pro.cprShape ? " (" + pro.cprShape + ")" : ""}: TC <b>${pro.cprTc}</b> · P <b style="color:#f2c464;">${pro.pivot}</b> · BC <b>${pro.cprBc}</b>${pro.cprWidthPct != null ? " (" + pro.cprWidthPct + "%)" : ""}`
+            : (eodFlow.cprTag ? safeEsc(eodFlow.cprTag) : "CPR —");
+          const line2 = `${cprStr} · S/R <b style="color:#6fd1b4;">${pro.s1 ?? "—"}</b>/<b style="color:#f28a8a;">${pro.r1 ?? "—"}</b>`;
+          const adxStr = pro.adxObj
+            ? `ADX <b style="color:${adxCls};">${pro.adxObj.adx} (${pro.adxObj.dir}${pro.adxObj.strength === "WEAK" ? " Weak" : ""})</b>`
+            : "";
+          const rsiStr = pro.rsi != null ? `RSI <b style="color:${rsiCls};">${pro.rsi} (${rsiLbl})</b>` : "";
+          const line3 = [rsiStr, adxStr, volBadge].filter(Boolean).join(" · ");
+          const line4 = `Liq Dem <b style="color:#6fd1b4;">₹${pro.demandZone ?? "—"}</b> · Sup <b style="color:#f28a8a;">₹${pro.supplyZone ?? "—"}</b> · 52W <b style="color:#c8c2b6;">₹${pro.low52w ?? "—"}–₹${pro.high52w ?? "—"}</b>`;
+          const flowBits = [];
+          if (eodFlow.deliv) flowBits.push(`<span style="color:#9ec5fe;">${safeEsc(eodFlow.deliv)}</span>`);
+          if (eodFlow.oi) flowBits.push(`<span style="color:#f2c464;">${safeEsc(eodFlow.oi)}</span>`);
+          if (eodFlow.extras.length) flowBits.push(`<span style="color:#c8c2b6;">${safeEsc(eodFlow.extras.join(" · "))}</span>`);
+          const line5 = (flowBits.length || crossBadge)
+            ? `<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:2px;">${crossBadge}${flowBits.length ? "<span>" + flowBits.join(" · ") + "</span>" : ""}</div>`
+            : "";
+
+          return `<div style="font-size:10px;line-height:1.44;">
             <div>${line1}</div>
             <div>${line2}</div>
-            <div>${line3}</div>
-            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px;">${line4} ${crossBadge} ${volBadge}</div>
+            ${line3 ? `<div>${line3}</div>` : ""}
+            <div>${line4}</div>
+            ${line5}
           </div>`;
         }
         const cleaned = stripEmaClutter(rawEodTech);
         const h52 = radarRow && radarRow.high_52w ? ` · 52W H: ₹${radarRow.high_52w}` : "";
         const volR = radarRow && radarRow.vol_ratio >= 1.8 ? ` <span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:800;background:#2e220f;color:#f2c464;border:1px solid #f2c464;">&#9889; VOL SHOCKER ${radarRow.vol_ratio}x</span>` : "";
-        return `<div>${safeEsc(cleaned || "Tap 30m/1H Trend for live VWAP, ST, Pivot, ATR, Supply/Demand & 52W")}${safeEsc(h52)}${volR}</div>`;
+        return `<div style="font-size:10px;line-height:1.42;">${safeEsc(cleaned || "Tap 30m/1H Trend for live VWAP, ST, CPR, ATR, RSI, ADX, Supply/Demand & 52W")}${safeEsc(h52)}${volR}</div>`;
       }
       window.__sparrowFormatProTechCell = formatProTechCell;
 
@@ -10540,9 +10838,11 @@
         const key = await resolveStockInstrumentKey(up, token);
         if (!key) return;
         const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
-        const [qRes, fnoOk] = await Promise.all([
+        const rMatch = findRadarMatch(up);
+        const [qRes, fnoOk, scrData] = await Promise.all([
           fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(key)}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
           checkStockIsFno(key, token),
+          (rMatch && rMatch.row && rMatch.row.financials) ? Promise.resolve(null) : fetchLiveScreenerData(up).catch(() => null),
         ]);
         let quote = null;
         if (qRes && qRes.data) {
@@ -10562,6 +10862,9 @@
           trend_30m: pro ? pro.trend_30m : null,
           trend_1h: pro ? pro.trend_1h : null,
           pro_tech: pro,
+          financials: (scrData && scrData.financials) || (wlLiveCache[up] && wlLiveCache[up].financials) || "",
+          news: (scrData && scrData.news) || (wlLiveCache[up] && wlLiveCache[up].news) || "",
+          sector: (scrData && scrData.sector) || (wlLiveCache[up] && wlLiveCache[up].sector) || "",
         };
         const store = loadWatchlistStore();
         const cur = (store.lists[store.active] || []).find((x) => x.symbol === up);
@@ -10615,22 +10918,27 @@
           // Col 3: Pro Technical Setup
           const techHtml = formatProTechCell(item.symbol, rRow ? rRow.technical : "", pro, rRow);
 
-          // Col 4: Financials
-          const finHtml = rRow && rRow.financials
+          // Col 4: Financials (Radar OR live-fetched Screener.in)
+          const scrCached = screenerMemCache[item.symbol] || {};
+          const liveFin = live.financials || scrCached.financials || "";
+          const scrUrl = `https://www.screener.in/company/${encodeURIComponent(item.symbol)}/consolidated/`;
+          const finHtml = (rRow && rRow.financials)
             ? safeEsc(rRow.financials)
-            : `<a href="https://www.screener.in/company/${encodeURIComponent(item.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:10px;">MCap · P/E · Qtr Results on Screener &#8599;</a>`;
+            : (liveFin
+              ? `<div>${safeEsc(liveFin)}</div><a href="${scrUrl}" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:9px;">Screener &#8599;</a>`
+              : `<a href="${scrUrl}" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:10px;">Fetching Screener… / Open &#8599;</a>`);
 
-          // Col 5: Fresh Catalyst / News
+          // Col 5: Fresh Catalyst / News (Radar OR live Google News + Pro signals)
           let catHtml = "";
           if (rRow && rRow.catalyst) {
             catHtml = safeEsc(rRow.catalyst);
           } else {
             const notes = [];
-            if (pro && pro.isVolShocker) notes.push(`⚡ Volume Shocker (${pro.volRatio}x avg)`);
+            if (pro && pro.isVolShocker) notes.push(`⚡ Vol Shocker (${pro.volRatio}x)`);
             if (pro && pro.crossStatus) notes.push(pro.crossStatus);
-            if (pro && pro.vwap != null && ltpVal != null) notes.push(ltpVal >= pro.vwap ? "Trading Above VWAP" : "Below VWAP");
+            const liveNews = live.news || scrCached.news || "";
             const gNews = `https://news.google.com/search?q=${encodeURIComponent(item.symbol + " NSE stock news")}&hl=en-IN&gl=IN`;
-            catHtml = `${notes.length ? `<div style="margin-bottom:3px;color:#d6d0c4;">${safeEsc(notes.join(" · "))}</div>` : ""}<a href="${gNews}" target="_blank" rel="noopener" style="color:#f2c464;text-decoration:none;font-size:10px;">Latest News &amp; NSE Filings &#8599;</a>`;
+            catHtml = `${liveNews ? `<div style="margin-bottom:2px;color:#e7e2d8;">${safeEsc(liveNews)}</div>` : ""}${notes.length ? `<div style="margin-bottom:2px;color:#6fd1b4;font-size:9.5px;">${safeEsc(notes.join(" · "))}</div>` : ""}<a href="${gNews}" target="_blank" rel="noopener" style="color:#f2c464;text-decoration:none;font-size:9.5px;">More News &#8599;</a>`;
           }
 
           // Col 6: Trend (30m & 1H) BEFORE Trigger
@@ -10726,10 +11034,12 @@
         const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
         const enc = encodeURIComponent(key);
 
-        const [qRes, fnoOk, mtfMap] = await Promise.all([
+        const rMatchScr = findRadarMatch(sym);
+        const [qRes, fnoOk, mtfMap, scrData] = await Promise.all([
           fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
           checkStockIsFno(key, token),
           fetchStockMultiTfTrends(key, token).catch(() => ({})),
+          (rMatchScr && rMatchScr.row && rMatchScr.row.financials) ? Promise.resolve({ financials: rMatchScr.row.financials, news: rMatchScr.row.catalyst || "", sector: rMatchScr.row.sector || "" }) : fetchLiveScreenerData(sym).catch(() => null),
           ensureSectorQuotesLoaded(token),
         ]);
 
@@ -10744,12 +11054,15 @@
         const pro = await computeLiveProTechnicals(key, token, quote, ltp);
         if (pro) proTechCache[sym] = pro;
 
-        lastScreenedStock = { symbol: sym, instrument_key: key, isFno: fnoOk, ltp, chgPct };
+        lastScreenedStock = { symbol: sym, instrument_key: key, isFno: fnoOk, ltp, chgPct, sector: (scrData && scrData.sector) || "" };
         wlLiveCache[sym] = {
           ltp, chgPct, isFno: fnoOk,
           trend_30m: (mtfMap["30m"] && mtfMap["30m"].dir) || (pro && pro.trend_30m) || null,
           trend_1h: (mtfMap["1H"] && mtfMap["1H"].dir) || (pro && pro.trend_1h) || null,
           pro_tech: pro,
+          financials: (scrData && scrData.financials) || "",
+          news: (scrData && scrData.news) || "",
+          sector: (scrData && scrData.sector) || "",
         };
 
         const tfPill = (lbl, obj) => {
@@ -10760,7 +11073,9 @@
         };
         const inWl = isInWatchlist(sym);
         const secPill = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(sym, "") : "";
-        const techHtml = formatProTechCell(sym, "", pro, null);
+        const techHtml = formatProTechCell(sym, rMatchScr && rMatchScr.row ? rMatchScr.row.technical : "", pro, rMatchScr ? rMatchScr.row : null);
+        const finLine = (scrData && scrData.financials) ? `<div style="margin-top:4px;font-size:10px;color:#c8c2b6;"><b style="color:#f2c464;">Financials:</b> ${safeEsc(scrData.financials)}</div>` : "";
+        const newsLine = (scrData && scrData.news) ? `<div style="margin-top:2px;font-size:10px;color:#d6d0c4;"><b style="color:#5fa8e8;">Catalyst:</b> ${safeEsc(scrData.news)}</div>` : "";
 
         resBox.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;">
@@ -10774,7 +11089,7 @@
                 ${tfPill("15m", mtfMap["15m"])}${tfPill("30m", mtfMap["30m"])}${tfPill("1H", mtfMap["1H"])}${tfPill("1D", mtfMap["1D"])}
                 ${secPill}
               </div>
-              <div style="margin-top:6px;padding-top:5px;border-top:1px solid #2b3340;">${techHtml}</div>
+              <div style="margin-top:6px;padding-top:5px;border-top:1px solid #2b3340;">${techHtml}${finLine}${newsLine}</div>
             </div>
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
               ${fnoOk ? `<button type="button" id="scr-open-oc-btn" class="btn" style="padding:4px 9px;font-size:10px;font-weight:700;color:#5fa8e8;background:#142230;border-color:#5fa8e8;">&#128202; Option Chain &amp; OI</button>` : ""}
