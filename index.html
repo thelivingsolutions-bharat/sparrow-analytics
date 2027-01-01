@@ -602,21 +602,20 @@
       <div id="ema-strategy-box" class="mono" style="margin-top:8px;padding-top:8px;border-top:1px solid #2b313b;font-size:11px;"></div>
     </div>
 
-    <!-- Early Trigger Desk (Standalone Widget: Non-Repainting Renko · ALMA · 9:16/5m ORB · Order Block · CPR Width) -->
-    <div id="early-trigger-card" style="background:#1e232b;border:1px solid #c9a15a66;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <div>
-          <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">⚡ Early Trigger Desk</span>
-          <span class="mono" style="font-size:10px;color:#c9a15a;margin-left:6px;padding:2px 7px;border-radius:999px;border:1px solid #c9a15a55;background:#262117;">INDEX INTRADAY</span>
-          <span id="etd-verdict-pill" class="mono" style="margin-left:6px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#8a8377;">Waiting for live data</span>
+    <!-- Early Trigger Desk (Standalone Widget: Non-Repainting MTF Renko · ALMA · 5m ORB · Order Block · CPR Width) -->
+    <div id="early-trigger-card" style="background:#1e232b;border:1px solid #c9a15a66;border-radius:10px;padding:12px 12px;margin-bottom:16px;box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;">
+          <span style="font-size:13px;font-weight:700;color:#e7e2d8;">⚡ Early Trigger &amp; Renko Desk</span>
+          <span id="etd-verdict-pill" class="mono" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#8a8377;">Waiting for live data</span>
         </div>
-        <span id="etd-score-lbl" class="mono" style="font-size:11px;color:#8a8377;">Renko · ALMA · ORB · OB · CPR</span>
+        <span id="etd-score-lbl" class="mono" style="font-size:10.5px;color:#8a8377;">MTF Renko · ALMA · ORB · OB · CPR</span>
       </div>
-      <div id="etd-renko-strip" style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;margin-bottom:10px;min-height:42px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8a8377;" class="mono">
+      <div id="etd-renko-strip" style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:8px 8px;margin-bottom:10px;min-height:48px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;font-size:11px;color:#8a8377;" class="mono">
         Tap Fetch Live above to generate non-repainting Renko bricks &amp; early triggers.
       </div>
-      <div id="etd-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;"></div>
-      <div id="etd-plan" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11.5px;color:#c8c2b6;" class="mono">
+      <div id="etd-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px;width:100%;box-sizing:border-box;"></div>
+      <div id="etd-plan" style="margin-top:10px;padding:9px 10px;border-radius:8px;background:#161a20;border:1px solid #2b313b;font-size:11px;color:#c8c2b6;line-height:1.5;box-sizing:border-box;width:100%;overflow-wrap:anywhere;" class="mono">
         Waiting for live candles to compute tight intraday levels &amp; ATM strike…
       </div>
     </div>
@@ -4796,7 +4795,11 @@
           const nfTxt = nf.close ? `NIFTY 50: <b>${nf.close} (${nf.chg_pct >= 0 ? "+" : ""}${nf.chg_pct}%)</b>` : "NSE EOD Full-Universe Scan";
           const liveSrc = data.live_source ? ` (${esc(data.live_source)})` : "";
           const liveNote = data.live_updated_at_ist ? ` · Live LTP updated <b>${esc(data.live_updated_at_ist)}</b>${liveSrc}` : "";
-          el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O scanned (CPR + EMA + MACD + ADX + OI + Delivery + News)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.`;
+          const fd = data.fii_dii || {};
+          const fiiTxt = (fd.fii_net_cr != null || fd.dii_net_cr != null)
+            ? ` · <b style="color:${(fd.fii_net_cr || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">FII ${fd.fii_net_cr != null ? (fd.fii_net_cr >= 0 ? "+" : "") + "₹" + fd.fii_net_cr + "Cr" : "—"}</b> / <b style="color:${(fd.dii_net_cr || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">DII ${fd.dii_net_cr != null ? (fd.dii_net_cr >= 0 ? "+" : "") + "₹" + fd.dii_net_cr + "Cr" : "—"}</b>`
+            : "";
+          el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt}${fiiTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O (4-Pillar 100pt F&amp;O + Delivery%/FII)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.`;
         }
         const badgeStyle = (st) => {
           if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
@@ -4809,9 +4812,17 @@
           const liveLine = (r.live_ltp != null)
             ? `<div style="margin-top:3px;font-size:10px;color:${(r.live_chg_pct || 0) >= 0 ? "#6fd1b4" : "#e0a3a3"};">Live: <b>&#8377;${esc(String(r.live_ltp))}</b> (${(r.live_chg_pct || 0) >= 0 ? "+" : ""}${esc(String(r.live_chg_pct))}%) <span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${badgeStyle(st)}">${esc(st)}</span></div>`
             : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;${badgeStyle(st)}">${esc(st)}</span></div>`;
+          const pl = r.pillars || null;
+          let pillarLine = "";
+          if (pl && pl.fut_oi != null) {
+            pillarLine = `<div style="margin-top:3px;font-size:9.5px;color:#c9a15a;">Fut <b>${pl.fut_oi}/30</b> · Opt <b>${pl.opt_chain}/30</b> · Tech <b>${pl.tech}/25</b> · Sec <b>${pl.sector_exec}/15</b></div>`;
+          } else if (pl && pl.deliv != null) {
+            pillarLine = `<div style="margin-top:3px;font-size:9.5px;color:#6fd1b4;">Deliv <b>${r.deliv_pct != null ? r.deliv_pct + "%" : "—"}</b>${r.deliv_val_cr ? ` (₹${r.deliv_val_cr}Cr)` : ""} · FII/Inst <b>${pl.fii_inst}/20</b> · Tech <b>${pl.tech}/35</b></div>`;
+          }
+          const fiiPill = r.fii_inst_tag ? `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;background:#142620;color:#6fd1b4;border:1px solid #3fa88a66;">${esc(r.fii_inst_tag)}</span></div>` : "";
           return `
           <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-            <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div></td>
+            <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${pillarLine}${fiiPill}</td>
             <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
             <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
             <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
@@ -5770,28 +5781,99 @@
         const almaUp = alma >= e20 && alma >= almaPrev;
         const almaDn = alma <= e20 && alma <= almaPrev;
 
-        // Non-repainting Renko
+        // Non-repainting 5m + 15m Multi-Timeframe Renko
         const renko = etdBuildRenko(bars);
+        // Aggregate 5m bars into 15m bars for MTF Renko confluence
+        const _r15Map = new Map();
+        for (const b of bars) {
+          const ts = String(b[0] || ""), m = ts.match(/T(\d{2}):(\d{2})/), dy = ts.slice(0, 10);
+          if (!dy || !m) continue;
+          const key = `${dy}-${Math.floor((Number(m[1]) * 60 + Number(m[2])) / 15) * 15}`;
+          const bo = Number(b[1]), bh = Number(b[2]), bl = Number(b[3]), bc = Number(b[4]);
+          if (!_r15Map.has(key)) _r15Map.set(key, [key, bo, bh, bl, bc]);
+          else { const x = _r15Map.get(key); x[2] = Math.max(x[2], bh); x[3] = Math.min(x[3], bl); x[4] = bc; }
+        }
+        const _r15Bars = [..._r15Map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+        const renko15 = _r15Bars.length >= 6 ? etdBuildRenko(_r15Bars) : null;
+        const mtfAligned = Boolean(renko && renko15 && renko.dir !== 0 && renko.dir === renko15.dir);
+        const phaseTxt = !renko ? "—" : (renko.streak <= 3 ? "FRESH ENTRY ZONE" : (renko.streak <= 6 ? "TREND RIDER" : "EXTENDED · TRAIL SL"));
+        const phaseCol = !renko ? "#8a8377" : (renko.streak <= 3 ? "#6fd1b4" : (renko.streak <= 6 ? "#f2c464" : "#f28a8a"));
+        const ptsToFlip = renko && renko.flipPrice != null ? Math.abs(ltp - renko.flipPrice) : null;
+
         const strip = document.getElementById("etd-renko-strip");
         if (strip && renko && renko.bricks.length) {
-          const tail = renko.bricks.slice(-20);
-          const W = 440, H = 40;
-          const bw = Math.min(18, Math.floor((W - 20) / Math.max(1, tail.length)) - 3);
-          const x0 = 10;
-          let yLevel = 20;
-          const ys = [yLevel];
-          for (let i = 1; i < tail.length; i++) {
-            yLevel += tail[i].dir === 1 ? -2.2 : 2.2;
-            ys.push(yLevel);
-          }
-          const minY = Math.min(...ys), maxY = Math.max(...ys), spanY = Math.max(1, maxY - minY);
-          const rects = tail.map((b, i) => {
-            const x = x0 + i * (bw + 3);
-            const y = 6 + ((ys[i] - minY) / spanY) * (H - 22);
-            const col = b.dir === 1 ? "#3fa88a" : "#e05252";
-            return `<rect x="${x}" y="${y.toFixed(1)}" width="${bw}" height="12" rx="2" fill="${col}" opacity="${i === tail.length - 1 ? 1 : 0.85}"/>`;
+          const tail = renko.bricks.slice(-18);
+          const W = 360, H = 114, padL = 8, padR = 52, padT = 14, padB = 14;
+          const plotW = W - padL - padR, plotH = H - padT - padB;
+          const bPrices = tail.map((b) => Number(b.close ?? b.price ?? ltp));
+          const allP = [...bPrices, ltp, renko.flipPrice || ltp].filter((v) => Number.isFinite(v));
+          const minP = Math.min(...allP) - (renko.brick || 10) * 0.6;
+          const maxP = Math.max(...allP) + (renko.brick || 10) * 0.6;
+          const spanP = Math.max(1, maxP - minP);
+          const yOf = (p) => padT + ((maxP - p) / spanP) * plotH;
+
+          const slotW = plotW / Math.max(1, tail.length);
+          const bw = Math.max(8, Math.min(16, slotW - 3));
+          const bh = Math.max(8, Math.min(15, ((renko.brick || 12) / spanP) * plotH));
+
+          // Renko EMA(5) trend curve across bricks
+          const rEma5 = etdCalcEMA(bPrices, 5);
+          const emaPts = rEma5.map((v, i) => `${(padL + i * slotW + bw / 2).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+
+          // Grid lines
+          const midP = (maxP + minP) / 2;
+          const gridLines = [maxP, midP, minP].map((gp) => {
+            const gy = yOf(gp).toFixed(1);
+            return `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#262c36" stroke-width="0.7" stroke-dasharray="2,2"/>
+              <text x="${W - padR + 4}" y="${(Number(gy) + 3).toFixed(1)}" fill="#8a8377" font-size="8.5" font-family="monospace">${gp.toFixed(0)}</text>`;
           }).join("");
-          strip.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="40" style="display:block;">${rects}</svg>`;
+
+          // Flip price line
+          const flipY = renko.flipPrice ? yOf(renko.flipPrice) : null;
+          const flipCol = renko.dir === 1 ? "#e05252" : "#3fa88a";
+          const flipLine = flipY != null
+            ? `<line x1="${padL}" y1="${flipY.toFixed(1)}" x2="${W - padR}" y2="${flipY.toFixed(1)}" stroke="${flipCol}" stroke-width="1" stroke-dasharray="3,2"/>
+               <rect x="${W - padR + 2}" y="${(flipY - 6).toFixed(1)}" width="48" height="12" rx="2" fill="${flipCol}22" stroke="${flipCol}" stroke-width="0.7"/>
+               <text x="${W - padR + 5}" y="${(flipY + 3).toFixed(1)}" fill="${flipCol}" font-size="8" font-weight="700" font-family="monospace">F ${renko.flipPrice.toFixed(0)}</text>`
+            : "";
+
+          // Spot price line
+          const spotY = yOf(ltp);
+          const spotLine = `<line x1="${padL}" y1="${spotY.toFixed(1)}" x2="${W - padR}" y2="${spotY.toFixed(1)}" stroke="#f2c464" stroke-width="1.1" stroke-dasharray="4,2"/>
+            <rect x="${W - padR + 2}" y="${(spotY - 6).toFixed(1)}" width="48" height="12" rx="2" fill="#2b2517" stroke="#f2c464" stroke-width="0.8"/>
+            <text x="${W - padR + 5}" y="${(spotY + 3).toFixed(1)}" fill="#f2c464" font-size="8" font-weight="700" font-family="monospace">${ltp.toFixed(0)}</text>`;
+
+          // Bricks + reversal star marker
+          const rects = tail.map((b, i) => {
+            const x = padL + i * slotW;
+            const yc = yOf(bPrices[i]);
+            const y = Math.max(padT, Math.min(H - padB - bh, yc - bh / 2));
+            const col = b.dir === 1 ? "#3fa88a" : "#e05252";
+            const isFlip = i > 0 && tail[i - 1].dir !== b.dir;
+            const star = isFlip ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(y - 2).toFixed(1)}" text-anchor="middle" fill="#f2c464" font-size="8.5">★</text>` : "";
+            return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${col}" stroke="${i === tail.length - 1 ? "#f2c464" : "none"}" stroke-width="${i === tail.length - 1 ? "1.2" : "0"}" opacity="${i === tail.length - 1 ? 1 : 0.86}"/>${star}`;
+          }).join("");
+
+          const r15Badge = renko15
+            ? `<span style="padding:1px 6px;border-radius:4px;background:${mtfAligned ? "#142620" : "#2b2416"};border:1px solid ${mtfAligned ? "#3fa88a88" : "#c9a15a66"};color:${mtfAligned ? "#6fd1b4" : "#f2c464"};font-weight:700;">15m ${renko15.dir === 1 ? "▲" : "▼"}(${renko15.streak}) ${mtfAligned ? "ALIGNED" : "MIXED"}</span>`
+            : "";
+
+          strip.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:6px;font-size:10px;">
+              <span style="color:${renko.dir === 1 ? "#6fd1b4" : "#f28a8a"};font-weight:700;">5m ${renko.dir === 1 ? "GREEN ▲" : "RED ▼"} (${renko.streak} bricks) · <span style="color:${phaseCol};">${phaseTxt}</span></span>
+              <span style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">${r15Badge}<span style="color:#b8b2a6;">Flip ${ptsToFlip != null ? ptsToFlip.toFixed(0) + " pts" : "—"}</span></span>
+            </div>
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="width:100%;max-width:100%;height:auto;display:block;">
+              ${gridLines}
+              ${rects}
+              <polyline points="${emaPts}" fill="none" stroke="#5fa8e8" stroke-width="1.3" opacity="0.9"/>
+              ${flipLine}
+              ${spotLine}
+            </svg>
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:5px;font-size:9.5px;color:#8a8377;">
+              <span><span style="color:#5fa8e8;">━</span> Renko EMA5 · <span style="color:#f2c464;">┅</span> Spot · <span style="color:${flipCol};">┅</span> Flip SL @ ${renko.flipPrice ? renko.flipPrice.toFixed(0) : "—"} · ★ Reversal</span>
+              <span>Brick: ${renko.brick.toFixed(1)} pts (0.65×ATR)</span>
+            </div>`;
         }
 
         // First 5m ORB (9:15-9:20) of the latest trading session
@@ -5847,10 +5929,10 @@
         try { if (typeof window.renderExecSnapshot === "function") window.renderExecSnapshot(); } catch (_e) {}
 
         const cell = (k, v, sub, col = "#e7e2d8") =>
-          `<div style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:9px 10px;">
-            <div class="mono" style="font-size:9.5px;color:#8a8377;text-transform:uppercase;">${k}</div>
-            <div class="mono" style="font-size:12.5px;font-weight:700;color:${col};margin-top:3px;">${v}</div>
-            <div class="mono" style="font-size:9.5px;color:#8a8377;margin-top:2px;">${sub}</div>
+          `<div style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:8px 9px;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;">
+            <div class="mono" style="font-size:9px;color:#8a8377;text-transform:uppercase;">${k}</div>
+            <div class="mono" style="font-size:12px;font-weight:700;color:${col};margin-top:3px;">${v}</div>
+            <div class="mono" style="font-size:9.5px;color:#8a8377;margin-top:2px;line-height:1.35;">${sub}</div>
           </div>`;
 
         const grid = document.getElementById("etd-grid");
@@ -7927,7 +8009,7 @@
         }
 
         const state = ptLoad();
-        const liveOnly = state.trades.filter((t) => t.src === "LIVE");
+        const liveOnly = state.trades.filter((t) => t.src !== "BT");
         state.trades = [...liveOnly, ...btTrades].slice(-120);
         ptSave(state);
         window.renderPaperReport();
@@ -7944,8 +8026,9 @@
         const risk = bars.length >= 10 ? ptRiskFor(bars, bars.length - 1, ltp, side) : Math.max(20, ltp * 0.0018);
         const sl = side === "BUY" ? (ltp - risk) : (ltp + risk);
         const tp = side === "BUY" ? (ltp + risk * 1.6) : (ltp - risk * 1.6);
-        const nowIst = new Date(Date.now() + 330 * 60000).toISOString().slice(5, 16).replace("T", " ");
-        state.open = { src: "MAN", time: nowIst, sym: ptGetSym(), side, entry: ltp, sl, tp, risk, beMoved: false, qty: ptGetQty() };
+        const nowIso = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 19);
+        const nowIst = nowIso.slice(5, 16).replace("T", " ");
+        state.open = { src: "MAN", time: nowIst, entryIso: nowIso, sym: ptGetSym(), side, entry: ltp, sl, tp, risk, beMoved: false, qty: ptGetQty() };
         ptSave(state);
         try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${side} (Manual)`, `${ptGetSym()} ${side} @ ${ltp.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, side === "BUY" ? "bull" : "bear", true); } catch (_e) {}
         window.renderPaperReport();
@@ -8005,10 +8088,33 @@
         };
         let changed = false;
 
+        const ptCompareTs = (aIso, aDisp, bIso, bDisp) => {
+          // Safe chronological compare across year rollover (e.g. 2026-12-31 -> 2027-01-01)
+          if (aIso && bIso) return String(aIso).slice(0, 16) >= String(bIso).slice(0, 16);
+          const am = Number(String(aDisp || "").slice(0, 2)), bm = Number(String(bDisp || "").slice(0, 2));
+          if (am === 1 && bm === 12) return true;  // Jan is AFTER Dec
+          if (am === 12 && bm === 1) return false; // Dec is BEFORE Jan
+          return String(aDisp || "") >= String(bDisp || "");
+        };
+
         if (state.open) {
-          // CRITICAL: Never evaluate an open trade on a different symbol or stale/earlier candle (fixes 12-23 entry exiting on 12-22 bar!)
           const curSym = ptGetSym();
-          const barIsAfterEntry = !state.open.time || (liveTsDisp >= state.open.time);
+          const sameSym = !state.open.sym || state.open.sym === curSym;
+          const openDay = state.open.entryIso ? String(state.open.entryIso).slice(0, 10) : String(state.open.time || "").slice(0, 5);
+          const liveDay = state.open.entryIso ? String(liveTs).slice(0, 10) : liveTsDisp.slice(0, 5);
+          // Auto-settle any stale overnight open trade from a previous calendar day so it never freezes today's paper trading
+          if (sameSym && openDay && liveDay && openDay !== liveDay && ptCompareTs(liveTs, liveTsDisp, state.open.entryIso, state.open.time)) {
+            const rawPts = state.open.side === "BUY" ? (liveSpot - state.open.entry) : (state.open.entry - liveSpot);
+            const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
+            state.trades.push({ ...state.open, exitTime: liveTsDisp, exit: liveSpot, reason: "EOD", rawPts, pts: netPts, pnl: netPnl });
+            state.open = null;
+            changed = true;
+          }
+        }
+
+        if (state.open) {
+          const curSym = ptGetSym();
+          const barIsAfterEntry = !state.open.time || ptCompareTs(liveTs, liveTsDisp, state.open.entryIso, state.open.time);
           const sameSym = !state.open.sym || state.open.sym === curSym;
           if (!sameSym || !barIsAfterEntry) {
             if (diagEl) diagEl.innerHTML = `<span style="color:#f2c464;">⏸ Open ${state.open.sym} ${state.open.side} paused</span> · Switch dropdown back to ${state.open.sym} to track exits`;
@@ -8043,7 +8149,7 @@
             const { netPts, netPnl } = ptNetCalc(rawPts, state.open.qty);
             state.trades.push({ ...state.open, exitTime: liveTsDisp, exit: exitPx, reason, rawPts, pts: netPts, pnl: netPnl });
             try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper Exit (${reason})`, `${state.open.sym} ${state.open.side} closed @ ${exitPx.toFixed(1)} · ${netPts >= 0 ? "+" : ""}${netPts.toFixed(1)} pts`, netPts >= 0 ? "bull" : "bear", true); } catch (_e) {}
-            if (reason === "SL") state.cooldownUntilIdx = sigIdx + 3;
+            if (reason === "SL") state.cooldownUntilMs = Date.now() + 15 * 60000;
             state.open = null;
             changed = true;
           }
@@ -8067,8 +8173,8 @@
           const hE20 = ptCalcEma(hCloses, Math.min(20, hCloses.length));
           const hSt = ptCalcSuperTrend(htfBars, 7, 2.0);
           const hi = hCloses.length - 1;
-          if (hCloses[hi] > hE20[hi] && hE9[hi] >= hE20[hi] && hSt[hi] === 1) htfTrend = "BULL";
-          else if (hCloses[hi] < hE20[hi] && hE9[hi] <= hE20[hi] && hSt[hi] === -1) htfTrend = "BEAR";
+          if (hCloses[hi] > hE20[hi] && (hE9[hi] >= hE20[hi] || hSt[hi] === 1)) htfTrend = "BULL";
+          else if (hCloses[hi] < hE20[hi] && (hE9[hi] <= hE20[hi] || hSt[hi] === -1)) htfTrend = "BEAR";
         }
 
         // Daily Discipline Cap: max 3 LIVE trades/day or stop after 2 live SL losses today
@@ -8076,20 +8182,21 @@
         const todayLive = (state.trades || []).filter((t) => String(t.src || "").startsWith("HTF") && String(t.time || "").startsWith(todayMmDd));
         const todaySlCount = todayLive.filter((t) => t.reason === "SL").length;
         const dailyCapHit = todayLive.length >= 3 || todaySlCount >= 2;
+        const inCooldown = Boolean(state.cooldownUntilMs && Date.now() < Number(state.cooldownUntilMs));
 
         // OI Wall Clearance Check: avoid buying right under Call wall or selling right into Put wall
         const oiResWall = Number((snap && (snap.oiResAbove ?? snap.topRes)) || 0);
         const oiSupWall = Number((snap && (snap.oiSupBelow ?? snap.topSup)) || 0);
-        const wallBufferPct = 0.0022; // ~0.22% room (~55 pts on NIFTY)
+        const wallBufferPct = 0.0012; // ~0.12% room (~30 pts on NIFTY)
 
         const chopBlocked = ptIsChopBlocked(sigTs);
         let wallBlockedMsg = "";
-        if (autoOn && !dailyCapHit && !state.open && sigIdx > (state.cooldownUntilIdx || 0) && htfTrend !== "CHOP") {
-          // Check last 2 closed 5m bars (max 10-min catch-up) — STRICTLY aligned with 15m HTF trend + Anti-Drift + OI Wall
+        if (autoOn && !dailyCapHit && !inCooldown && !state.open && htfTrend !== "CHOP") {
+          // Check last 2 closed 5m bars (max 10-min catch-up) — aligned with 15m HTF trend + Anti-Drift + OI Wall
           const scanStart = Math.max(25, sigIdx - 1);
           for (let k = sigIdx; k >= scanStart; k--) {
             const kTs = String(bars[k][0]);
-            if (state.lastBarTs && kTs <= state.lastBarTs) break;
+            if (state.lastBarTs && kTs <= state.lastBarTs && kTs.slice(0, 10) === String(state.lastBarTs).slice(0, 10)) break;
             if (ptIsChopBlocked(kTs)) continue;
             const sig = ptEvaluateSignal(bars, k, ind);
             if (!sig) continue;
@@ -8106,13 +8213,13 @@
               continue;
             }
             const risk = ptRiskFor(bars, k, entryPx, sig);
-            // Skip late chased entry if liveSpot drifted >0.35R past signal bar close
+            // Skip late chased entry if liveSpot drifted >0.45R past signal bar close
             const drift = sig === "BUY" ? (entryPx - sigClose) : (sigClose - entryPx);
-            if (drift > risk * 0.35) continue;
+            if (drift > risk * 0.45) continue;
             const sl = sig === "BUY" ? (entryPx - risk) : (entryPx + risk);
             const tp = sig === "BUY" ? (entryPx + risk * 1.8) : (entryPx - risk * 1.8);
             const kDisp = kTs.slice(5, 16).replace("T", " ");
-            state.open = { src: `HTF15+${htfTrend}`, time: kDisp, sym: ptGetSym(), side: sig, entry: entryPx, sl, tp, risk, beMoved: false, qty: ptGetQty() };
+            state.open = { src: `HTF15+${htfTrend}`, time: kDisp, entryIso: kTs, sym: ptGetSym(), side: sig, entry: entryPx, sl, tp, risk, beMoved: false, qty: ptGetQty() };
             try { if (typeof window.pushInPageAlert === "function") window.pushInPageAlert(`Paper ${sig} (15m ${htfTrend})`, `${ptGetSym()} ${sig} @ ${entryPx.toFixed(1)} · SL ${sl.toFixed(0)} · Tgt ${tp.toFixed(0)}`, sig === "BUY" ? "bull" : "bear", true); } catch (_e) {}
             state.lastBarTs = kTs;
             changed = true;
@@ -8625,7 +8732,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v41") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v42") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
