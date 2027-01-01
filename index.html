@@ -318,6 +318,7 @@
           <button id="radar-tab-all" type="button" class="btn radar-tab-btn" data-tab="ALL" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a;background:#142822;">All (12)</button>
           <button id="radar-tab-fno" type="button" class="btn radar-tab-btn" data-tab="FNO" style="padding:2px 8px;font-size:10.5px;">F&amp;O (6)</button>
           <button id="radar-tab-swing" type="button" class="btn radar-tab-btn" data-tab="SWING" style="padding:2px 8px;font-size:10.5px;">Swing (6)</button>
+          <button id="radar-tab-watchlist" type="button" class="btn radar-tab-btn" data-tab="WATCHLIST" style="padding:2px 8px;font-size:10.5px;color:#f2c464;border-color:#c9a15a66;">&#9733; Watchlist (0)</button>
           <button id="radar-toggle-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;">Hide</button>
         </div>
       </div>
@@ -325,6 +326,20 @@
       <div id="bullish-radar-body">
         <div id="radar-regime-bar" class="mono" style="font-size:10.5px;color:#b8b2a6;background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:7px 10px;margin-bottom:10px;line-height:1.45;">
           <b style="color:#c9a15a;">Market Regime (21 Dec Close):</b> NIFTY 50 closed weak at <b>25,562.55 (-0.65%)</b>; Sensex <b>83,277.82 (-0.45%)</b>. All 12 picks below closed <b>green with relative strength</b>, backed by verified earnings/valuations &amp; fresh catalysts. Wait for <b>15m ORB confirmation</b>; respect hard SL if NIFTY breaks <b>25,500</b>.
+        </div>
+
+        <!-- Universal F&O & Swing Stock Search + Screener Bar (v48) -->
+        <div id="radar-search-bar" style="background:#14181f;border:1px solid #2f3744;border-radius:8px;padding:8px 9px;margin-bottom:10px;position:relative;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div style="position:relative;flex:1 1 210px;min-width:170px;">
+              <input id="radar-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search any NSE F&amp;O / Swing stock (e.g. RELIANCE, M&amp;M, HAL)..." class="inp mono" style="width:100%;box-sizing:border-box;font-size:11px;padding:6px 26px 6px 9px;background:#1b2028;border:1px solid #3c4556;color:#e7e2d8;border-radius:6px;" />
+              <button id="radar-search-clear-btn" type="button" title="Clear search" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#8a8377;cursor:pointer;font-size:12px;padding:2px 4px;">&#10005;</button>
+              <div id="radar-search-suggest" class="mono" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:3px;z-index:40;background:#161b22;border:1px solid #5fa8e888;border-radius:7px;max-height:220px;overflow-y:auto;box-shadow:0 12px 28px rgba(0,0,0,0.7);"></div>
+            </div>
+            <button id="radar-search-go-btn" type="button" class="btn" style="padding:5px 11px;font-size:10.5px;font-weight:700;color:#5fa8e8;background:#142230;border-color:#5fa8e888;">&#128269; Screen</button>
+            <button id="radar-search-addwl-btn" type="button" class="btn" style="padding:5px 10px;font-size:10.5px;font-weight:700;color:#f2c464;background:#242016;border-color:#c9a15a88;">+ Watchlist</button>
+          </div>
+          <div id="radar-search-result" class="mono" style="display:none;margin-top:8px;padding:8px 10px;background:#191f28;border:1px solid #3fa88a66;border-radius:7px;font-size:10.5px;line-height:1.45;color:#e7e2d8;"></div>
         </div>
 
         <!-- Table 1: F&O Bullish Stocks -->
@@ -463,6 +478,37 @@
                   <td style="padding:6px 8px;color:#d6d0c4;">Approved <b>&#8377;70.29 Cr</b> acquisitions (53% Dashagriv Aero + 51% Traana Tech + Zen AI).</td>
                   <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;1,935</span><br><span style="color:#e0a3a3;">SL: 1,868</span><br><span style="color:#6fd1b4;">T: 2,020 / 2,110</span></td>
                 </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Table 3: Custom User Watchlist (v48) -->
+        <div id="radar-watchlist-wrap" class="hidden" style="margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:700;color:#f2c464;letter-spacing:0.02em;">&#9733; MY WATCHLIST</span>
+              <select id="wl-select" class="mono" style="background:#161a20;color:#e7e2d8;border:1px solid #c9a15a66;border-radius:6px;padding:3px 7px;font-size:10.5px;"></select>
+              <button id="wl-new-btn" type="button" class="btn" style="padding:2px 8px;font-size:10px;color:#6fd1b4;border-color:#3fa88a88;">+ New List</button>
+              <button id="wl-del-btn" type="button" class="btn" style="padding:2px 8px;font-size:10px;color:#f28a8a;border-color:#d96b6b66;">Delete List</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span id="wl-status-pill" class="mono" style="font-size:9.5px;color:#9aa3b2;">Tap Refresh for live LTP &amp; 30m/1H</span>
+              <button id="wl-refresh-btn" type="button" class="btn" style="padding:3px 9px;font-size:10px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh Watchlist</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:620px;">
+              <thead>
+                <tr style="background:#161a20;color:#f2c464;text-align:left;border-bottom:1px solid #2b313b;">
+                  <th style="padding:6px 8px;">Stock &amp; Sector</th>
+                  <th style="padding:6px 8px;">Live LTP / Chg</th>
+                  <th style="padding:6px 8px;">30m / 1H Trend</th>
+                  <th style="padding:6px 8px;">Segment &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody id="radar-watchlist-tbody">
+                <tr><td colspan="4" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>
               </tbody>
             </table>
           </div>
@@ -4774,14 +4820,20 @@
           const tab = btn.getAttribute("data-tab") || "ALL";
           const fnoWrap = el("radar-fno-wrap");
           const swWrap = el("radar-swing-wrap");
-          if (fnoWrap) fnoWrap.classList.toggle("hidden", tab === "SWING");
-          if (swWrap) swWrap.classList.toggle("hidden", tab === "FNO");
+          const wlWrap = el("radar-watchlist-wrap");
+          if (fnoWrap) fnoWrap.classList.toggle("hidden", tab === "SWING" || tab === "WATCHLIST");
+          if (swWrap) swWrap.classList.toggle("hidden", tab === "FNO" || tab === "WATCHLIST");
+          if (wlWrap) wlWrap.classList.toggle("hidden", tab !== "WATCHLIST");
           document.querySelectorAll(".radar-tab-btn").forEach((b) => {
             const active = b === btn;
-            b.style.color = active ? "#6fd1b4" : "";
-            b.style.borderColor = active ? "#3fa88a" : "";
-            b.style.background = active ? "#142822" : "";
+            const isWl = b.getAttribute("data-tab") === "WATCHLIST";
+            b.style.color = active ? (isWl ? "#f2c464" : "#6fd1b4") : (isWl ? "#f2c464" : "");
+            b.style.borderColor = active ? (isWl ? "#f2c464" : "#3fa88a") : (isWl ? "#c9a15a66" : "");
+            b.style.background = active ? (isWl ? "#282112" : "#142822") : "";
           });
+          if (tab === "WATCHLIST" && typeof window.__sparrowRenderWatchlist === "function") {
+            window.__sparrowRenderWatchlist();
+          }
         });
       });
       if (el("radar-toggle-btn")) {
@@ -4870,13 +4922,19 @@
               mtfLine = `<div style="margin-top:3px;font-size:9px;color:#7e8794;">30m/1H: pending live scan</div>`;
             }
           }
+          const inWl = typeof window.__sparrowIsInWatchlist === "function" && window.__sparrowIsInWatchlist(r.symbol);
+          const starBtn = `<button type="button" class="radar-wl-star-btn" data-symbol="${esc(r.symbol)}" data-fno="${isFno ? "1" : "0"}" data-sector="${esc(r.sector || "")}" title="${inWl ? "Remove from Watchlist" : "Add to Watchlist"}" style="background:none;border:none;padding:0 2px;margin:0;cursor:pointer;font-size:12px;line-height:1;color:${inWl ? "#f2c464" : "#666b73"};">${inWl ? "&#9733;" : "&#9734;"}</button>`;
           const symCell = isFno
             ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                ${starBtn}
                 <button type="button" class="fno-stock-oc-btn" data-symbol="${esc(r.symbol)}" style="background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#e7e2d8;text-decoration:underline;text-decoration-color:#5fa8e899;text-underline-offset:2px;" title="Open Live Option Chain & 30m OI Intelligence">${esc(r.symbol)}</button>
                 <span class="fno-stock-oc-btn" data-symbol="${esc(r.symbol)}" style="cursor:pointer;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">OC &#9939;</span>
                 <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="font-size:9px;color:#8a8377;text-decoration:none;" title="Open on Screener.in">&#8599;</a>
               </div>`
-            : `<a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a>`;
+            : `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                ${starBtn}
+                <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a>
+              </div>`;
           return `
           <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
             <td style="padding:6px 8px;font-weight:700;">${symCell}<div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(r.symbol, r.sector) : ""}${mtfLine}${pillarLine}${fiiPill}</td>
@@ -8885,8 +8943,9 @@
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <select id="soc-expiry" class="mono" style="background:#1e232b;color:#e7e2d8;border:1px solid #3c4452;border-radius:6px;padding:4px 6px;font-size:10px;"></select>
+          <button id="soc-wl-btn" type="button" class="btn" style="padding:4px 8px;font-size:10px;font-weight:700;color:#f2c464;background:#242016;border-color:#c9a15a88;" title="Add/Remove from My Watchlist">&#9734; Watchlist</button>
           <button id="soc-refresh-btn" type="button" class="btn" style="padding:4px 8px;font-size:10px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh</button>
-          <label class="mono" style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:#c8c2b6;cursor:pointer;"><input id="soc-auto-chk" type="checkbox" checked style="accent-color:#3fa88a;" />60s</label>
+          <label class="mono" style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:#c8c2b6;cursor:pointer;"><input id="soc-auto-chk" type="checkbox" checked style="accent-color:#3fa88a;" />30s</label>
           <button type="button" onclick="window.closeStockOptionChainModal()" class="btn" style="padding:4px 9px;font-size:11px;font-weight:700;color:#f28a8a;border-color:#d96b6b66;">&#10005;</button>
         </div>
       </div>
@@ -9617,7 +9676,7 @@
         let ref = null, bestDist = Infinity;
         const targetTs = now - (targetMins || 30) * 60 * 1000;
         for (const s of list) {
-          if (now - s.ts < 45 * 1000) continue;
+          if (now - s.ts < 25 * 1000) continue;
           const dist = Math.abs(s.ts - targetTs);
           if (dist < bestDist) { bestDist = dist; ref = s; }
         }
@@ -10036,6 +10095,7 @@
         if (!modal || !symbol) return;
         activeSocSymbol = String(symbol).trim().toUpperCase();
         modal.style.display = "flex";
+        if (typeof window.__sparrowSyncSocWlBtn === "function") window.__sparrowSyncSocWlBtn(activeSocSymbol);
         renderStockOptionChain(activeSocSymbol, "");
         if (activeSocTimer) clearInterval(activeSocTimer);
         activeSocTimer = setInterval(() => {
@@ -10044,7 +10104,7 @@
           if (modal.style.display === "flex" && chk && chk.checked && activeSocSymbol) {
             renderStockOptionChain(activeSocSymbol, expSel ? expSel.value : "");
           }
-        }, 60000);
+        }, 30000);
       };
 
       window.closeStockOptionChainModal = function closeStockOptionChainModal() {
@@ -10114,6 +10174,12 @@
       const fnoTbody = document.getElementById("radar-fno-tbody");
       if (fnoTbody) {
         fnoTbody.addEventListener("click", (ev) => {
+          const star = ev.target.closest(".radar-wl-star-btn");
+          if (star && star.dataset.symbol) {
+            ev.preventDefault();
+            toggleWatchlistSymbol(star.dataset.symbol, { isFno: star.dataset.fno === "1", sector: star.dataset.sector || "" });
+            return;
+          }
           const btn = ev.target.closest(".fno-stock-oc-btn");
           if (btn && btn.dataset.symbol) {
             ev.preventDefault();
@@ -10121,6 +10187,562 @@
           }
         });
       }
+      const swTbody = document.getElementById("radar-swing-tbody");
+      if (swTbody) {
+        swTbody.addEventListener("click", (ev) => {
+          const star = ev.target.closest(".radar-wl-star-btn");
+          if (star && star.dataset.symbol) {
+            ev.preventDefault();
+            toggleWatchlistSymbol(star.dataset.symbol, { isFno: false, sector: star.dataset.sector || "" });
+          }
+        });
+      }
+
+      // ================================================================
+      // 4. CUSTOM WATCHLIST BUILDER & UNIVERSAL F&O/SWING STOCK SCREENER (v48)
+      // ================================================================
+      const WL_STORE_KEY = "sparrow-user-watchlists-v1";
+      let wlLiveCache = {};
+      let lastScreenedStock = null;
+
+      function loadWatchlistStore() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(WL_STORE_KEY) || "null");
+          if (raw && raw.lists && typeof raw.lists === "object" && Object.keys(raw.lists).length) {
+            if (!raw.active || !raw.lists[raw.active]) raw.active = Object.keys(raw.lists)[0];
+            return raw;
+          }
+        } catch (_e) {}
+        return { active: "My Watchlist", lists: { "My Watchlist": [] } };
+      }
+
+      function saveWatchlistStore(store) {
+        try { localStorage.setItem(WL_STORE_KEY, JSON.stringify(store)); } catch (_e) {}
+      }
+
+      function getActiveWatchlistItems() {
+        const store = loadWatchlistStore();
+        return Array.isArray(store.lists[store.active]) ? store.lists[store.active] : [];
+      }
+
+      function isInWatchlist(symbol) {
+        const up = String(symbol || "").trim().toUpperCase();
+        if (!up) return false;
+        return getActiveWatchlistItems().some((x) => x.symbol === up);
+      }
+      window.__sparrowIsInWatchlist = isInWatchlist;
+
+      function syncWatchlistTabCount() {
+        const store = loadWatchlistStore();
+        const items = Array.isArray(store.lists[store.active]) ? store.lists[store.active] : [];
+        const tabBtn = document.getElementById("radar-tab-watchlist");
+        if (tabBtn) tabBtn.innerHTML = `&#9733; Watchlist (${items.length})`;
+        const sel = document.getElementById("wl-select");
+        if (sel) {
+          sel.innerHTML = Object.keys(store.lists).map((name) => {
+            const cnt = (store.lists[name] || []).length;
+            return `<option value="${safeEsc(name)}"${name === store.active ? " selected" : ""}>${safeEsc(name)} (${cnt})</option>`;
+          }).join("");
+        }
+        const delBtn = document.getElementById("wl-del-btn");
+        if (delBtn) delBtn.style.display = Object.keys(store.lists).length > 1 ? "" : "none";
+      }
+
+      function syncSocWlBtn(symbol) {
+        const btn = document.getElementById("soc-wl-btn");
+        if (!btn) return;
+        const on = isInWatchlist(symbol);
+        btn.innerHTML = on ? "&#9733; In Watchlist" : "&#9734; Watchlist";
+        btn.style.color = on ? "#6fd1b4" : "#f2c464";
+        btn.style.background = on ? "#142822" : "#242016";
+        btn.style.borderColor = on ? "#3fa88a" : "#c9a15a88";
+      }
+      window.__sparrowSyncSocWlBtn = syncSocWlBtn;
+
+      function addWatchlistSymbol(symbol, meta) {
+        const up = String(symbol || "").trim().toUpperCase();
+        if (!up) return false;
+        const store = loadWatchlistStore();
+        const arr = Array.isArray(store.lists[store.active]) ? store.lists[store.active] : [];
+        const existing = arr.find((x) => x.symbol === up);
+        if (existing) {
+          if (meta && meta.isFno != null) existing.isFno = !!meta.isFno;
+          if (meta && meta.instrument_key) existing.instrument_key = meta.instrument_key;
+          if (meta && meta.sector) existing.sector = meta.sector;
+          if (meta && meta.name) existing.name = meta.name;
+        } else {
+          arr.unshift({
+            symbol: up,
+            name: (meta && meta.name) || "",
+            instrument_key: (meta && meta.instrument_key) || "",
+            isFno: !!(meta && meta.isFno),
+            sector: (meta && meta.sector) || "",
+            addedAt: Date.now(),
+          });
+        }
+        store.lists[store.active] = arr;
+        saveWatchlistStore(store);
+        syncWatchlistTabCount();
+        syncSocWlBtn(activeSocSymbol);
+        renderWatchlistTable();
+        const rData = getRadarDataSafe();
+        if (rData && typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+        return true;
+      }
+
+      function removeWatchlistSymbol(symbol) {
+        const up = String(symbol || "").trim().toUpperCase();
+        const store = loadWatchlistStore();
+        store.lists[store.active] = (store.lists[store.active] || []).filter((x) => x.symbol !== up);
+        saveWatchlistStore(store);
+        syncWatchlistTabCount();
+        syncSocWlBtn(activeSocSymbol);
+        renderWatchlistTable();
+        const rData = getRadarDataSafe();
+        if (rData && typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+      }
+
+      function toggleWatchlistSymbol(symbol, meta) {
+        if (isInWatchlist(symbol)) {
+          removeWatchlistSymbol(symbol);
+          return false;
+        }
+        return addWatchlistSymbol(symbol, meta);
+      }
+
+      function renderWatchlistTable() {
+        syncWatchlistTabCount();
+        const tbody = document.getElementById("radar-watchlist-tbody");
+        if (!tbody) return;
+        const items = getActiveWatchlistItems();
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="4" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>';
+          return;
+        }
+        const tPill = (lbl, dir) => {
+          if (!dir) return "";
+          const st = dir === "BULL"
+            ? "background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;"
+            : (dir === "BEAR" ? "background:#331818;color:#f28a8a;border:1px solid #d96b6b88;" : "background:#252218;color:#f2c464;border:1px solid #c9a15a66;");
+          return `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${st}">${lbl} ${dir}</span>`;
+        };
+        tbody.innerHTML = items.map((item, i) => {
+          const live = wlLiveCache[item.symbol] || {};
+          const isFno = live.isFno != null ? live.isFno : !!item.isFno;
+          const secBadge = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(item.symbol, item.sector) : "";
+          const ltpHtml = live.ltp != null
+            ? `<b style="color:${(live.chgPct || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">&#8377;${live.ltp.toFixed(2)}</b><div style="font-size:10px;color:${(live.chgPct || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">${live.chgPct >= 0 ? "+" : ""}${live.chgPct.toFixed(2)}%</div>`
+            : `<span style="color:#8a8377;font-size:10px;">Tap Refresh</span>`;
+          const mtfHtml = (live.trend_30m || live.trend_1h)
+            ? `<div style="display:flex;gap:3px;flex-wrap:wrap;align-items:center;">${tPill("30m", live.trend_30m)}${tPill("1H", live.trend_1h)}${live.trend_30m === "BULL" && live.trend_1h === "BULL" ? '<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9733; ALIGNED</span>' : ""}</div>`
+            : `<span style="color:#7e8794;font-size:9.5px;">Pending live scan</span>`;
+          const segBadge = isFno
+            ? `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">F&amp;O</span>`
+            : `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#1e232b;color:#c8c2b6;border:1px solid #3c4452;">SWING / EQ</span>`;
+          const symBtn = isFno
+            ? `<button type="button" class="wl-oc-btn" data-symbol="${safeEsc(item.symbol)}" style="background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#e7e2d8;text-decoration:underline;text-decoration-color:#5fa8e899;">${safeEsc(item.symbol)}</button>`
+            : `<b style="font-size:12px;color:#e7e2d8;">${safeEsc(item.symbol)}</b>`;
+          return `<tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
+            <td style="padding:6px 8px;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                ${symBtn}
+                ${isFno ? `<button type="button" class="wl-oc-btn" data-symbol="${safeEsc(item.symbol)}" style="cursor:pointer;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">OC &#9939;</button>` : ""}
+                <a href="https://www.screener.in/company/${encodeURIComponent(item.symbol)}/consolidated/" target="_blank" rel="noopener" style="font-size:9px;color:#8a8377;text-decoration:none;">&#8599;</a>
+              </div>
+              ${item.name ? `<div style="font-size:9px;color:#8a8377;">${safeEsc(item.name)}</div>` : ""}
+              ${secBadge}
+            </td>
+            <td style="padding:6px 8px;">${ltpHtml}</td>
+            <td style="padding:6px 8px;">${mtfHtml}</td>
+            <td style="padding:6px 8px;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                ${segBadge}
+                <button type="button" class="btn wl-screen-btn" data-symbol="${safeEsc(item.symbol)}" style="padding:2px 7px;font-size:9.5px;color:#5fa8e8;border-color:#5fa8e866;">Screen</button>
+                <button type="button" class="btn wl-rem-btn" data-symbol="${safeEsc(item.symbol)}" style="padding:2px 7px;font-size:9.5px;color:#f28a8a;border-color:#d96b6b66;">&#10005;</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join("");
+      }
+      window.__sparrowRenderWatchlist = renderWatchlistTable;
+
+      async function checkStockIsFno(instrumentKey, token) {
+        if (!instrumentKey || !token) return false;
+        try {
+          const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+          const r = await fetch(`https://api.upstox.com/v2/option/contract?instrument_key=${encodeURIComponent(instrumentKey)}`, { headers });
+          if (!r.ok) return false;
+          const j = await r.json().catch(() => null);
+          return !!(j && Array.isArray(j.data) && j.data.length > 0);
+        } catch (_e) { return false; }
+      }
+
+      async function refreshWatchlistLive() {
+        const items = getActiveWatchlistItems();
+        const stEl = document.getElementById("wl-status-pill");
+        const btn = document.getElementById("wl-refresh-btn");
+        if (!items.length) return;
+        const token = getTokenSafe();
+        if (!token) {
+          if (stEl) stEl.textContent = "Connect Upstox Token / Trial License first";
+          return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = "Refreshing..."; }
+        if (stEl) stEl.textContent = `Refreshing ${items.length} stocks...`;
+        try {
+          await ensureSectorQuotesLoaded(token);
+          const keysMap = {};
+          for (const item of items) {
+            const k = item.instrument_key || await resolveStockInstrumentKey(item.symbol, token);
+            if (k) keysMap[item.symbol] = k;
+          }
+          const keyList = Object.values(keysMap);
+          const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+          if (keyList.length) {
+            const qResp = await fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(keyList.join(","))}`, { headers });
+            if (qResp.ok) {
+              const qJson = await qResp.json().catch(() => null);
+              const qData = (qJson && qJson.data) || {};
+              const byNorm = new Map();
+              Object.entries(qData).forEach(([k, q]) => {
+                if (!q) return;
+                byNorm.set(String(k).replace(/[:|]/g, "|").toUpperCase(), q);
+                if (q.instrument_token) byNorm.set(String(q.instrument_token).replace(/[:|]/g, "|").toUpperCase(), q);
+                if (q.symbol) byNorm.set(`SYM:${String(q.symbol).toUpperCase()}`, q);
+              });
+              items.forEach((item) => {
+                const k = keysMap[item.symbol];
+                const q = (k ? byNorm.get(k.replace(/[:|]/g, "|").toUpperCase()) : null) || byNorm.get(`SYM:${item.symbol}`);
+                if (!q || q.last_price == null) return;
+                const ltp = Number(q.last_price);
+                const prev = (q.ohlc && q.ohlc.close > 0) ? Number(q.ohlc.close) : ((q.net_change != null) ? ltp - Number(q.net_change) : ltp);
+                const chgPct = prev > 0 ? ((ltp - prev) / prev) * 100 : 0;
+                wlLiveCache[item.symbol] = { ...(wlLiveCache[item.symbol] || {}), ltp, chgPct };
+              });
+            }
+          }
+          for (let i = 0; i < items.length; i += 3) {
+            const chunk = items.slice(i, i + 3);
+            await Promise.allSettled(chunk.map(async (item) => {
+              const k = keysMap[item.symbol];
+              if (!k) return;
+              const [mtf, fnoOk] = await Promise.all([
+                fetchStock30m1HTrend(k, token).catch(() => null),
+                item.isFno ? Promise.resolve(true) : checkStockIsFno(k, token),
+              ]);
+              wlLiveCache[item.symbol] = {
+                ...(wlLiveCache[item.symbol] || {}),
+                isFno: fnoOk,
+                trend_30m: mtf ? mtf.trend_30m : null,
+                trend_1h: mtf ? mtf.trend_1h : null,
+              };
+              if (fnoOk && !item.isFno) addWatchlistSymbol(item.symbol, { isFno: true, instrument_key: k });
+            }));
+          }
+          renderWatchlistTable();
+          if (stEl) stEl.textContent = `Live ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })}`;
+        } finally {
+          if (btn) { btn.disabled = false; btn.innerHTML = "&#8635; Refresh Watchlist"; }
+        }
+      }
+
+      async function screenAnyStock(rawQuery, autoOpenFnoModal) {
+        const sym = String(rawQuery || "").trim().toUpperCase().replace(/[^A-Z0-9&-]/g, "");
+        const resBox = document.getElementById("radar-search-result");
+        const suggestBox = document.getElementById("radar-search-suggest");
+        if (suggestBox) suggestBox.style.display = "none";
+        if (!sym || !resBox) return;
+
+        const token = getTokenSafe();
+        resBox.style.display = "block";
+        resBox.innerHTML = `<div style="color:#5fa8e8;">Screening <b>${safeEsc(sym)}</b> live (Quote · F&amp;O Check · 15m/30m/1H/1D Trend · DEMA/WEMA)…</div>`;
+
+        if (!token) {
+          resBox.innerHTML = `<div style="color:#f2c464;">Connect your Upstox Token / Trial License at the top to live-screen <b>${safeEsc(sym)}</b>.</div>`;
+          return;
+        }
+
+        const key = await resolveStockInstrumentKey(sym, token);
+        if (!key) {
+          resBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="color:#f28a8a;">Stock <b>${safeEsc(sym)}</b> not found on NSE EQ. Check exact NSE trading symbol (e.g. RELIANCE, M&amp;M, TATAMOTORS).</span><button type="button" onclick="document.getElementById('radar-search-result').style.display='none'" class="btn" style="padding:2px 7px;font-size:10px;">&#10005;</button></div>`;
+          return;
+        }
+
+        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+        const enc = encodeURIComponent(key);
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const today = fmt(new Date());
+        const fromD = fmt(new Date(Date.now() - 900 * 86400000));
+        const fromW = fmt(new Date(Date.now() - 3650 * 86400000));
+
+        const [qRes, fnoOk, mtfMap, rD, rW] = await Promise.all([
+          fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
+          checkStockIsFno(key, token),
+          fetchStockMultiTfTrends(key, token).catch(() => ({})),
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${fromD}`, { headers }).catch(() => null),
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/week/${today}/${fromW}`, { headers }).catch(() => null),
+          ensureSectorQuotesLoaded(token),
+        ]);
+
+        let quote = null;
+        if (qRes && qRes.data) {
+          const vals = Object.values(qRes.data);
+          quote = vals.length ? vals[0] : null;
+        }
+        const ltp = quote && quote.last_price != null ? Number(quote.last_price) : (mtfMap["15m"] ? mtfMap["15m"].close : (mtfMap["1D"] ? mtfMap["1D"].close : 0));
+        const prevClose = (quote && quote.ohlc && quote.ohlc.close > 0) ? Number(quote.ohlc.close) : ((quote && quote.net_change != null) ? ltp - Number(quote.net_change) : ltp);
+        const chgPct = prevClose > 0 ? Number((((ltp - prevClose) / prevClose) * 100).toFixed(2)) : 0;
+        const dayHigh = (quote && quote.ohlc && quote.ohlc.high > 0) ? Number(quote.ohlc.high) : ltp;
+        const dayLow = (quote && quote.ohlc && quote.ohlc.low > 0) ? Number(quote.ohlc.low) : ltp;
+
+        const cD = rD ? await ingestUpstoxCandles([{ status: "fulfilled", value: rD }]) : [];
+        const cW = rW ? await ingestUpstoxCandles([{ status: "fulfilled", value: rW }]) : [];
+        const dCloses = cD.map((x) => x.c);
+        const wCloses = cW.map((x) => x.c);
+        const lastEma = (arr, p) => (arr && arr.length >= p) ? calcEmaArr(arr, p)[arr.length - 1] : null;
+        const periods = [10, 20, 30, 50, 100, 200];
+        let dBullCnt = 0, dTot = 0, wBullCnt = 0, wTot = 0;
+        const dVals = {}, wVals = {};
+        periods.forEach((p) => {
+          const dv = lastEma(dCloses, p);
+          const wv = lastEma(wCloses, p);
+          dVals[p] = dv; wVals[p] = wv;
+          if (dv != null) { dTot++; if (ltp >= dv) dBullCnt++; }
+          if (wv != null) { wTot++; if (ltp >= wv) wBullCnt++; }
+        });
+
+        lastScreenedStock = { symbol: sym, instrument_key: key, isFno: fnoOk, ltp, chgPct };
+        wlLiveCache[sym] = {
+          ltp, chgPct, isFno: fnoOk,
+          trend_30m: mtfMap["30m"] ? mtfMap["30m"].dir : null,
+          trend_1h: mtfMap["1H"] ? mtfMap["1H"].dir : null,
+        };
+
+        const tfPill = (lbl, obj) => {
+          const d = obj ? obj.dir : "N/A";
+          const st = d === "BULL" ? "background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;"
+            : (d === "BEAR" ? "background:#331818;color:#f28a8a;border:1px solid #d96b6b88;" : "background:#252218;color:#f2c464;border:1px solid #c9a15a66;");
+          return `<span style="padding:2px 6px;border-radius:5px;font-size:9.5px;font-weight:700;${st}">${lbl} ${d}</span>`;
+        };
+        const inWl = isInWatchlist(sym);
+        const secPill = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(sym, "") : "";
+        const emaLine = `DEMA(1D) <b style="color:${dBullCnt >= 4 ? "#6fd1b4" : (dBullCnt <= 2 ? "#f28a8a" : "#f2c464")};">${dBullCnt}/${dTot} BULL</b> (20:${dVals[20] ? dVals[20].toFixed(0) : "—"} · 50:${dVals[50] ? dVals[50].toFixed(0) : "—"} · 200:${dVals[200] ? dVals[200].toFixed(0) : "—"}) | WEMA(1W) <b style="color:${wBullCnt >= 4 ? "#6fd1b4" : (wBullCnt <= 2 ? "#f28a8a" : "#f2c464")};">${wBullCnt}/${wTot} BULL</b> (20:${wVals[20] ? wVals[20].toFixed(0) : "—"} · 50:${wVals[50] ? wVals[50].toFixed(0) : "—"})`;
+
+        resBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <b style="font-size:13.5px;color:#e7e2d8;">${safeEsc(sym)}</b>
+                <span style="padding:1px 6px;border-radius:4px;font-size:9px;font-weight:800;${fnoOk ? "background:#142230;color:#5fa8e8;border:1px solid #5fa8e888;" : "background:#222831;color:#c8c2b6;border:1px solid #4b5563;"}">${fnoOk ? "F&amp;O STOCK" : "SWING / CASH EQ"}</span>
+                <b style="font-size:13px;color:${chgPct >= 0 ? "#6fd1b4" : "#f28a8a"};">&#8377;${ltp.toFixed(2)} (${chgPct >= 0 ? "+" : ""}${chgPct}%)</b>
+                <span style="font-size:9.5px;color:#8a8377;">H: ${dayHigh.toFixed(1)} · L: ${dayLow.toFixed(1)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px;">
+                ${tfPill("15m", mtfMap["15m"])}${tfPill("30m", mtfMap["30m"])}${tfPill("1H", mtfMap["1H"])}${tfPill("1D", mtfMap["1D"])}
+                ${secPill}
+              </div>
+              <div style="font-size:9.5px;color:#b8c2d0;margin-top:5px;">${emaLine}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              ${fnoOk ? `<button type="button" id="scr-open-oc-btn" class="btn" style="padding:4px 9px;font-size:10px;font-weight:700;color:#5fa8e8;background:#142230;border-color:#5fa8e8;">&#128202; Option Chain &amp; OI</button>` : ""}
+              <button type="button" id="scr-wl-btn" class="btn" style="padding:4px 9px;font-size:10px;font-weight:700;color:${inWl ? "#6fd1b4" : "#f2c464"};background:${inWl ? "#142822" : "#242016"};border-color:${inWl ? "#3fa88a" : "#c9a15a88"};">${inWl ? "&#9733; In Watchlist" : "&#9734; + Watchlist"}</button>
+              <a href="https://www.screener.in/company/${encodeURIComponent(sym)}/consolidated/" target="_blank" rel="noopener" class="btn" style="padding:4px 7px;font-size:10px;color:#c8c2b6;text-decoration:none;">Screener &#8599;</a>
+              <button type="button" id="scr-close-btn" class="btn" style="padding:4px 7px;font-size:10px;color:#f28a8a;border-color:#d96b6b66;">&#10005;</button>
+            </div>
+          </div>`;
+
+        const ocBtn = document.getElementById("scr-open-oc-btn");
+        if (ocBtn) ocBtn.addEventListener("click", () => window.openStockOptionChainModal(sym));
+        const scrWlBtn = document.getElementById("scr-wl-btn");
+        if (scrWlBtn) scrWlBtn.addEventListener("click", () => {
+          const added = toggleWatchlistSymbol(sym, { isFno: fnoOk, instrument_key: key });
+          scrWlBtn.innerHTML = added ? "&#9733; In Watchlist" : "&#9734; + Watchlist";
+          scrWlBtn.style.color = added ? "#6fd1b4" : "#f2c464";
+          scrWlBtn.style.background = added ? "#142822" : "#242016";
+          scrWlBtn.style.borderColor = added ? "#3fa88a" : "#c9a15a88";
+        });
+        const scrCloseBtn = document.getElementById("scr-close-btn");
+        if (scrCloseBtn) scrCloseBtn.addEventListener("click", () => { resBox.style.display = "none"; });
+
+        if (fnoOk && autoOpenFnoModal) {
+          window.openStockOptionChainModal(sym);
+        }
+      }
+
+      // Wire Search Bar Input + Autocomplete Suggestions + Buttons
+      const searchInp = document.getElementById("radar-search-input");
+      const searchClear = document.getElementById("radar-search-clear-btn");
+      const searchSuggest = document.getElementById("radar-search-suggest");
+      const searchGo = document.getElementById("radar-search-go-btn");
+      const searchAddWl = document.getElementById("radar-search-addwl-btn");
+      let suggestTimer = null;
+
+      async function updateSearchSuggestions(q) {
+        if (!searchSuggest) return;
+        const clean = String(q || "").trim().toUpperCase();
+        if (clean.length < 2) { searchSuggest.style.display = "none"; return; }
+
+        const hits = [];
+        const seen = new Set();
+        const rData = getRadarDataSafe();
+        if (rData) {
+          (rData.fno_bullish || []).forEach((r) => {
+            if (String(r.symbol || "").toUpperCase().includes(clean) && !seen.has(r.symbol)) {
+              seen.add(r.symbol);
+              hits.push({ symbol: r.symbol, name: `${r.sector || "F&O"} · Radar F&O`, isFno: true });
+            }
+          });
+          (rData.swing_bullish || []).forEach((r) => {
+            if (String(r.symbol || "").toUpperCase().includes(clean) && !seen.has(r.symbol)) {
+              seen.add(r.symbol);
+              hits.push({ symbol: r.symbol, name: `${r.sector || "Equity"} · Radar Swing`, isFno: false });
+            }
+          });
+        }
+        const token = getTokenSafe();
+        if (token) {
+          try {
+            const u = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(clean)}&exchanges=NSE&segments=EQ&records=8`;
+            const r = await fetch(u, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+            if (r.ok) {
+              const j = await r.json().catch(() => null);
+              (Array.isArray(j && j.data) ? j.data : []).forEach((x) => {
+                const s = String(x.trading_symbol || "").toUpperCase();
+                if (!s || seen.has(s) || !String(x.instrument_key || "").startsWith("NSE_EQ|")) return;
+                seen.add(s);
+                hits.push({ symbol: s, name: x.name || x.short_name || "NSE Equity", instrument_key: x.instrument_key });
+              });
+            }
+          } catch (_e) {}
+        }
+        if (!hits.length) {
+          searchSuggest.innerHTML = `<div style="padding:7px 9px;color:#8a8377;font-size:10px;">Press <b>Screen</b> to search "${safeEsc(clean)}" on NSE</div>`;
+          searchSuggest.style.display = "block";
+          return;
+        }
+        searchSuggest.innerHTML = hits.slice(0, 8).map((h) => `
+          <div class="radar-sug-item" data-symbol="${safeEsc(h.symbol)}" style="padding:6px 9px;cursor:pointer;border-bottom:1px solid #232933;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div><b style="color:#e7e2d8;font-size:11px;">${safeEsc(h.symbol)}</b> <span style="color:#8a8377;font-size:9.5px;">${safeEsc(h.name || "")}</span></div>
+            <span style="font-size:9px;color:#5fa8e8;">Screen &rarr;</span>
+          </div>`).join("");
+        searchSuggest.style.display = "block";
+      }
+
+      if (searchInp) {
+        searchInp.addEventListener("input", () => {
+          const val = searchInp.value.trim();
+          if (searchClear) searchClear.style.display = val ? "block" : "none";
+          if (suggestTimer) clearTimeout(suggestTimer);
+          suggestTimer = setTimeout(() => updateSearchSuggestions(val), 300);
+        });
+        searchInp.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            screenAnyStock(searchInp.value, true);
+          } else if (ev.key === "Escape" && searchSuggest) {
+            searchSuggest.style.display = "none";
+          }
+        });
+      }
+      if (searchClear) searchClear.addEventListener("click", () => {
+        if (searchInp) searchInp.value = "";
+        searchClear.style.display = "none";
+        if (searchSuggest) searchSuggest.style.display = "none";
+        const rb = document.getElementById("radar-search-result");
+        if (rb) rb.style.display = "none";
+      });
+      if (searchSuggest) searchSuggest.addEventListener("click", (ev) => {
+        const item = ev.target.closest(".radar-sug-item");
+        if (!item || !item.dataset.symbol) return;
+        if (searchInp) searchInp.value = item.dataset.symbol;
+        if (searchClear) searchClear.style.display = "block";
+        screenAnyStock(item.dataset.symbol, true);
+      });
+      document.addEventListener("click", (ev) => {
+        if (searchSuggest && !ev.target.closest("#radar-search-bar")) {
+          searchSuggest.style.display = "none";
+        }
+      });
+      if (searchGo) searchGo.addEventListener("click", () => {
+        if (searchInp && searchInp.value.trim()) screenAnyStock(searchInp.value, true);
+      });
+      if (searchAddWl) searchAddWl.addEventListener("click", async () => {
+        const raw = (searchInp && searchInp.value.trim()) || (lastScreenedStock && lastScreenedStock.symbol) || "";
+        const sym = raw.toUpperCase().replace(/[^A-Z0-9&-]/g, "");
+        if (!sym) { alert("Type a stock symbol first (e.g. RELIANCE, M&M, HAL)."); return; }
+        const token = getTokenSafe();
+        const key = (lastScreenedStock && lastScreenedStock.symbol === sym && lastScreenedStock.instrument_key)
+          ? lastScreenedStock.instrument_key
+          : await resolveStockInstrumentKey(sym, token);
+        const fnoOk = (lastScreenedStock && lastScreenedStock.symbol === sym)
+          ? !!lastScreenedStock.isFno
+          : (key ? await checkStockIsFno(key, token) : false);
+        addWatchlistSymbol(sym, { isFno: fnoOk, instrument_key: key });
+        const tabWl = document.getElementById("radar-tab-watchlist");
+        if (tabWl) tabWl.click();
+      });
+
+      // Wire Option Chain Modal Watchlist Button
+      const socWlBtn = document.getElementById("soc-wl-btn");
+      if (socWlBtn) {
+        socWlBtn.addEventListener("click", () => {
+          if (!activeSocSymbol) return;
+          toggleWatchlistSymbol(activeSocSymbol, { isFno: true });
+          syncSocWlBtn(activeSocSymbol);
+        });
+      }
+
+      // Wire Watchlist Controls (Switch, New, Delete, Refresh, Row actions)
+      const wlSelect = document.getElementById("wl-select");
+      if (wlSelect) wlSelect.addEventListener("change", () => {
+        const store = loadWatchlistStore();
+        if (store.lists[wlSelect.value]) {
+          store.active = wlSelect.value;
+          saveWatchlistStore(store);
+          renderWatchlistTable();
+          const rData = getRadarDataSafe();
+          if (rData && typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+        }
+      });
+      const wlNewBtn = document.getElementById("wl-new-btn");
+      if (wlNewBtn) wlNewBtn.addEventListener("click", () => {
+        const name = (prompt("Enter new Watchlist name (e.g. F&O Intraday, Swing Ideas):") || "").trim();
+        if (!name) return;
+        const store = loadWatchlistStore();
+        if (!store.lists[name]) store.lists[name] = [];
+        store.active = name;
+        saveWatchlistStore(store);
+        renderWatchlistTable();
+      });
+      const wlDelBtn = document.getElementById("wl-del-btn");
+      if (wlDelBtn) wlDelBtn.addEventListener("click", () => {
+        const store = loadWatchlistStore();
+        const names = Object.keys(store.lists);
+        if (names.length <= 1) return;
+        if (!confirm(`Delete watchlist "${store.active}"?`)) return;
+        delete store.lists[store.active];
+        store.active = Object.keys(store.lists)[0];
+        saveWatchlistStore(store);
+        renderWatchlistTable();
+      });
+      const wlRefBtn = document.getElementById("wl-refresh-btn");
+      if (wlRefBtn) wlRefBtn.addEventListener("click", () => refreshWatchlistLive());
+      const wlTbody = document.getElementById("radar-watchlist-tbody");
+      if (wlTbody) wlTbody.addEventListener("click", (ev) => {
+        const oc = ev.target.closest(".wl-oc-btn");
+        if (oc && oc.dataset.symbol) { window.openStockOptionChainModal(oc.dataset.symbol); return; }
+        const scr = ev.target.closest(".wl-screen-btn");
+        if (scr && scr.dataset.symbol) {
+          if (searchInp) searchInp.value = scr.dataset.symbol;
+          screenAnyStock(scr.dataset.symbol, false);
+          return;
+        }
+        const rem = ev.target.closest(".wl-rem-btn");
+        if (rem && rem.dataset.symbol) { removeWatchlistSymbol(rem.dataset.symbol); }
+      });
+
+      // Initialize Watchlist badge on load
+      syncWatchlistTabCount();
     })();
   </script>
 </body>
