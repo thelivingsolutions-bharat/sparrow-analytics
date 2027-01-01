@@ -181,7 +181,11 @@ def fetch_isin_map(sess: requests.Session) -> dict[str, str]:
     return {}
 
 
-def fetch_fno_oi_map(sess: requests.Session, candidates: list[datetime]) -> tuple[set[str], dict[str, dict[str, float]]]:
+def fetch_fno_oi_map(sess: requests.Session, candidates: list[datetime]) -> tuple[set[str], dict[str, dict[str, Any]]]:
+    """Parse NSE F&O UDiFF Bhavcopy for BOTH Futures (STF) and Options (STO):
+    - Futures OI, OI % delta, Futures Volume, Near-Month Futures Basis %
+    - Options Near-ATM Put Writing vs Call Unwinding, PCR, Call OI Wall & % Runway, ATM Liquidity
+    """
     for dt in candidates:
         ymd = dt.strftime("%Y%m%d")
         url = f"https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{ymd}_F_0000.csv.zip"
@@ -190,27 +194,159 @@ def fetch_fno_oi_map(sess: requests.Session, candidates: list[datetime]) -> tupl
             if r.status_code == 200 and r.content[:2] == b"PK":
                 with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
                     csv_name = zf.namelist()[0]
-                    df = pd.read_csv(zf.open(csv_name))
+                    df = pd.read_csv(zf.open(csv_name), low_memory=False)
                 df.columns = [c.strip() for c in df.columns]
                 if "FinInstrmTp" in df.columns and "TckrSymb" in df.columns:
+                    df["TckrSymb"] = df["TckrSymb"].astype(str).str.strip().str.upper()
+                    for num_col in ("OpnIntrst", "ChngInOpnIntrst", "ClsPric", "UndrlygPric", "StrkPric", "TtlTradgVol"):
+                        if num_col in df.columns:
+                            df[num_col] = pd.to_numeric(df[num_col], errors="coerce").fillna(0.0)
+                        else:
+                            df[num_col] = 0.0
+
+                    # 1) Stock Futures (STF)
                     stf = df[df["FinInstrmTp"] == "STF"].copy()
-                    stf["TckrSymb"] = stf["TckrSymb"].astype(str).str.strip().str.upper()
-                    stf["OpnIntrst"] = pd.to_numeric(stf.get("OpnIntrst"), errors="coerce").fillna(0)
-                    stf["ChngInOpnIntrst"] = pd.to_numeric(stf.get("ChngInOpnIntrst"), errors="coerce").fillna(0)
-                    grp = stf.groupby("TckrSymb", as_index=False)[["OpnIntrst", "ChngInOpnIntrst"]].sum()
-                    oi_map: dict[str, dict[str, float]] = {}
+                    grp = stf.groupby("TckrSymb", as_index=False)[["OpnIntrst", "ChngInOpnIntrst", "TtlTradgVol"]].sum()
+                    # Near-month futures basis: pick earliest expiry contract per symbol
+                    basis_map: dict[str, float] = {}
+                    spot_map: dict[str, float] = {}
+                    if "XpryDt" in stf.columns:
+                        stf_sorted = stf.sort_values(["TckrSymb", "XpryDt"])
+                    else:
+                        stf_sorted = stf
+                    for sym, sub in stf_sorted.groupby("TckrSymb"):
+                        first = sub.iloc[0]
+                        fut_p = float(first["ClsPric"])
+                        und_p = float(first["UndrlygPric"])
+                        if und_p > 0:
+                            spot_map[sym] = und_p
+                            if fut_p > 0:
+                                basis_map[sym] = round(((fut_p - und_p) / und_p) * 100.0, 2)
+
+                    oi_map: dict[str, dict[str, Any]] = {}
                     for _, row in grp.iterrows():
+                        sym = row["TckrSymb"]
                         oi = float(row["OpnIntrst"])
                         chg = float(row["ChngInOpnIntrst"])
                         prev_oi = max(oi - chg, 1.0)
                         oi_pct = round((chg / prev_oi) * 100.0, 2)
-                        oi_map[row["TckrSymb"]] = {"oi": oi, "oi_chg_pct": oi_pct}
+                        oi_map[sym] = {
+                            "oi": oi,
+                            "oi_chg": chg,
+                            "oi_chg_pct": oi_pct,
+                            "fut_vol": float(row["TtlTradgVol"]),
+                            "basis_pct": basis_map.get(sym),
+                            "und_price": spot_map.get(sym),
+                            "pcr": None,
+                            "near_pe_chg": 0.0,
+                            "near_ce_chg": 0.0,
+                            "call_wall": None,
+                            "call_wall_runway_pct": None,
+                            "atm_opt_vol": 0.0,
+                        }
+
+                    # 2) Stock Options (STO) — PCR, Near-ATM Put Writing vs Call Unwinding, Call OI Wall & Runway, ATM Vol
+                    sto = df[df["FinInstrmTp"] == "STO"].copy()
+                    if not sto.empty and "OptnTp" in sto.columns:
+                        sto["OptnTp"] = sto["OptnTp"].astype(str).str.strip().str.upper()
+                        # Use nearest expiry per symbol for clean intraday/positional runway
+                        if "XpryDt" in sto.columns:
+                            min_exp = sto.groupby("TckrSymb")["XpryDt"].transform("min")
+                            sto_near = sto[sto["XpryDt"] == min_exp].copy()
+                        else:
+                            sto_near = sto
+                        for sym, sub in sto_near.groupby("TckrSymb"):
+                            if sym not in oi_map:
+                                continue
+                            ce = sub[sub["OptnTp"] == "CE"]
+                            pe = sub[sub["OptnTp"] == "PE"]
+                            tot_ce_oi = float(ce["OpnIntrst"].sum())
+                            tot_pe_oi = float(pe["OpnIntrst"].sum())
+                            pcr = round(tot_pe_oi / tot_ce_oi, 2) if tot_ce_oi > 0 else None
+
+                            spot = oi_map[sym].get("und_price") or (float(sub["UndrlygPric"].max()) if len(sub) else 0.0)
+                            near_pe_chg = 0.0
+                            near_ce_chg = 0.0
+                            atm_opt_vol = 0.0
+                            call_wall = None
+                            runway_pct = None
+                            if spot and spot > 0:
+                                near_mask_ce = (ce["StrkPric"] >= spot * 0.96) & (ce["StrkPric"] <= spot * 1.04)
+                                near_mask_pe = (pe["StrkPric"] >= spot * 0.96) & (pe["StrkPric"] <= spot * 1.04)
+                                near_ce_chg = float(ce.loc[near_mask_ce, "ChngInOpnIntrst"].sum())
+                                near_pe_chg = float(pe.loc[near_mask_pe, "ChngInOpnIntrst"].sum())
+                                atm_opt_vol = float(ce.loc[near_mask_ce, "TtlTradgVol"].sum() + pe.loc[near_mask_pe, "TtlTradgVol"].sum())
+                                # Call OI Wall = highest CE OI strike strictly >= spot * 0.995
+                                ce_above = ce[ce["StrkPric"] >= spot * 0.995]
+                                if not ce_above.empty and float(ce_above["OpnIntrst"].max()) > 0:
+                                    top_ce_row = ce_above.loc[ce_above["OpnIntrst"].idxmax()]
+                                    call_wall = round(float(top_ce_row["StrkPric"]), 2)
+                                    runway_pct = round(((call_wall - spot) / spot) * 100.0, 2)
+
+                            oi_map[sym].update({
+                                "pcr": pcr,
+                                "near_pe_chg": near_pe_chg,
+                                "near_ce_chg": near_ce_chg,
+                                "call_wall": call_wall,
+                                "call_wall_runway_pct": runway_pct,
+                                "atm_opt_vol": atm_opt_vol,
+                            })
+
                     fno_set = set(oi_map.keys())
-                    print(f"[OK] Loaded NSE F&O UDiFF Bhavcopy ({ymd}): {len(fno_set)} F&O stocks")
+                    print(f"[OK] Loaded NSE F&O UDiFF Bhavcopy ({ymd}): {len(fno_set)} F&O stocks (Futures + Options)")
                     return fno_set, oi_map
         except Exception as e:
             print(f"[WARN] F&O Bhavcopy fetch failed ({ymd}): {e}")
     return set(FALLBACK_FNO_SET), {}
+
+
+def fetch_fii_dii_activity(sess: requests.Session) -> dict[str, Any]:
+    """Fetch latest NSE provisional FII/DII cash buying/selling (₹ Cr)."""
+    out: dict[str, Any] = {"date": None, "fii_net_cr": None, "dii_net_cr": None, "fii_buy_cr": None, "fii_sell_cr": None}
+    try:
+        r = sess.get("https://www.nseindia.com/api/fiidiiTradeReact", timeout=15)
+        if r.status_code == 200:
+            rows = r.json()
+            if isinstance(rows, list):
+                for item in rows:
+                    cat = str(item.get("category", "")).upper()
+                    net_v = float(str(item.get("netValue", 0)).replace(",", "") or 0)
+                    buy_v = float(str(item.get("buyValue", 0)).replace(",", "") or 0)
+                    sell_v = float(str(item.get("sellValue", 0)).replace(",", "") or 0)
+                    if "FII" in cat or "FPI" in cat:
+                        out["fii_net_cr"] = round(net_v, 1)
+                        out["fii_buy_cr"] = round(buy_v, 1)
+                        out["fii_sell_cr"] = round(sell_v, 1)
+                        out["date"] = item.get("date")
+                    elif "DII" in cat:
+                        out["dii_net_cr"] = round(net_v, 1)
+            print(f"[OK] FII/DII Flow ({out.get('date')}): FII {out.get('fii_net_cr')} Cr | DII {out.get('dii_net_cr')} Cr")
+    except Exception as e:
+        print(f"[WARN] FII/DII fetch failed: {e}")
+    return out
+
+
+def fetch_bulk_block_buyers(sess: requests.Session) -> dict[str, list[str]]:
+    """Fetch NSE recent Bulk/Block deal institutional buyers by symbol."""
+    buyers: dict[str, list[str]] = {}
+    try:
+        r = sess.get("https://www.nseindia.com/api/snapshot-capital-market-largedeal", timeout=15)
+        if r.status_code == 200:
+            data = r.json()
+            for bucket in ("BULK_DEALS_DATA", "BLOCK_DEALS_DATA"):
+                for item in (data.get(bucket) or []):
+                    bs = str(item.get("buySell", "")).upper()
+                    if "BUY" not in bs:
+                        continue
+                    sym = str(item.get("symbol", "")).strip().upper()
+                    client = str(item.get("clientName", "")).strip()
+                    if sym and client:
+                        buyers.setdefault(sym, []).append(client)
+            if buyers:
+                print(f"[OK] Loaded NSE Bulk/Block BUY deals for {len(buyers)} symbols")
+    except Exception as e:
+        print(f"[WARN] Bulk/Block deals fetch failed: {e}")
+    return buyers
 
 
 def fetch_corporate_announcements(sess: requests.Session, scan_dt: datetime) -> dict[str, list[dict[str, str]]]:
@@ -616,10 +752,13 @@ def format_mcap(mcap_cr: float | None) -> str:
 def build_radar_record(
     row: pd.Series,
     tech: dict[str, Any],
-    oi_info: dict[str, float] | None,
+    oi_info: dict[str, Any] | None,
     anns: list[dict[str, str]],
     is_fno: bool,
     isin: str | None = None,
+    sector_rs: float = 0.0,
+    bulk_buyers: list[str] | None = None,
+    fii_flow: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     sym = str(row["SYMBOL"])
     close = round(float(row["CLOSE_PRICE"]), 2)
@@ -629,6 +768,7 @@ def build_radar_record(
     chg_pct = round(((close - prev) / max(prev, 0.01)) * 100.0, 2)
     deliv_pct = round(float(row["DELIV_PER"]), 1) if pd.notna(row.get("DELIV_PER")) else None
     turnover_cr = round(float(row["TURNOVER_LACS"]) / 100.0, 1) if pd.notna(row.get("TURNOVER_LACS")) else None
+    deliv_val_cr = round(turnover_cr * (deliv_pct / 100.0), 1) if (turnover_cr and deliv_pct) else None
 
     cpr = tech["cpr"]
     atr = tech.get("atr14") or max(high - low, close * 0.02)
@@ -638,63 +778,230 @@ def build_radar_record(
     t1 = round(trigger + 1.6 * risk, 2)
     t2 = round(trigger + 2.8 * risk, 2)
 
-    # Composite multi-factor score (0-100)
-    score = 0
-    if chg_pct >= 1.5:
-        score += 12
-    elif chg_pct >= 0.5:
-        score += 7
-    if tech.get("above_ema20") and tech.get("above_ema50"):
-        score += 12
-    if tech.get("golden_cross"):
-        score += 6
-    if tech.get("st_bull"):
-        score += 8
-    if tech.get("macd_bull"):
-        score += 6
-    if tech.get("adx14", 0) >= 20:
-        score += 6
-    if tech.get("cpr_ascending") and tech.get("above_tdy_cpr"):
-        score += 8
-    if tech.get("cpr_narrow"):
-        score += 6
-    if 52 <= tech.get("rsi14", 50) <= 74:
-        score += 6
-    if tech.get("rs_vs_nifty", 0) > 2.0:
-        score += 6
-    if tech.get("vol_ratio", 1.0) >= 1.8:
-        score += 10
-    elif tech.get("vol_ratio", 1.0) >= 1.3:
-        score += 6
-    if deliv_pct and deliv_pct >= 50:
-        score += 6
-    if oi_info and oi_info.get("oi_chg_pct", 0) > 2.0 and chg_pct > 0:
-        score += 8
-    if tech.get("ema_stack_count", 0) >= 5:
-        score += 5
-    if tech.get("close_gt_pdh") and tech.get("vol_ratio", 0) >= 1.5:
-        score += 6
-    if tech.get("brk_20d") or tech.get("pb_ema20"):
-        score += 5
-    if tech.get("liq_sweep_reclaim"):
-        score += 5
-    if (tech.get("roe_pct") or 0) >= 15:
-        score += 4
-    if (tech.get("roce_pct") or 0) >= 15:
-        score += 4
-    if (tech.get("rev_growth_pct") or 0) >= 10 and (tech.get("earn_growth_pct") or 0) >= 10:
-        score += 4
-    sec_low = str(tech.get("sector", "")).lower()
-    is_fin = ("bank" in sec_low) or ("financial" in sec_low)
-    if (not is_fin) and (tech.get("debt_to_eq") is not None) and tech["debt_to_eq"] < 1.0:
-        score += 3
-    if anns:
-        if any(a.get("tag") == "EVENT CAUTION" for a in anns):
-            score -= 8
-        else:
-            score += 10
+    vol_ratio = float(tech.get("vol_ratio") or 1.0)
+    rsi14 = float(tech.get("rsi14") or 50.0)
+    rs_nifty = float(tech.get("rs_vs_nifty") or 0.0)
+    # Approximate session VWAP (typical price = (H+L+C)/3)
+    sess_vwap = round((high + low + close) / 3.0, 2)
+    above_vwap = close >= sess_vwap * 0.998
 
-    # Technical summary including CPR, EMA/GC, MACD, ADX, RSI, Vol, Deliv, OI
+    pillars: dict[str, int] = {}
+    oi_lbl = None
+    fii_tag = None
+
+    if is_fno:
+        # === 4-PILLAR 100-POINT F&O INSTITUTIONAL SCORING ENGINE ===
+        # Pillar 1: Futures OI & Volume (30 pts)
+        p1 = 0
+        oi_p = float((oi_info or {}).get("oi_chg_pct") or 0.0)
+        if oi_p >= 3.0 and chg_pct > 0:
+            p1 += 14
+            oi_lbl = "Long Buildup"
+        elif oi_p >= 1.0 and chg_pct > 0:
+            p1 += 10
+            oi_lbl = "Long Buildup"
+        elif oi_p <= -1.5 and chg_pct > 0.4:
+            p1 += 7
+            oi_lbl = "Short Cover"
+        else:
+            p1 += 3 if chg_pct > 0 else 0
+            oi_lbl = "Flat OI"
+        # OI % momentum intensity (8 pts)
+        if oi_p >= 6.0 and chg_pct > 0:
+            p1 += 8
+        elif oi_p >= 2.5 and chg_pct > 0:
+            p1 += 5
+        elif abs(oi_p) >= 1.5 and chg_pct > 0.4:
+            p1 += 3
+        # Relative Volume Multiple (8 pts)
+        if vol_ratio >= 2.0:
+            p1 += 8
+        elif vol_ratio >= 1.4:
+            p1 += 6
+        elif vol_ratio >= 1.1:
+            p1 += 3
+        p1 = min(30, p1)
+
+        # Pillar 2: Option Chain & Runway (30 pts)
+        p2 = 0
+        near_pe_chg = float((oi_info or {}).get("near_pe_chg") or 0.0)
+        near_ce_chg = float((oi_info or {}).get("near_ce_chg") or 0.0)
+        pcr_val = (oi_info or {}).get("pcr")
+        runway_pct = (oi_info or {}).get("call_wall_runway_pct")
+        # Near-ATM Put writing vs Call unwinding (12 pts)
+        if near_pe_chg > 0 and near_ce_chg < 0:
+            p2 += 12
+        elif near_pe_chg > 0 and near_pe_chg > near_ce_chg:
+            p2 += 9
+        elif near_ce_chg < 0:
+            p2 += 6
+        elif near_pe_chg > 0:
+            p2 += 4
+        # PCR zone (8 pts)
+        if pcr_val is not None:
+            if 0.85 <= pcr_val <= 1.45:
+                p2 += 8
+            elif (0.65 <= pcr_val < 0.85) or (1.45 < pcr_val <= 1.75):
+                p2 += 5
+            else:
+                p2 += 2
+        # % Distance to Call OI Wall / Runway (10 pts)
+        if runway_pct is not None:
+            if runway_pct >= 3.5:
+                p2 += 10
+            elif runway_pct >= 2.0:
+                p2 += 7
+            elif runway_pct >= 1.0:
+                p2 += 4
+            else:
+                p2 += 0  # Pinned right under Call OI wall
+        else:
+            p2 += 4
+        p2 = min(30, p2)
+
+        # Pillar 3: Technical Alignment (25 pts)
+        p3 = 0
+        if above_vwap and tech.get("above_tdy_cpr") and tech.get("cpr_ascending"):
+            p3 += 6
+        elif above_vwap and (close >= cpr["tc"] or close >= cpr["pivot"]):
+            p3 += 4
+        elif above_vwap:
+            p3 += 2
+        # 50/200 EMA stack (6 pts)
+        if tech.get("above_ema20") and tech.get("above_ema50") and tech.get("above_ema200") and tech.get("golden_cross"):
+            p3 += 6
+        elif tech.get("above_ema20") and tech.get("above_ema50") and tech.get("above_ema200"):
+            p3 += 5
+        elif tech.get("above_ema20") and tech.get("above_ema50"):
+            p3 += 3
+        # Supertrend (5 pts)
+        if tech.get("st_bull"):
+            p3 += 5
+        # RSI(14) (4 pts)
+        if 54 <= rsi14 <= 70:
+            p3 += 4
+        elif 48 <= rsi14 <= 75:
+            p3 += 2
+        # RS vs Nifty (4 pts)
+        if rs_nifty >= 3.0:
+            p3 += 4
+        elif rs_nifty > 0.0:
+            p3 += 2
+        p3 = min(25, p3)
+
+        # Pillar 4: Sector & Execution (15 pts)
+        p4 = 0
+        # Sector outperformance vs Nifty (6 pts)
+        if sector_rs >= 1.0:
+            p4 += 6
+        elif sector_rs >= 0.0:
+            p4 += 3
+        # ATM Liquidity / Bid-Ask Tightness proxy (5 pts)
+        atm_vol = float((oi_info or {}).get("atm_opt_vol") or 0.0)
+        if atm_vol >= 5000 or (turnover_cr and turnover_cr >= 250):
+            p4 += 5
+        elif atm_vol >= 1500 or (turnover_cr and turnover_cr >= 100):
+            p4 += 3
+        else:
+            p4 += 1
+        # Healthy Futures Basis (4 pts)
+        basis_pct = (oi_info or {}).get("basis_pct")
+        if basis_pct is not None:
+            if 0.05 <= basis_pct <= 0.85:
+                p4 += 4
+            elif -0.25 <= basis_pct <= 1.25:
+                p4 += 2
+        else:
+            p4 += 2
+        p4 = min(15, p4)
+
+        score = p1 + p2 + p3 + p4
+        if anns and any(a.get("tag") == "EVENT CAUTION" for a in anns):
+            score = max(0, score - 8)
+        pillars = {"fut_oi": p1, "opt_chain": p2, "tech": p3, "sector_exec": p4}
+    else:
+        # === CASH / SWING STOCK SCORING (Delivery % + FII/Institutional Buying + Tech + Sector) ===
+        # Delivery % & Institutional Delivery Value (30 pts)
+        d_pts = 0
+        if deliv_pct is not None:
+            if deliv_pct >= 60:
+                d_pts += 16
+            elif deliv_pct >= 48:
+                d_pts += 12
+            elif deliv_pct >= 40:
+                d_pts += 8
+            elif deliv_pct >= 32:
+                d_pts += 4
+        if deliv_val_cr is not None:
+            if deliv_val_cr >= 50:
+                d_pts += 14
+            elif deliv_val_cr >= 20:
+                d_pts += 10
+            elif deliv_val_cr >= 8:
+                d_pts += 6
+            else:
+                d_pts += 3
+        d_pts = min(30, d_pts)
+
+        # FII / Institutional Buying Signal (20 pts)
+        fii_pts = 0
+        has_bulk = bool(bulk_buyers)
+        fii_net = (fii_flow or {}).get("fii_net_cr")
+        if has_bulk:
+            fii_pts += 10
+            fii_tag = f"Bulk/Block Buy ({bulk_buyers[0][:18]})"
+        if deliv_pct and deliv_pct >= 50 and vol_ratio >= 1.5 and chg_pct > 0.5:
+            fii_pts += 10
+            if not fii_tag:
+                fii_tag = "Strong Inst. Accumulation"
+        elif deliv_pct and deliv_pct >= 45 and vol_ratio >= 1.2 and chg_pct > 0.3:
+            fii_pts += 6
+            if not fii_tag:
+                fii_tag = "Inst. Accumulation"
+        if fii_net is not None and fii_net > 0 and rs_nifty > 1.5:
+            fii_pts += 4
+        fii_pts = min(20, fii_pts)
+
+        # Technical Alignment (35 pts)
+        t_pts = 0
+        if above_vwap and tech.get("above_tdy_cpr") and tech.get("cpr_ascending"):
+            t_pts += 8
+        elif above_vwap:
+            t_pts += 4
+        if tech.get("above_ema20") and tech.get("above_ema50") and tech.get("above_ema200"):
+            t_pts += 8 + (2 if tech.get("golden_cross") else 0)
+        elif tech.get("above_ema20") and tech.get("above_ema50"):
+            t_pts += 5
+        if tech.get("st_bull"):
+            t_pts += 6
+        if 52 <= rsi14 <= 72:
+            t_pts += 5
+        if rs_nifty >= 3.0:
+            t_pts += 6
+        elif rs_nifty > 0:
+            t_pts += 3
+        t_pts = min(35, t_pts)
+
+        # Sector & Fundamentals (15 pts)
+        s_pts = 0
+        if sector_rs >= 1.0:
+            s_pts += 5
+        elif sector_rs >= 0.0:
+            s_pts += 2
+        if (tech.get("roe_pct") or 0) >= 15:
+            s_pts += 4
+        if (tech.get("rev_growth_pct") or 0) >= 10:
+            s_pts += 3
+        if anns and not any(a.get("tag") == "EVENT CAUTION" for a in anns):
+            s_pts += 3
+        s_pts = min(15, s_pts)
+
+        score = d_pts + fii_pts + t_pts + s_pts
+        if anns and any(a.get("tag") == "EVENT CAUTION" for a in anns):
+            score = max(0, score - 8)
+        pillars = {"deliv": d_pts, "fii_inst": fii_pts, "tech": t_pts, "sector_fund": s_pts}
+
+    # Technical summary
     cpr_tag = "Narrow Asc CPR" if (tech["cpr_narrow"] and tech["cpr_ascending"]) else (
         "Asc CPR" if tech["cpr_ascending"] else "CPR"
     )
@@ -703,50 +1010,40 @@ def build_radar_record(
         tech_bits.append(">20/50/200 EMA" + (" (GC)" if tech.get("golden_cross") else ""))
     elif tech.get("above_ema20") and tech.get("above_ema50"):
         tech_bits.append(">20/50 EMA")
-    tech_bits.append(f"RSI {tech.get('rsi14', '-')} | ADX {tech.get('adx14', '-')}")
-    tech_bits.append(f"EMA {tech.get('ema_stack_count', 0)}/6")
-    if tech.get("close_gt_pdh") and tech.get("vol_ratio", 0) >= 1.5:
-        tech_bits.append(">PDH 1.5xV")
-    elif tech.get("brk_20d"):
-        tech_bits.append("20D Brk")
-    elif tech.get("pb_ema20"):
-        tech_bits.append("20EMA PB")
-    if tech.get("liq_sweep_reclaim"):
-        tech_bits.append("Sweep+Reclaim")
-    if tech.get("macd_bull"):
-        tech_bits.append("MACD Bull")
-    if tech.get("vol_ratio", 0) >= 1.3:
-        tech_bits.append(f"Vol {tech['vol_ratio']}x")
-    if deliv_pct:
-        tech_bits.append(f"Deliv {deliv_pct}%")
+    tech_bits.append(f"RSI {tech.get('rsi14', '-')} | ST {'Bull' if tech.get('st_bull') else 'Mix'}")
+    if vol_ratio >= 1.2:
+        tech_bits.append(f"RVOL {vol_ratio}x")
+    if deliv_pct is not None:
+        tech_bits.append(f"Deliv {deliv_pct}%" + (f" (₹{deliv_val_cr}Cr)" if deliv_val_cr else ""))
     if is_fno and oi_info:
-        oi_p = oi_info["oi_chg_pct"]
-        oi_lbl = "Long Buildup" if oi_p > 1 else ("Short Cover" if oi_p < -1 else "Flat OI")
-        tech_bits.append(f"OI {oi_p:+.1f}% ({oi_lbl})")
+        oi_p = oi_info.get("oi_chg_pct", 0)
+        tech_bits.append(f"Fut OI {oi_p:+.1f}% ({oi_lbl or 'OI'})")
+        if oi_info.get("pcr") is not None:
+            tech_bits.append(f"PCR {oi_info['pcr']}")
+        if oi_info.get("call_wall") and oi_info.get("call_wall_runway_pct") is not None:
+            tech_bits.append(f"CE Wall {int(oi_info['call_wall'])} ({oi_info['call_wall_runway_pct']:+.1f}%)")
+        if oi_info.get("basis_pct") is not None:
+            tech_bits.append(f"Basis {oi_info['basis_pct']:+.2f}%")
 
     fin_bits = [format_mcap(tech.get("mcap_cr"))]
     if tech.get("pe"):
         fin_bits.append(f"P/E {tech['pe']}")
-    if tech.get("eps"):
-        fin_bits.append(f"EPS ₹{tech['eps']}")
-    if tech.get("rev_growth_pct") is not None:
-        fin_bits.append(f"Rev {tech['rev_growth_pct']:+.0f}%")
-    if tech.get("op_margin_pct") is not None:
-        fin_bits.append(f"OPM {tech['op_margin_pct']:.0f}%")
     if tech.get("roe_pct") is not None:
         fin_bits.append(f"ROE {tech['roe_pct']:.0f}%")
     if tech.get("roce_pct") is not None:
         fin_bits.append(f"ROCE {tech['roce_pct']:.0f}%")
-    if tech.get("debt_to_eq") is not None:
-        fin_bits.append(f"D/E {tech['debt_to_eq']}")
+    if tech.get("rev_growth_pct") is not None:
+        fin_bits.append(f"Rev {tech['rev_growth_pct']:+.0f}%")
 
     if anns:
         cat_text = f"[{anns[0]['tag']}] {anns[0]['text']}"
+    elif fii_tag:
+        cat_text = f"{fii_tag} · RS vs Nifty {rs_nifty:+.1f}% · Sec RS {sector_rs:+.1f}%"
     else:
         cat_text = (
-            f"RS vs Nifty {tech['rs_vs_nifty']:+.1f}% · Turnover ₹{turnover_cr} Cr"
+            f"RS vs Nifty {rs_nifty:+.1f}% · Sec RS {sector_rs:+.1f}% · Turn ₹{turnover_cr} Cr"
             if turnover_cr
-            else f"RS vs Nifty {tech['rs_vs_nifty']:+.1f}% · Volume breakout"
+            else f"RS vs Nifty {rs_nifty:+.1f}% · Sec RS {sector_rs:+.1f}%"
         )
 
     return {
@@ -761,9 +1058,19 @@ def build_radar_record(
         "cpr_tc": cpr["tc"],
         "cpr_width_pct": cpr["width_pct"],
         "deliv_pct": deliv_pct,
+        "deliv_val_cr": deliv_val_cr,
+        "fii_inst_tag": fii_tag,
         "vol_ratio": tech.get("vol_ratio"),
-        "oi_chg_pct": oi_info["oi_chg_pct"] if oi_info else None,
-        "score": min(score, 100),
+        "oi_chg_pct": oi_info.get("oi_chg_pct") if oi_info else None,
+        "oi_buildup": oi_lbl,
+        "pcr": oi_info.get("pcr") if oi_info else None,
+        "call_wall": oi_info.get("call_wall") if oi_info else None,
+        "call_wall_runway_pct": oi_info.get("call_wall_runway_pct") if oi_info else None,
+        "basis_pct": oi_info.get("basis_pct") if oi_info else None,
+        "sector_rs": round(sector_rs, 2),
+        "rs_vs_nifty": round(rs_nifty, 2),
+        "pillars": pillars,
+        "score": min(int(score), 100),
         "technical": " | ".join(tech_bits),
         "financials": " | ".join(fin_bits),
         "catalyst": cat_text,
@@ -898,6 +1205,8 @@ def run_eod_scan(out_path: str) -> None:
     ban_set = set(ban_list)
     isin_map = fetch_isin_map(sess)
     fno_set, oi_map = fetch_fno_oi_map(sess, [scan_dt] + cand_dates)
+    fii_flow = fetch_fii_dii_activity(sess)
+    bulk_buyers = fetch_bulk_block_buyers(sess)
     ann_map = fetch_corporate_announcements(sess, scan_dt)
     nifty = fetch_nifty_snapshot()
 
@@ -983,6 +1292,13 @@ def run_eod_scan(out_path: str) -> None:
         else None
     )
 
+    # Compute Sector RS vs Nifty across enriched stocks
+    sec_buckets: dict[str, list[float]] = {}
+    for sym_k, t_val in tech_map.items():
+        sec_k = str(t_val.get("sector") or "Equity")
+        sec_buckets.setdefault(sec_k, []).append(float(t_val.get("rs_vs_nifty") or 0.0))
+    sector_rs_map = {k: round(sum(v) / max(len(v), 1), 2) for k, v in sec_buckets.items()}
+
     def collect_bucket(shortlist: pd.DataFrame, is_fno: bool, target_min: int) -> list[dict[str, Any]]:
         strict_hits, mod_hits, watch_hits = [], [], []
         seen = set()
@@ -992,8 +1308,15 @@ def run_eod_scan(out_path: str) -> None:
                 continue
             t = tech_map[sym]
             oi_i = oi_map.get(sym) if is_fno else None
-            rec = build_radar_record(row, t, oi_i, ann_map.get(sym, []), is_fno=is_fno, isin=isin_map.get(sym))
-            if passes_strict(t):
+            sec_rs = sector_rs_map.get(str(t.get("sector") or "Equity"), 0.0)
+            rec = build_radar_record(
+                row, t, oi_i, ann_map.get(sym, []),
+                is_fno=is_fno, isin=isin_map.get(sym),
+                sector_rs=sec_rs, bulk_buyers=bulk_buyers.get(sym), fii_flow=fii_flow,
+            )
+            # For F&O STRICT tier: also require positive runway (>=1.0% to Call wall) when option chain available
+            fno_wall_ok = (not is_fno) or (rec.get("call_wall_runway_pct") is None) or (rec["call_wall_runway_pct"] >= 1.0)
+            if passes_strict(t) and fno_wall_ok:
                 rec["filter_tier"] = "STRICT"
                 strict_hits.append(rec)
             elif passes_moderate(t):
@@ -1028,6 +1351,8 @@ def run_eod_scan(out_path: str) -> None:
         "fno_universe": int(len(fno_set)),
         "fno_ban_list": ban_list,
         "nifty": nifty,
+        "fii_dii": fii_flow,
+        "scoring_model": "FNO_4PILLAR_100PT_V2",
         "regime": "BEARISH" if bearish_regime else "CONSTRUCTIVE",
         "regime_warning": regime_warning,
         "scan_mode": "eod_bhavcopy",
