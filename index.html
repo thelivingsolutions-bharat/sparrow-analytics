@@ -10227,22 +10227,54 @@
 
       async function fetchWithCorsRelay(targetUrl, timeoutMs) {
         const relays = [
+          (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
           (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
           (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
         ];
-        for (const build of relays) {
+        const attempts = relays.map((build) => (async () => {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 5000) : null;
           try {
-            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 7000) : null;
             const res = await fetch(build(targetUrl), ctrl ? { signal: ctrl.signal } : {});
+            if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : 0));
+            const txt = await res.text();
+            if (!txt || txt.length < 150) throw new Error("Short body");
+            return txt;
+          } finally {
             if (timer) clearTimeout(timer);
-            if (res && res.ok) {
-              const txt = await res.text();
-              if (txt && txt.length > 200) return txt;
-            }
-          } catch (_e) {}
-        }
+          }
+        })());
+        try {
+          if (typeof Promise.any === "function") return await Promise.any(attempts);
+          for (const p of attempts) {
+            try { const r = await p; if (r) return r; } catch (_e) {}
+          }
+        } catch (_e) {}
         return null;
+      }
+
+      async function fetchYahooFundamentalsFallback(symbol) {
+        try {
+          const yUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol + ".NS")}?modules=price,summaryDetail,defaultKeyStatistics,financialData`;
+          const txt = await fetchWithCorsRelay(yUrl, 4500);
+          if (!txt) return null;
+          const j = JSON.parse(txt);
+          const r = j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0];
+          if (!r) return null;
+          const parts = [];
+          const mc = r.price && r.price.marketCap && r.price.marketCap.raw;
+          if (mc) parts.push(`MCap ₹${Math.round(mc / 1e7).toLocaleString("en-IN")} Cr`);
+          const pe = r.summaryDetail && r.summaryDetail.trailingPE && r.summaryDetail.trailingPE.raw;
+          if (pe) parts.push(`P/E ${Number(pe).toFixed(1)}`);
+          const roe = r.financialData && r.financialData.returnOnEquity && r.financialData.returnOnEquity.raw;
+          if (roe != null) parts.push(`ROE ${(roe * 100).toFixed(1)}%`);
+          const revG = r.financialData && r.financialData.revenueGrowth && r.financialData.revenueGrowth.raw;
+          if (revG != null) parts.push(`Rev ${revG >= 0 ? "+" : ""}${(revG * 100).toFixed(0)}% YoY`);
+          const earnG = r.financialData && r.financialData.earningsGrowth && r.financialData.earningsGrowth.raw;
+          if (earnG != null) parts.push(`PAT ${earnG >= 0 ? "+" : ""}${(earnG * 100).toFixed(0)}% YoY`);
+          if (!parts.length) return null;
+          return { financials: parts.join(" | "), sector: "", proNote: "" };
+        } catch (_e) { return null; }
       }
 
       function parseScreenerHtml(htmlText) {
@@ -10343,20 +10375,23 @@
         if (cached && cached.ts && (Date.now() - cached.ts) < 6 * 3600 * 1000 && (cached.financials || cached.news)) {
           return cached;
         }
-        const [htmlCons, newsTitle] = await Promise.all([
-          fetchWithCorsRelay(`https://www.screener.in/company/${encodeURIComponent(up)}/consolidated/`, 6500),
+        const [htmlCons, yahooRes, newsTitle] = await Promise.all([
+          fetchWithCorsRelay(`https://www.screener.in/company/${encodeURIComponent(up)}/consolidated/`, 4800),
+          fetchYahooFundamentalsFallback(up),
           fetchGoogleNewsHeadline(up),
         ]);
         let parsed = htmlCons ? parseScreenerHtml(htmlCons) : null;
         if (!parsed) {
-          const htmlSolo = await fetchWithCorsRelay(`https://www.screener.in/company/${encodeURIComponent(up)}/`, 6000);
+          const htmlSolo = await fetchWithCorsRelay(`https://www.screener.in/company/${encodeURIComponent(up)}/`, 4000);
           if (htmlSolo) parsed = parseScreenerHtml(htmlSolo);
         }
+        if (!parsed && yahooRes) parsed = yahooRes;
         const result = {
           financials: parsed ? parsed.financials : "",
           sector: parsed ? parsed.sector : "",
           proNote: parsed ? parsed.proNote : "",
           news: newsTitle || (parsed && parsed.proNote ? parsed.proNote : ""),
+          done: true,
           ts: Date.now(),
         };
         if (result.financials || result.news) {
@@ -10834,46 +10869,61 @@
         const up = String(symbol || "").trim().toUpperCase();
         const token = getTokenSafe();
         if (!up || !token) return;
-        await ensureSectorQuotesLoaded(token);
-        const key = await resolveStockInstrumentKey(up, token);
-        if (!key) return;
-        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
         const rMatch = findRadarMatch(up);
-        const [qRes, fnoOk, scrData] = await Promise.all([
-          fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(key)}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
-          checkStockIsFno(key, token),
-          (rMatch && rMatch.row && rMatch.row.financials) ? Promise.resolve(null) : fetchLiveScreenerData(up).catch(() => null),
-        ]);
-        let quote = null;
-        if (qRes && qRes.data) {
-          const vals = Object.values(qRes.data);
-          quote = vals.length ? vals[0] : null;
+        // Kick off Screener + News in background (NEVER blocks Upstox technicals!)
+        if (!(rMatch && rMatch.row && rMatch.row.financials)) {
+          fetchLiveScreenerData(up).then((scrData) => {
+            wlLiveCache[up] = {
+              ...(wlLiveCache[up] || {}),
+              financials: (scrData && scrData.financials) || (wlLiveCache[up] && wlLiveCache[up].financials) || "",
+              news: (scrData && scrData.news) || (wlLiveCache[up] && wlLiveCache[up].news) || "",
+              sector: (scrData && scrData.sector) || (wlLiveCache[up] && wlLiveCache[up].sector) || "",
+              scrDone: true,
+            };
+            renderWatchlistTable();
+          }).catch(() => {
+            wlLiveCache[up] = { ...(wlLiveCache[up] || {}), scrDone: true };
+            renderWatchlistTable();
+          });
         }
-        const ltp = quote && quote.last_price != null ? Number(quote.last_price) : null;
-        const prev = (quote && quote.ohlc && quote.ohlc.close > 0) ? Number(quote.ohlc.close) : ((quote && quote.net_change != null && ltp != null) ? ltp - Number(quote.net_change) : ltp);
-        const chgPct = (ltp != null && prev > 0) ? Number((((ltp - prev) / prev) * 100).toFixed(2)) : 0;
-        const pro = await computeLiveProTechnicals(key, token, quote, ltp || 0);
-        if (pro) proTechCache[up] = pro;
-        wlLiveCache[up] = {
-          ...(wlLiveCache[up] || {}),
-          ltp: ltp != null ? ltp : (pro ? pro.spot : null),
-          chgPct,
-          isFno: fnoOk,
-          trend_30m: pro ? pro.trend_30m : null,
-          trend_1h: pro ? pro.trend_1h : null,
-          pro_tech: pro,
-          financials: (scrData && scrData.financials) || (wlLiveCache[up] && wlLiveCache[up].financials) || "",
-          news: (scrData && scrData.news) || (wlLiveCache[up] && wlLiveCache[up].news) || "",
-          sector: (scrData && scrData.sector) || (wlLiveCache[up] && wlLiveCache[up].sector) || "",
-        };
-        const store = loadWatchlistStore();
-        const cur = (store.lists[store.active] || []).find((x) => x.symbol === up);
-        if (cur) {
-          cur.isFno = fnoOk;
-          cur.instrument_key = key;
-          saveWatchlistStore(store);
-        }
-        renderWatchlistTable();
+        try {
+          await ensureSectorQuotesLoaded(token);
+          const key = await resolveStockInstrumentKey(up, token);
+          if (!key) return;
+          const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+          const [qRes, fnoOk, pro] = await Promise.all([
+            fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(key)}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
+            checkStockIsFno(key, token),
+            computeLiveProTechnicals(key, token, null, 0).catch(() => null),
+          ]);
+          let quote = null;
+          if (qRes && qRes.data) {
+            const vals = Object.values(qRes.data);
+            quote = vals.length ? vals[0] : null;
+          }
+          const ltp = quote && quote.last_price != null ? Number(quote.last_price) : (pro ? pro.spot : null);
+          const prev = (quote && quote.ohlc && quote.ohlc.close > 0) ? Number(quote.ohlc.close) : ((quote && quote.net_change != null && ltp != null) ? ltp - Number(quote.net_change) : ltp);
+          const chgPct = (ltp != null && prev > 0) ? Number((((ltp - prev) / prev) * 100).toFixed(2)) : 0;
+          if (pro) {
+            if (ltp != null && ltp > 0) pro.spot = ltp;
+            proTechCache[up] = pro;
+          }
+          wlLiveCache[up] = {
+            ...(wlLiveCache[up] || {}),
+            ltp, chgPct, isFno: fnoOk,
+            trend_30m: pro ? pro.trend_30m : null,
+            trend_1h: pro ? pro.trend_1h : null,
+            pro_tech: pro,
+          };
+          const store = loadWatchlistStore();
+          const cur = (store.lists[store.active] || []).find((x) => x.symbol === up);
+          if (cur) {
+            cur.isFno = fnoOk;
+            cur.instrument_key = key;
+            saveWatchlistStore(store);
+          }
+          renderWatchlistTable();
+        } catch (_e) {}
       }
 
       function renderWatchlistTable() {
@@ -10926,7 +10976,9 @@
             ? safeEsc(rRow.financials)
             : (liveFin
               ? `<div>${safeEsc(liveFin)}</div><a href="${scrUrl}" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:9px;">Screener &#8599;</a>`
-              : `<a href="${scrUrl}" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:10px;">Fetching Screener… / Open &#8599;</a>`);
+              : (live.scrDone
+                ? `<a href="${scrUrl}" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:10px;">Open on Screener &#8599;</a>`
+                : `<span style="color:#8a8377;font-size:9.5px;">Loading Screener… </span><a href="${scrUrl}" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:9.5px;">&#8599;</a>`));
 
           // Col 5: Fresh Catalyst / News (Radar OR live Google News + Pro signals)
           let catHtml = "";
@@ -11035,12 +11087,17 @@
         const enc = encodeURIComponent(key);
 
         const rMatchScr = findRadarMatch(sym);
-        const [qRes, fnoOk, mtfMap, scrData] = await Promise.all([
+        // Start Screener/News in background (never blocks Upstox technicals!)
+        const scrPromise = (rMatchScr && rMatchScr.row && rMatchScr.row.financials)
+          ? Promise.resolve({ financials: rMatchScr.row.financials, news: rMatchScr.row.catalyst || "", sector: rMatchScr.row.sector || "", done: true })
+          : fetchLiveScreenerData(sym).catch(() => ({ financials: "", news: "", sector: "", done: true }));
+
+        const [qRes, fnoOk, mtfMap, pro] = await Promise.all([
           fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
           checkStockIsFno(key, token),
           fetchStockMultiTfTrends(key, token).catch(() => ({})),
-          (rMatchScr && rMatchScr.row && rMatchScr.row.financials) ? Promise.resolve({ financials: rMatchScr.row.financials, news: rMatchScr.row.catalyst || "", sector: rMatchScr.row.sector || "" }) : fetchLiveScreenerData(sym).catch(() => null),
-          ensureSectorQuotesLoaded(token),
+          computeLiveProTechnicals(key, token, null, 0).catch(() => null),
+          ensureSectorQuotesLoaded(token).catch(() => {}),
         ]);
 
         let quote = null;
@@ -11048,21 +11105,28 @@
           const vals = Object.values(qRes.data);
           quote = vals.length ? vals[0] : null;
         }
-        const ltp = quote && quote.last_price != null ? Number(quote.last_price) : (mtfMap["15m"] ? mtfMap["15m"].close : (mtfMap["1D"] ? mtfMap["1D"].close : 0));
+        const ltp = quote && quote.last_price != null ? Number(quote.last_price) : (pro && pro.spot ? pro.spot : (mtfMap["15m"] ? mtfMap["15m"].close : (mtfMap["1D"] ? mtfMap["1D"].close : 0)));
         const prevClose = (quote && quote.ohlc && quote.ohlc.close > 0) ? Number(quote.ohlc.close) : ((quote && quote.net_change != null) ? ltp - Number(quote.net_change) : ltp);
         const chgPct = prevClose > 0 ? Number((((ltp - prevClose) / prevClose) * 100).toFixed(2)) : 0;
-        const pro = await computeLiveProTechnicals(key, token, quote, ltp);
-        if (pro) proTechCache[sym] = pro;
+        if (pro) {
+          if (ltp > 0) pro.spot = ltp;
+          proTechCache[sym] = pro;
+        }
 
-        lastScreenedStock = { symbol: sym, instrument_key: key, isFno: fnoOk, ltp, chgPct, sector: (scrData && scrData.sector) || "" };
+        const cachedScr = (rMatchScr && rMatchScr.row && rMatchScr.row.financials)
+          ? { financials: rMatchScr.row.financials, news: rMatchScr.row.catalyst || "", sector: rMatchScr.row.sector || "" }
+          : (screenerMemCache[sym] || {});
+
+        lastScreenedStock = { symbol: sym, instrument_key: key, isFno: fnoOk, ltp, chgPct, sector: cachedScr.sector || "" };
         wlLiveCache[sym] = {
+          ...(wlLiveCache[sym] || {}),
           ltp, chgPct, isFno: fnoOk,
           trend_30m: (mtfMap["30m"] && mtfMap["30m"].dir) || (pro && pro.trend_30m) || null,
           trend_1h: (mtfMap["1H"] && mtfMap["1H"].dir) || (pro && pro.trend_1h) || null,
           pro_tech: pro,
-          financials: (scrData && scrData.financials) || "",
-          news: (scrData && scrData.news) || "",
-          sector: (scrData && scrData.sector) || "",
+          financials: cachedScr.financials || "",
+          news: cachedScr.news || "",
+          sector: cachedScr.sector || "",
         };
 
         const tfPill = (lbl, obj) => {
@@ -11074,8 +11138,30 @@
         const inWl = isInWatchlist(sym);
         const secPill = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(sym, "") : "";
         const techHtml = formatProTechCell(sym, rMatchScr && rMatchScr.row ? rMatchScr.row.technical : "", pro, rMatchScr ? rMatchScr.row : null);
-        const finLine = (scrData && scrData.financials) ? `<div style="margin-top:4px;font-size:10px;color:#c8c2b6;"><b style="color:#f2c464;">Financials:</b> ${safeEsc(scrData.financials)}</div>` : "";
-        const newsLine = (scrData && scrData.news) ? `<div style="margin-top:2px;font-size:10px;color:#d6d0c4;"><b style="color:#5fa8e8;">Catalyst:</b> ${safeEsc(scrData.news)}</div>` : "";
+        const finLine = `<div id="scr-fin-slot" style="margin-top:4px;font-size:10px;color:#c8c2b6;">${cachedScr.financials ? `<b style="color:#f2c464;">Financials:</b> ${safeEsc(cachedScr.financials)}` : `<span style="color:#8a8377;">Fetching Screener financials…</span>`}</div>`;
+        const newsLine = `<div id="scr-news-slot" style="margin-top:2px;font-size:10px;color:#d6d0c4;">${cachedScr.news ? `<b style="color:#5fa8e8;">Catalyst:</b> ${safeEsc(cachedScr.news)}` : ""}</div>`;
+
+        // Update Financials & Catalyst live the instant Screener/Yahoo/News responds
+        scrPromise.then((sd) => {
+          wlLiveCache[sym] = {
+            ...(wlLiveCache[sym] || {}),
+            financials: (sd && sd.financials) || (wlLiveCache[sym] && wlLiveCache[sym].financials) || "",
+            news: (sd && sd.news) || (wlLiveCache[sym] && wlLiveCache[sym].news) || "",
+            sector: (sd && sd.sector) || (wlLiveCache[sym] && wlLiveCache[sym].sector) || "",
+            scrDone: true,
+          };
+          const fSlot = document.getElementById("scr-fin-slot");
+          if (fSlot) {
+            fSlot.innerHTML = (sd && sd.financials)
+              ? `<b style="color:#f2c464;">Financials:</b> ${safeEsc(sd.financials)}`
+              : `<span style="color:#8a8377;">Screener live proxy busy — tap Screener &#8599;</span>`;
+          }
+          const nSlot = document.getElementById("scr-news-slot");
+          if (nSlot && sd && sd.news) {
+            nSlot.innerHTML = `<b style="color:#5fa8e8;">Catalyst:</b> ${safeEsc(sd.news)}`;
+          }
+          if (isInWatchlist(sym)) renderWatchlistTable();
+        });
 
         resBox.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;">
@@ -11282,6 +11368,19 @@
         const rem = ev.target.closest(".wl-rem-btn");
         if (rem && rem.dataset.symbol) { removeWatchlistSymbol(rem.dataset.symbol); }
       });
+
+      // Auto-enrich Watchlist rows when switching to the Watchlist tab
+      const tabWlBtn = document.getElementById("radar-tab-watchlist");
+      if (tabWlBtn) {
+        tabWlBtn.addEventListener("click", () => {
+          renderWatchlistTable();
+          const items = getActiveWatchlistItems();
+          const needsFetch = items.some((x) => !(wlLiveCache[x.symbol] && wlLiveCache[x.symbol].pro_tech));
+          if (needsFetch && getTokenSafe()) {
+            refreshWatchlistLive().catch(() => {});
+          }
+        });
+      }
 
       // Initialize Watchlist badge on load
       syncWatchlistTabCount();
