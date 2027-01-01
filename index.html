@@ -8765,7 +8765,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v44") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v45") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
@@ -8858,18 +8858,20 @@
   </script>
 
 
-  <!-- Stock Option Chain & 30m OI Intelligence Pop-up Modal (Fit-to-Screen Quick Snapshot Style) -->
+  <!-- Stock Option Chain & 30m OI Intelligence Pop-up Modal (v45: Clickable 15m/30m/1H/1D + Strike Range) -->
   <div id="stock-oc-modal" onclick="if(event.target===this)window.closeStockOptionChainModal()" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(8,11,15,0.88);backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:4px;">
     <div style="width:100%;max-width:1180px;height:94vh;max-height:94vh;display:flex;flex-direction:column;background:#1a1f27;border:1px solid #5fa8e888;border-radius:10px;box-shadow:0 24px 64px rgba(0,0,0,0.8);overflow:hidden;">
       <!-- Sticky Compact Header -->
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#13171d;border-bottom:1px solid #2b313b;flex-shrink:0;">
-        <div style="min-width:0;flex:1 1 200px;">
+        <div style="min-width:0;flex:1 1 220px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span id="soc-title" style="font-size:14px;font-weight:800;color:#e7e2d8;">STOCK Option Chain</span>
-            <span id="soc-trend-badges" style="display:inline-flex;gap:4px;align-items:center;"></span>
             <span id="soc-buildup-badge" class="mono" style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#1c2128;color:#c9a15a;border:1px solid #c9a15a66;">LOADING...</span>
           </div>
-          <div id="soc-sub" class="mono" style="font-size:9.5px;color:#8a8377;margin-top:2px;white-space:normal;word-break:break-word;">Live Option Chain · OI · Chg OI · Last 30m Addition/Unwinding</div>
+          <!-- Clickable Timeframe Trend Selector: 15m / 30m / 1H / 1D -->
+          <div id="soc-trend-badges" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:5px;"></div>
+          <div id="soc-tf-detail" class="mono" style="font-size:9.5px;color:#b8c2d0;margin-top:4px;background:#191f28;border:1px solid #2b3340;border-radius:6px;padding:4px 7px;display:none;"></div>
+          <div id="soc-sub" class="mono" style="font-size:9.5px;color:#8a8377;margin-top:3px;white-space:normal;word-break:break-word;">Live Option Chain · OI · Chg OI · Last 30m Addition/Unwinding</div>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <select id="soc-expiry" class="mono" style="background:#1e232b;color:#e7e2d8;border:1px solid #3c4452;border-radius:6px;padding:4px 6px;font-size:10px;"></select>
@@ -8880,11 +8882,21 @@
       </div>
 
       <!-- Scrollable Body (Zero Horizontal Scroll) -->
-      <div id="soc-body" class="mono" style="padding:8px 8px 12px;overflow-y:auto;overflow-x:hidden;font-size:10.5px;color:#e7e2d8;display:flex;flex-direction:column;gap:8px;flex:1 1 auto;">
+      <div id="soc-body" class="mono" style="padding:8px 8px 14px;overflow-y:auto;overflow-x:hidden;font-size:10.5px;color:#e7e2d8;display:flex;flex-direction:column;gap:8px;flex:1 1 auto;">
         <!-- 6-Card KPI Strip (2 cols on mobile, 6 cols on desktop) -->
         <div id="soc-kpis"></div>
         <!-- 30m Addition / Unwinding & Buildup Summary Banner -->
         <div id="soc-flow-banner" style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;font-size:10px;line-height:1.45;color:#d6d0c4;word-break:break-word;"></div>
+        <!-- Strike Range Controls -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <span id="soc-strike-info" style="font-size:9.5px;color:#9aa3b2;">ATM Centered Strikes</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" class="btn soc-range-btn" data-range="5" style="padding:2px 7px;font-size:9.5px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#177;5 ATM</button>
+            <button type="button" class="btn soc-range-btn" data-range="10" style="padding:2px 7px;font-size:9.5px;">&#177;10</button>
+            <button type="button" class="btn soc-range-btn" data-range="999" style="padding:2px 7px;font-size:9.5px;">All Strikes</button>
+            <button type="button" id="soc-jump-atm" class="btn" style="padding:2px 7px;font-size:9.5px;color:#f2c464;border-color:#c9a15a88;">&#9733; ATM</button>
+          </div>
+        </div>
         <!-- Quick-Snapshot Fit-to-Screen Option Chain (Zero Horizontal Scroll) -->
         <div id="soc-table-wrap" style="border:1px solid #2b313b;border-radius:8px;overflow:hidden;">
           <table class="mono" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;">
@@ -8903,12 +8915,16 @@
   </div>
 
   <script>
-    (function initSparrowV44Modules() {
+    (function initSparrowV45Modules() {
       const NOTIFY_PREF_KEY = "sparrow-mobile-alerts-v1";
       const SNAP_STORE_KEY = "sparrow-stock-oi-snaps-v1";
       const alertCooldowns = new Map();
       let activeSocSymbol = "";
       let activeSocTimer = null;
+      let activeSocRange = 5;
+      let activeSocTf = "30m";
+      let activeSocMtfMap = {};
+      let activeSocLastRender = null;
 
       function safeEsc(s) {
         if (typeof window.__sparrowEsc === "function") return window.__sparrowEsc(s);
@@ -9057,7 +9073,7 @@
       syncNotifyButtons();
 
       // ================================================================
-      // 2. 30-MIN & 1-HR TREND ENGINE FOR F&O RADAR STOCKS
+      // 2. MULTI-TIMEFRAME TREND ENGINE (15m / 30m / 1H / 1D)
       // ================================================================
       function calcEmaArr(vals, period) {
         const out = new Array(vals.length).fill(null);
@@ -9072,8 +9088,26 @@
         return out;
       }
 
-      function calcSuperTrendDir(candles, period = 10, mult = 3.0) {
-        if (!candles || candles.length < period + 2) return null;
+      function calcRsi14(closes) {
+        if (!closes || closes.length < 15) return null;
+        let gains = 0, losses = 0;
+        for (let i = 1; i <= 14; i++) {
+          const d = closes[i] - closes[i - 1];
+          if (d >= 0) gains += d; else losses -= d;
+        }
+        let avgG = gains / 14, avgL = losses / 14;
+        for (let i = 15; i < closes.length; i++) {
+          const d = closes[i] - closes[i - 1];
+          avgG = (avgG * 13 + (d > 0 ? d : 0)) / 14;
+          avgL = (avgL * 13 + (d < 0 ? -d : 0)) / 14;
+        }
+        if (avgL === 0) return 100;
+        const rs = avgG / avgL;
+        return Number((100 - 100 / (1 + rs)).toFixed(1));
+      }
+
+      function calcSuperTrend(candles, period = 10, mult = 3.0) {
+        if (!candles || candles.length < period + 2) return { dir: null, level: null };
         const tr = [];
         for (let i = 0; i < candles.length; i++) {
           const h = candles[i].h, l = candles[i].l, pc = i > 0 ? candles[i - 1].c : candles[i].c;
@@ -9103,29 +9137,41 @@
             else if (dir === 1 && candles[i].c < lowerBand) dir = -1;
           }
         }
-        return dir;
+        return { dir, level: Number((dir === 1 ? lowerBand : upperBand).toFixed(2)) };
       }
 
       function evalCandleTrend(candles) {
-        if (!candles || candles.length < 12) return { dir: "FLAT", ema9: null, ema21: null, st: null };
+        if (!candles || candles.length < 12) return { dir: "FLAT", close: null, ema9: null, ema21: null, stDir: null, stLevel: null, rsi: null, high: null, low: null };
         const closes = candles.map((c) => c.c);
         const ema9 = calcEmaArr(closes, 9);
         const ema21 = calcEmaArr(closes, 21);
-        const stDir = calcSuperTrendDir(candles, 10, 3.0);
+        const st = calcSuperTrend(candles, 10, 3.0);
+        const rsi = calcRsi14(closes);
         const last = closes.length - 1;
-        const c = closes[last], e9 = ema9[last], e21 = ema21[last];
+        const bar = candles[last];
+        const c = bar.c, e9 = ema9[last], e21 = ema21[last];
         let dir = "FLAT";
-        if ((stDir === 1 && c >= e21) || (c > e9 && e9 > e21)) dir = "BULL";
-        else if ((stDir === -1 && c <= e21) || (c < e9 && e9 < e21)) dir = "BEAR";
-        return { dir, ema9: Number(e9.toFixed(2)), ema21: Number(e21.toFixed(2)), st: stDir };
+        if ((st.dir === 1 && c >= e21) || (c > e9 && e9 > e21)) dir = "BULL";
+        else if ((st.dir === -1 && c <= e21) || (c < e9 && e9 < e21)) dir = "BEAR";
+        return {
+          dir,
+          close: Number(c.toFixed(2)),
+          high: Number(bar.h.toFixed(2)),
+          low: Number(bar.l.toFixed(2)),
+          ema9: Number(e9.toFixed(2)),
+          ema21: Number(e21.toFixed(2)),
+          stDir: st.dir,
+          stLevel: st.level,
+          rsi,
+        };
       }
 
-      function resample30mTo1H(candles30) {
+      function resampleBars(candles, countPerGroup) {
         const out = [];
         let cur = null, countInBar = 0, curDay = "";
-        for (const bar of candles30) {
+        for (const bar of candles) {
           const dayStr = String(bar.t).slice(0, 10);
-          if (!cur || dayStr !== curDay || countInBar >= 2) {
+          if (!cur || dayStr !== curDay || countInBar >= countPerGroup) {
             if (cur) out.push(cur);
             cur = { t: bar.t, o: bar.o, h: bar.h, l: bar.l, c: bar.c, v: bar.v || 0 };
             curDay = dayStr;
@@ -9142,17 +9188,10 @@
         return out;
       }
 
-      async function fetchStock30m1HTrend(instrumentKey, token) {
-        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
-        const toDt = new Date();
-        const fromDt = new Date(Date.now() - 12 * 86400000);
-        const fmt = (d) => d.toISOString().slice(0, 10);
-        const histUrl = `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/30minute/${fmt(toDt)}/${fmt(fromDt)}`;
-        const intraUrl = `https://api.upstox.com/v2/historical-candle/intraday/${encodeURIComponent(instrumentKey)}/30minute`;
-        const [hRes, iRes] = await Promise.allSettled([fetch(histUrl, { headers }), fetch(intraUrl, { headers })]);
+      async function ingestUpstoxCandles(settledResults) {
         const byTs = new Map();
-        const ingest = async (res) => {
-          if (res.status !== "fulfilled" || !res.value || !res.value.ok) return;
+        for (const res of settledResults) {
+          if (res.status !== "fulfilled" || !res.value || !res.value.ok) continue;
           const j = await res.value.json().catch(() => null);
           const arr = j && j.data && Array.isArray(j.data.candles) ? j.data.candles : [];
           for (const row of arr) {
@@ -9162,15 +9201,56 @@
               l: Number(row[3]), c: Number(row[4]), v: Number(row[5] || 0),
             });
           }
-        };
-        await ingest(hRes);
-        await ingest(iRes);
-        const c30 = Array.from(byTs.values()).sort((a, b) => a.t.localeCompare(b.t));
+        }
+        return Array.from(byTs.values()).sort((a, b) => a.t.localeCompare(b.t));
+      }
+
+      async function fetchStock30m1HTrend(instrumentKey, token) {
+        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+        const toDt = new Date();
+        const fromDt = new Date(Date.now() - 12 * 86400000);
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const histUrl = `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/30minute/${fmt(toDt)}/${fmt(fromDt)}`;
+        const intraUrl = `https://api.upstox.com/v2/historical-candle/intraday/${encodeURIComponent(instrumentKey)}/30minute`;
+        const c30 = await ingestUpstoxCandles(await Promise.allSettled([fetch(histUrl, { headers }), fetch(intraUrl, { headers })]));
         if (c30.length < 12) return null;
-        const c1h = resample30mTo1H(c30);
+        const c1h = resampleBars(c30, 2);
         const t30 = evalCandleTrend(c30);
         const t1h = evalCandleTrend(c1h);
         return { trend_30m: t30.dir, trend_1h: t1h.dir, t30, t1h };
+      }
+
+      async function fetchStockAll4TfTrends(instrumentKey, token) {
+        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+        const toDt = new Date();
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const from3d = fmt(new Date(Date.now() - 5 * 86400000));
+        const from12d = fmt(new Date(Date.now() - 12 * 86400000));
+        const from90d = fmt(new Date(Date.now() - 95 * 86400000));
+        const today = fmt(toDt);
+        const enc = encodeURIComponent(instrumentKey);
+
+        const [r1h, r1i, r30h, r30i, r1d] = await Promise.allSettled([
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/1minute/${today}/${from3d}`, { headers }),
+          fetch(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/1minute`, { headers }),
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/30minute/${today}/${from12d}`, { headers }),
+          fetch(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/30minute`, { headers }),
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${from90d}`, { headers }),
+        ]);
+
+        const c1m = await ingestUpstoxCandles([r1h, r1i]);
+        const c30 = await ingestUpstoxCandles([r30h, r30i]);
+        const c1d = await ingestUpstoxCandles([r1d]);
+
+        const c15 = c1m.length >= 30 ? resampleBars(c1m, 15) : [];
+        const c1h = c30.length >= 12 ? resampleBars(c30, 2) : [];
+
+        return {
+          "15m": evalCandleTrend(c15),
+          "30m": evalCandleTrend(c30),
+          "1H": evalCandleTrend(c1h),
+          "1D": evalCandleTrend(c1d),
+        };
       }
 
       async function resolveStockInstrumentKey(sym, token) {
@@ -9346,6 +9426,88 @@
         }
       }
 
+      function renderClickableTfBar() {
+        const trendEl = document.getElementById("soc-trend-badges");
+        const detailEl = document.getElementById("soc-tf-detail");
+        if (!trendEl) return;
+        const tfs = ["15m", "30m", "1H", "1D"];
+        trendEl.innerHTML = tfs.map((tf) => {
+          const info = activeSocMtfMap[tf];
+          const d = info ? info.dir : "...";
+          const isAct = activeSocTf === tf;
+          const col = d === "BULL" ? "#6fd1b4" : (d === "BEAR" ? "#f28a8a" : (d === "FLAT" ? "#f2c464" : "#8a8377"));
+          const bg = isAct
+            ? (d === "BULL" ? "#123d2c" : (d === "BEAR" ? "#451919" : "#2e2817"))
+            : "#181d24";
+          const border = isAct ? `2px solid ${col}` : `1px solid ${col}66`;
+          return `<button type="button" class="soc-tf-btn mono" data-tf="${tf}" style="cursor:pointer;font-size:9.5px;font-weight:800;padding:3px 7px;border-radius:6px;background:${bg};color:${col};border:${border};">${tf} ${d}</button>`;
+        }).join("");
+
+        const cur = activeSocMtfMap[activeSocTf];
+        if (detailEl) {
+          if (cur && cur.close != null) {
+            const col = cur.dir === "BULL" ? "#6fd1b4" : (cur.dir === "BEAR" ? "#f28a8a" : "#f2c464");
+            const stTxt = cur.stLevel != null ? `${cur.stDir === 1 ? "BULL" : "BEAR"} ₹${cur.stLevel}` : "—";
+            detailEl.style.display = "block";
+            detailEl.innerHTML = `<b style="color:${col};">${activeSocTf} ${cur.dir}</b> · Close <b>₹${cur.close}</b> · EMA9 <b>${cur.ema9}</b> / EMA21 <b>${cur.ema21}</b> · ST(10,3) <b>${stTxt}</b> · RSI14 <b>${cur.rsi ?? "—"}</b>`;
+          } else {
+            detailEl.style.display = "none";
+          }
+        }
+      }
+
+      function renderStrikeRowsFromState() {
+        const tbodyEl = document.getElementById("soc-tbody");
+        const infoEl = document.getElementById("soc-strike-info");
+        if (!tbodyEl || !activeSocLastRender) return;
+        const { parsed, atmIdx, callWall, putWall, snapDiff } = activeSocLastRender;
+        const start = activeSocRange >= 500 ? 0 : Math.max(0, atmIdx - activeSocRange);
+        const end = activeSocRange >= 500 ? parsed.length : Math.min(parsed.length, atmIdx + activeSocRange + 1);
+        const slice = parsed.slice(start, end);
+        if (infoEl && slice.length) {
+          infoEl.textContent = `Showing ${slice.length} of ${parsed.length} strikes (${slice[0].strike} – ${slice[slice.length - 1].strike}) · ATM ${parsed[atmIdx].strike}`;
+        }
+        tbodyEl.innerHTML = slice.map((p) => {
+          const isAtm = p.strike === parsed[atmIdx].strike;
+          const isCWall = p.strike === callWall;
+          const isPWall = p.strike === putWall;
+          const d30 = snapDiff.strikes[String(p.strike)] || null;
+          const ceFlow = classifyStrikeFlow("CE", p.ceChg, p.ceLtpChg);
+          const peFlow = classifyStrikeFlow("PE", p.peChg, p.peLtpChg);
+          const rowBg = isAtm ? "background:#222a36;border-top:1px solid #f2c46499;border-bottom:1px solid #f2c46499;" : "border-bottom:1px solid #232933;";
+          const wallTag = isAtm ? '<div style="font-size:8px;color:#f2c464;">ATM</div>'
+            : (isCWall ? '<div style="font-size:8px;color:#f28a8a;">C-WALL</div>'
+            : (isPWall ? '<div style="font-size:8px;color:#6fd1b4;">P-WALL</div>' : ""));
+          return `<tr ${isAtm ? 'id="soc-atm-row"' : ''} style="${rowBg}">
+            <td style="padding:5px 5px;text-align:left;vertical-align:middle;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:3px;flex-wrap:wrap;">
+                <b style="color:#c9a15a;">₹${p.ceLtp ? p.ceLtp.toFixed(1) : "—"}</b>
+                <span style="color:#e7e2d8;">${fmtOiAbs(p.ceOi)}</span>
+                <span style="color:${p.ceChg < 0 ? "#6fd1b4" : "#f28a8a"};font-weight:700;">${fmtOiLakhs(p.ceChg)}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:3px;margin-top:2px;font-size:8.5px;flex-wrap:wrap;">
+                <span style="color:${ceFlow.col};font-weight:700;">${ceFlow.txt}</span>
+                <span style="color:${d30 ? (d30.ce30 < 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">30m:${d30 ? fmtOiLakhs(d30.ce30) : "—"}</span>
+              </div>
+            </td>
+            <td style="padding:5px 2px;text-align:center;vertical-align:middle;font-weight:800;background:${isAtm ? "#332a18" : "#181d24"};color:${isAtm ? "#f2c464" : "#e7e2d8"};">
+              <div>${p.strike}</div>${wallTag}
+            </td>
+            <td style="padding:5px 5px;text-align:right;vertical-align:middle;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:3px;flex-wrap:wrap;">
+                <span style="color:${p.peChg >= 0 ? "#6fd1b4" : "#f28a8a"};font-weight:700;">${fmtOiLakhs(p.peChg)}</span>
+                <span style="color:#e7e2d8;">${fmtOiAbs(p.peOi)}</span>
+                <b style="color:#c9a15a;">₹${p.peLtp ? p.peLtp.toFixed(1) : "—"}</b>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:3px;margin-top:2px;font-size:8.5px;flex-wrap:wrap;">
+                <span style="color:${d30 ? (d30.pe30 > 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">30m:${d30 ? fmtOiLakhs(d30.pe30) : "—"}</span>
+                <span style="color:${peFlow.col};font-weight:700;">${peFlow.txt}</span>
+              </div>
+            </td>
+          </tr>`;
+        }).join("");
+      }
+
       async function fetchStockExpiries(instrumentKey, token) {
         const url = `https://api.upstox.com/v2/option/contract?instrument_key=${encodeURIComponent(instrumentKey)}`;
         const r = await fetch(url, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
@@ -9358,7 +9520,6 @@
       async function renderStockOptionChain(symbol, chosenExpiry) {
         const titleEl = document.getElementById("soc-title");
         const subEl = document.getElementById("soc-sub");
-        const trendEl = document.getElementById("soc-trend-badges");
         const badgeEl = document.getElementById("soc-buildup-badge");
         const kpisEl = document.getElementById("soc-kpis");
         const bannerEl = document.getElementById("soc-flow-banner");
@@ -9372,17 +9533,10 @@
           ? rData.fno_bullish.find((x) => String(x.symbol || "").toUpperCase() === upSym)
           : null;
 
-        const renderTrendChips = (t30, t1h) => {
-          if (!trendEl) return;
-          const mk = (lbl, d) => {
-            if (!d) return "";
-            const c = d === "BULL" ? "#6fd1b4" : (d === "BEAR" ? "#f28a8a" : "#f2c464");
-            const bg = d === "BULL" ? "#143025" : (d === "BEAR" ? "#331818" : "#252218");
-            return `<span class="mono" style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:${bg};color:${c};border:1px solid ${c}88;">${lbl} ${d}</span>`;
-          };
-          trendEl.innerHTML = mk("30m", t30) + mk("1H", t1h);
-        };
-        renderTrendChips(radarRec && radarRec.trend_30m, radarRec && radarRec.trend_1h);
+        activeSocMtfMap = {};
+        if (radarRec && radarRec.trend_30m) activeSocMtfMap["30m"] = { dir: radarRec.trend_30m };
+        if (radarRec && radarRec.trend_1h) activeSocMtfMap["1H"] = { dir: radarRec.trend_1h };
+        renderClickableTfBar();
 
         const token = getTokenSafe();
         if (!token) {
@@ -9414,14 +9568,16 @@
           return;
         }
 
-        if (!radarRec || !radarRec.trend_30m) {
-          fetchStock30m1HTrend(key, token).then((res) => {
-            if (res) {
-              if (radarRec) { radarRec.trend_30m = res.trend_30m; radarRec.trend_1h = res.trend_1h; }
-              renderTrendChips(res.trend_30m, res.trend_1h);
-            }
-          }).catch(() => {});
-        }
+        // Fetch all 4 timeframes (15m, 30m, 1H, 1D) in parallel without blocking Option Chain
+        fetchStockAll4TfTrends(key, token).then((mtf) => {
+          if (activeSocSymbol !== upSym) return;
+          activeSocMtfMap = mtf;
+          if (radarRec) {
+            if (mtf["30m"] && mtf["30m"].dir) radarRec.trend_30m = mtf["30m"].dir;
+            if (mtf["1H"] && mtf["1H"].dir) radarRec.trend_1h = mtf["1H"].dir;
+          }
+          renderClickableTfBar();
+        }).catch(() => {});
 
         let expiry = chosenExpiry || (expSel && expSel.value) || "";
         if (!chosenExpiry) {
@@ -9580,48 +9736,9 @@
           const d = Math.abs(p.strike - spot);
           if (d < bestDiff) { bestDiff = d; atmIdx = idx; }
         });
-        const slice = parsed.slice(Math.max(0, atmIdx - 8), Math.min(parsed.length, atmIdx + 9));
-        if (tbodyEl) {
-          tbodyEl.innerHTML = slice.map((p) => {
-            const isAtm = p.strike === parsed[atmIdx].strike;
-            const isCWall = p.strike === callWall;
-            const isPWall = p.strike === putWall;
-            const d30 = snapDiff.strikes[String(p.strike)] || null;
-            const ceFlow = classifyStrikeFlow("CE", p.ceChg, p.ceLtpChg);
-            const peFlow = classifyStrikeFlow("PE", p.peChg, p.peLtpChg);
-            const rowBg = isAtm ? "background:#222a36;border-top:1px solid #f2c46499;border-bottom:1px solid #f2c46499;" : "border-bottom:1px solid #232933;";
-            const wallTag = isAtm ? '<div style="font-size:8px;color:#f2c464;">ATM</div>'
-              : (isCWall ? '<div style="font-size:8px;color:#f28a8a;">C-WALL</div>'
-              : (isPWall ? '<div style="font-size:8px;color:#6fd1b4;">P-WALL</div>' : ""));
-            return `<tr style="${rowBg}">
-              <td style="padding:5px 5px;text-align:left;vertical-align:middle;">
-                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:3px;flex-wrap:wrap;">
-                  <b style="color:#c9a15a;">₹${p.ceLtp ? p.ceLtp.toFixed(1) : "—"}</b>
-                  <span style="color:#e7e2d8;">${fmtOiAbs(p.ceOi)}</span>
-                  <span style="color:${p.ceChg < 0 ? "#6fd1b4" : "#f28a8a"};font-weight:700;">${fmtOiLakhs(p.ceChg)}</span>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:3px;margin-top:2px;font-size:8.5px;flex-wrap:wrap;">
-                  <span style="color:${ceFlow.col};font-weight:700;">${ceFlow.txt}</span>
-                  <span style="color:${d30 ? (d30.ce30 < 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">30m:${d30 ? fmtOiLakhs(d30.ce30) : "—"}</span>
-                </div>
-              </td>
-              <td style="padding:5px 2px;text-align:center;vertical-align:middle;font-weight:800;background:${isAtm ? "#332a18" : "#181d24"};color:${isAtm ? "#f2c464" : "#e7e2d8"};">
-                <div>${p.strike}</div>${wallTag}
-              </td>
-              <td style="padding:5px 5px;text-align:right;vertical-align:middle;">
-                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:3px;flex-wrap:wrap;">
-                  <span style="color:${p.peChg >= 0 ? "#6fd1b4" : "#f28a8a"};font-weight:700;">${fmtOiLakhs(p.peChg)}</span>
-                  <span style="color:#e7e2d8;">${fmtOiAbs(p.peOi)}</span>
-                  <b style="color:#c9a15a;">₹${p.peLtp ? p.peLtp.toFixed(1) : "—"}</b>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:3px;margin-top:2px;font-size:8.5px;flex-wrap:wrap;">
-                  <span style="color:${d30 ? (d30.pe30 > 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">30m:${d30 ? fmtOiLakhs(d30.pe30) : "—"}</span>
-                  <span style="color:${peFlow.col};font-weight:700;">${peFlow.txt}</span>
-                </div>
-              </td>
-            </tr>`;
-          }).join("");
-        }
+
+        activeSocLastRender = { parsed, atmIdx, callWall, putWall, snapDiff };
+        renderStrikeRowsFromState();
       }
 
       window.openStockOptionChainModal = function openStockOptionChainModal(symbol) {
@@ -9645,6 +9762,38 @@
         if (modal) modal.style.display = "none";
         if (activeSocTimer) { clearInterval(activeSocTimer); activeSocTimer = null; }
       };
+
+      // Timeframe click delegation (15m / 30m / 1H / 1D)
+      const trendBar = document.getElementById("soc-trend-badges");
+      if (trendBar) {
+        trendBar.addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".soc-tf-btn");
+          if (!btn || !btn.dataset.tf) return;
+          activeSocTf = btn.dataset.tf;
+          renderClickableTfBar();
+        });
+      }
+
+      // Strike range toggle (±5 / ±10 / All) + Jump to ATM
+      document.querySelectorAll(".soc-range-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeSocRange = Number(btn.dataset.range || 5);
+          document.querySelectorAll(".soc-range-btn").forEach((b) => {
+            const on = b === btn;
+            b.style.color = on ? "#6fd1b4" : "";
+            b.style.background = on ? "#142822" : "";
+            b.style.borderColor = on ? "#3fa88a" : "";
+          });
+          renderStrikeRowsFromState();
+        });
+      });
+      const jumpAtmBtn = document.getElementById("soc-jump-atm");
+      if (jumpAtmBtn) {
+        jumpAtmBtn.addEventListener("click", () => {
+          const atmRow = document.getElementById("soc-atm-row");
+          if (atmRow) atmRow.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
 
       const socExp = document.getElementById("soc-expiry");
       if (socExp) socExp.addEventListener("change", () => {
