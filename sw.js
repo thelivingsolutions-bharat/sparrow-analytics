@@ -1,4 +1,4 @@
-const CACHE_NAME = "sparrow-analytics-v47";
+const CACHE_NAME = "sparrow-analytics-v48";
 const ASSETS = [
   "./",
   "./index.html",
