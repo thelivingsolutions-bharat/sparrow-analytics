@@ -10246,7 +10246,7 @@
         if (!sym || !pro) return;
         const up = String(sym).trim().toUpperCase();
         pro._ts = Date.now();
-        cacheProTech(up, pro);
+        proTechCache[up] = pro;
         try { sessionStorage.setItem(proTechStoreKey, JSON.stringify(proTechCache)); } catch (_e) {}
       }
       const screenerCacheKey = "sparrow-screener-cache-v1";
@@ -10545,7 +10545,7 @@
         const fmt = (d) => d.toISOString().slice(0, 10);
         const today = fmt(new Date());
         const from12 = fmt(new Date(Date.now() - 12 * 86400000));
-        const from400 = fmt(new Date(Date.now() - 420 * 86400000));
+        const from400 = fmt(new Date(Date.now() - 360 * 86400000));
 
         const fetchTimed = (u) => {
           const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -11111,6 +11111,7 @@
           return;
         }
 
+        try {
         const key = await resolveStockInstrumentKey(sym, token);
         if (!key) {
           resBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="color:#f28a8a;">Stock <b>${safeEsc(sym)}</b> not found on NSE EQ. Check exact NSE trading symbol (e.g. RELIANCE, M&amp;M, TATAMOTORS).</span><button type="button" onclick="document.getElementById('radar-search-result').style.display='none'" class="btn" style="padding:2px 7px;font-size:10px;">&#10005;</button></div>`;
@@ -11129,7 +11130,7 @@
         const [qRes, fnoOk, mtfMap, pro] = await Promise.all([
           fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
           checkStockIsFno(key, token),
-          fetchStockMultiTfTrends(key, token).catch(() => ({})),
+          fetchStockAll4TfTrends(key, token).catch(() => ({})),
           computeLiveProTechnicals(key, token, null, 0).catch(() => null),
           ensureSectorQuotesLoaded(token).catch(() => {}),
         ]);
@@ -11234,6 +11235,9 @@
 
         if (fnoOk && autoOpenFnoModal) {
           window.openStockOptionChainModal(sym);
+        }
+        } catch (err) {
+          resBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="color:#f28a8a;">Could not screen <b>${safeEsc(sym)}</b> (${safeEsc(err && err.message ? err.message : "network error")}). Tap Screen to retry.</span><button type="button" onclick="document.getElementById('radar-search-result').style.display='none'" class="btn" style="padding:2px 7px;font-size:10px;">&#10005;</button></div>`;
         }
       }
 
