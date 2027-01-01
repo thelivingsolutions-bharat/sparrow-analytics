@@ -5004,7 +5004,7 @@
             await Promise.allSettled(chunk.map(async (sym) => {
               try {
                 const u = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(sym)}&exchanges=NSE&segments=EQ&records=5`;
-                const r = await fetch(u, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+                const r = await fetchWithTimeout(u, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } }, 7500);
                 if (!r.ok) { searchErr = `search HTTP ${r.status}`; return; }
                 const j = await r.json();
                 const arr = Array.isArray(j.data) ? j.data : [];
@@ -9616,14 +9616,29 @@
         try {
           await ensureSectorQuotesLoaded(token);
           let doneCount = 0;
-          for (let i = 0; i < fnoList.length; i += 3) {
-            const chunk = fnoList.slice(i, i + 3);
+          for (let i = 0; i < fnoList.length; i += 2) {
+            const chunk = fnoList.slice(i, i + 2);
             await Promise.allSettled(chunk.map(async (r) => {
+              const upSym = String(r.symbol || "").toUpperCase();
               const prevAligned = (r.trend_30m === "BULL" && r.trend_1h === "BULL");
+              const cached = proTechCache[upSym];
+              if (!isManual && cached && cached._ts && (Date.now() - cached._ts) < 5 * 60 * 1000) {
+                r.pro_tech = cached;
+                if (cached.trend_30m) r.trend_30m = cached.trend_30m;
+                if (cached.trend_1h) r.trend_1h = cached.trend_1h;
+                return;
+              }
               const key = await resolveStockInstrumentKey(r.symbol, token);
               if (!key) return;
               const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0));
-              if (!pro) return;
+              if (!pro) {
+                if (cached) {
+                  r.pro_tech = cached;
+                  if (cached.trend_30m) r.trend_30m = cached.trend_30m;
+                  if (cached.trend_1h) r.trend_1h = cached.trend_1h;
+                }
+                return;
+              }
               r.pro_tech = pro;
               cacheProTech(r.symbol, pro);
               if (pro.trend_30m) r.trend_30m = pro.trend_30m;
@@ -9634,26 +9649,7 @@
             doneCount += chunk.length;
             if (pill) pill.textContent = `Scanning 30m/1H + Pro Tech (${Math.min(doneCount, fnoList.length)}/${fnoList.length} F&O)...`;
             if (typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
-          }
-          // Also enrich Swing stocks progressively in background
-          const swingList = (rData && Array.isArray(rData.swing_bullish)) ? rData.swing_bullish : [];
-          if (swingList.length) {
-            (async () => {
-              for (let j = 0; j < swingList.length; j += 3) {
-                const sChunk = swingList.slice(j, j + 3);
-                await Promise.allSettled(sChunk.map(async (r) => {
-                  const key = await resolveStockInstrumentKey(r.symbol, token);
-                  if (!key) return;
-                  const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0));
-                  if (!pro) return;
-                  r.pro_tech = pro;
-                  cacheProTech(r.symbol, pro);
-                  if (pro.trend_30m) r.trend_30m = pro.trend_30m;
-                  if (pro.trend_1h) r.trend_1h = pro.trend_1h;
-                }));
-                if (typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
-              }
-            })().catch(() => {});
+            if (i + 2 < fnoList.length) await new Promise((res) => setTimeout(res, 260));
           }
           if (alignedHits.length) {
             sendMobileNotification(
@@ -10231,13 +10227,13 @@
       // ================================================================
       // 4. PRO TECHNICAL SETUP ENGINE (v50: VWAP, ST, CPR TC/P/BC, S/R, ATR Bull/Bear, RSI, ADX Bull/Bear, Supply/Demand, GC/DC, 52W H/L, Vol Shocker, Deliv %, OI Buildup — No EMA clutter)
       // ================================================================
-      const proTechStoreKey = "sparrow-protech-cache-v1";
+      const proTechStoreKey = "sparrow-protech-cache-v2";
       let proTechCache = {};
       try {
-        const savedPro = JSON.parse(sessionStorage.getItem(proTechStoreKey) || "{}") || {};
+        const savedPro = JSON.parse(localStorage.getItem(proTechStoreKey) || "{}") || {};
         const nowTs = Date.now();
         Object.keys(savedPro).forEach((k) => {
-          if (savedPro[k] && savedPro[k]._ts && (nowTs - savedPro[k]._ts) < 15 * 60 * 1000) {
+          if (savedPro[k] && savedPro[k]._ts && (nowTs - savedPro[k]._ts) < 30 * 60 * 1000) {
             proTechCache[k] = savedPro[k];
           }
         });
@@ -10247,7 +10243,20 @@
         const up = String(sym).trim().toUpperCase();
         pro._ts = Date.now();
         proTechCache[up] = pro;
-        try { sessionStorage.setItem(proTechStoreKey, JSON.stringify(proTechCache)); } catch (_e) {}
+        try {
+          const ks = Object.keys(proTechCache);
+          if (ks.length > 60) {
+            ks.sort((a, b) => (proTechCache[a]._ts || 0) - (proTechCache[b]._ts || 0));
+            ks.slice(0, ks.length - 60).forEach((k) => delete proTechCache[k]);
+          }
+          localStorage.setItem(proTechStoreKey, JSON.stringify(proTechCache));
+        } catch (_e) {}
+      }
+      function fetchWithTimeout(url, opts, ms) {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const tmr = ctrl ? setTimeout(() => ctrl.abort(), ms || 8500) : null;
+        const finalOpts = ctrl ? { ...(opts || {}), signal: ctrl.signal } : (opts || {});
+        return fetch(url, finalOpts).finally(() => { if (tmr) clearTimeout(tmr); });
       }
       const screenerCacheKey = "sparrow-screener-cache-v1";
       let screenerMemCache = {};
@@ -10463,10 +10472,10 @@
         if (!rawEodTech) return res;
         const parts = String(rawEodTech).split("|").map((p) => p.trim()).filter(Boolean);
         for (const p of parts) {
-          if (/^Deliv/i.test(p)) res.deliv = p;
-          else if (/^OI/i.test(p)) res.oi = p;
+          if (/^Deliv\b/i.test(p)) res.deliv = p;
+          else if (/^OI\b/i.test(p)) res.oi = p;
           else if (/CPR/i.test(p)) res.cprTag = p;
-          else if (/^>?\d+\/\d+(\/\d+)?\s*EMA|^EMA\s*\d+\/\d+|^\d+EMA\s*PB|^RSI|^ADX|^Vol/i.test(p)) continue;
+          else if (/^>?\d+\/\d+(\/\d+)?\s*EMA|^EMA\s*\d+\/\d+|^\d+EMA\s*PB|^RSI\b|^ADX\b|^Vol\b|Golden\s*Cross|Death\s*Cross/i.test(p)) continue;
           else res.extras.push(p);
         }
         return res;
@@ -10892,7 +10901,7 @@
         if (!instrumentKey || !token) return false;
         try {
           const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
-          const r = await fetch(`https://api.upstox.com/v2/option/contract?instrument_key=${encodeURIComponent(instrumentKey)}`, { headers });
+          const r = await fetchWithTimeout(`https://api.upstox.com/v2/option/contract?instrument_key=${encodeURIComponent(instrumentKey)}`, { headers }, 7000);
           if (!r.ok) return false;
           const j = await r.json().catch(() => null);
           return !!(j && Array.isArray(j.data) && j.data.length > 0);
@@ -11127,13 +11136,17 @@
           ? Promise.resolve({ financials: rMatchScr.row.financials, news: rMatchScr.row.catalyst || "", sector: rMatchScr.row.sector || "", done: true })
           : fetchLiveScreenerData(sym).catch(() => ({ financials: "", news: "", sector: "", done: true }));
 
-        const [qRes, fnoOk, mtfMap, pro] = await Promise.all([
-          fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
-          checkStockIsFno(key, token),
-          fetchStockAll4TfTrends(key, token).catch(() => ({})),
+        const [qRes, fnoOk, pro] = await Promise.all([
+          fetchWithTimeout(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }, 8000).then((r) => r.ok ? r.json() : null).catch(() => null),
+          checkStockIsFno(key, token).catch(() => false),
           computeLiveProTechnicals(key, token, null, 0).catch(() => null),
           ensureSectorQuotesLoaded(token).catch(() => {}),
         ]);
+        const mtfMap = {
+          "30m": pro && pro.trend_30m ? { dir: pro.trend_30m } : null,
+          "1H": pro && pro.trend_1h ? { dir: pro.trend_1h } : null,
+          "1D": pro && pro.stDir ? { dir: pro.stDir } : null,
+        };
 
         let quote = null;
         if (qRes && qRes.data) {
@@ -11207,7 +11220,7 @@
                 <b style="font-size:13px;color:${chgPct >= 0 ? "#6fd1b4" : "#f28a8a"};">&#8377;${ltp.toFixed(2)} (${chgPct >= 0 ? "+" : ""}${chgPct}%)</b>
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px;">
-                ${tfPill("15m", mtfMap["15m"])}${tfPill("30m", mtfMap["30m"])}${tfPill("1H", mtfMap["1H"])}${tfPill("1D", mtfMap["1D"])}
+                ${tfPill("30m", mtfMap["30m"])}${tfPill("1H", mtfMap["1H"])}${tfPill("1D", mtfMap["1D"])}
                 ${secPill}
               </div>
               <div style="margin-top:6px;padding-top:5px;border-top:1px solid #2b3340;">${techHtml}${finLine}${newsLine}</div>
