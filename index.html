@@ -1397,7 +1397,9 @@
             results.push({ label: sec.label, role: sec.role, ltp, netChg, pct });
           });
           sectorQuotesCache = results;
+          window.__sparrowSectorQuotes = results;
           renderSectors(results);
+          try { if (latestRadarData && typeof renderRadarFromData === "function") renderRadarFromData(latestRadarData); } catch (_e) {}
           renderAll();
           if (upd) upd.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · ${results.length} sectors loaded`;
         } catch (err) {
@@ -1683,6 +1685,13 @@
 
           const totC = currentRows.reduce((s, r) => s + r.callOI, 0);
           const totP = currentRows.reduce((s, r) => s + r.putOI, 0);
+          try {
+            if (typeof window.__sparrowCheckIndexOiAlert === "function") {
+              const totCeChg = currentRows.reduce((s, r) => s + (Number(r.callChg) || 0), 0);
+              const totPeChg = currentRows.reduce((s, r) => s + (Number(r.putChg) || 0), 0);
+              window.__sparrowCheckIndexOiAlert(instLabel, spotVal, totC, totP, totCeChg, totPeChg);
+            }
+          } catch (_e) {}
           const atmRowLive = spotVal && currentRows.length
             ? currentRows.reduce((a, b) => (Math.abs(b.strike - spotVal) < Math.abs(a.strike - spotVal) ? b : a))
             : null;
@@ -4870,7 +4879,7 @@
             : `<a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a>`;
           return `
           <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-            <td style="padding:6px 8px;font-weight:700;">${symCell}<div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${mtfLine}${pillarLine}${fiiPill}</td>
+            <td style="padding:6px 8px;font-weight:700;">${symCell}<div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(r.symbol, r.sector) : ""}${mtfLine}${pillarLine}${fiiPill}</td>
             <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
             <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
             <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
@@ -8765,7 +8774,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v45") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v47") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
@@ -8858,20 +8867,21 @@
   </script>
 
 
-  <!-- Stock Option Chain & 30m OI Intelligence Pop-up Modal (v45: Clickable 15m/30m/1H/1D + Strike Range) -->
+  <!-- Stock Option Chain & OI Intelligence Pop-up Modal (v46: Scrollable Strikes + 15m/30m/1H OI Δ + Live Sector + NIFTY/F&O OI Alerts) -->
   <div id="stock-oc-modal" onclick="if(event.target===this)window.closeStockOptionChainModal()" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(8,11,15,0.88);backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:4px;">
-    <div style="width:100%;max-width:1180px;height:94vh;max-height:94vh;display:flex;flex-direction:column;background:#1a1f27;border:1px solid #5fa8e888;border-radius:10px;box-shadow:0 24px 64px rgba(0,0,0,0.8);overflow:hidden;">
+    <div style="width:100%;max-width:1180px;height:95vh;max-height:95vh;display:flex;flex-direction:column;background:#1a1f27;border:1px solid #5fa8e888;border-radius:10px;box-shadow:0 24px 64px rgba(0,0,0,0.8);overflow:hidden;">
       <!-- Sticky Compact Header -->
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#13171d;border-bottom:1px solid #2b313b;flex-shrink:0;">
         <div style="min-width:0;flex:1 1 220px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span id="soc-title" style="font-size:14px;font-weight:800;color:#e7e2d8;">STOCK Option Chain</span>
             <span id="soc-buildup-badge" class="mono" style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#1c2128;color:#c9a15a;border:1px solid #c9a15a66;">LOADING...</span>
+            <span id="soc-sector-badge" class="mono" style="display:inline-flex;align-items:center;"></span>
           </div>
           <!-- Clickable Timeframe Trend Selector: 15m / 30m / 1H / 1D -->
           <div id="soc-trend-badges" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:5px;"></div>
           <div id="soc-tf-detail" class="mono" style="font-size:9.5px;color:#b8c2d0;margin-top:4px;background:#191f28;border:1px solid #2b3340;border-radius:6px;padding:4px 7px;display:none;"></div>
-          <div id="soc-sub" class="mono" style="font-size:9.5px;color:#8a8377;margin-top:3px;white-space:normal;word-break:break-word;">Live Option Chain · OI · Chg OI · Last 30m Addition/Unwinding</div>
+          <div id="soc-sub" class="mono" style="font-size:9.5px;color:#8a8377;margin-top:3px;white-space:normal;word-break:break-word;">Live Option Chain · OI · Chg OI · Rolling OI Addition/Unwinding</div>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <select id="soc-expiry" class="mono" style="background:#1e232b;color:#e7e2d8;border:1px solid #3c4452;border-radius:6px;padding:4px 6px;font-size:10px;"></select>
@@ -8881,33 +8891,54 @@
         </div>
       </div>
 
-      <!-- Scrollable Body (Zero Horizontal Scroll) -->
-      <div id="soc-body" class="mono" style="padding:8px 8px 14px;overflow-y:auto;overflow-x:hidden;font-size:10.5px;color:#e7e2d8;display:flex;flex-direction:column;gap:8px;flex:1 1 auto;">
+      <!-- Body -->
+      <div id="soc-body" class="mono" style="padding:8px 8px 10px;overflow-y:auto;overflow-x:hidden;font-size:10.5px;color:#e7e2d8;display:flex;flex-direction:column;gap:7px;flex:1 1 auto;">
         <!-- 6-Card KPI Strip (2 cols on mobile, 6 cols on desktop) -->
         <div id="soc-kpis"></div>
-        <!-- 30m Addition / Unwinding & Buildup Summary Banner -->
+        <!-- OI Unwinding & Buildup Summary Banner -->
         <div id="soc-flow-banner" style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;font-size:10px;line-height:1.45;color:#d6d0c4;word-break:break-word;"></div>
-        <!-- Strike Range Controls -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <span id="soc-strike-info" style="font-size:9.5px;color:#9aa3b2;">ATM Centered Strikes</span>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <button type="button" class="btn soc-range-btn" data-range="5" style="padding:2px 7px;font-size:9.5px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#177;5 ATM</button>
-            <button type="button" class="btn soc-range-btn" data-range="10" style="padding:2px 7px;font-size:9.5px;">&#177;10</button>
-            <button type="button" class="btn soc-range-btn" data-range="999" style="padding:2px 7px;font-size:9.5px;">All Strikes</button>
-            <button type="button" id="soc-jump-atm" class="btn" style="padding:2px 7px;font-size:9.5px;color:#f2c464;border-color:#c9a15a88;">&#9733; ATM</button>
+        <!-- Strike Scroll & Range Controls -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;">
+          <span id="soc-strike-info" style="font-size:9.5px;color:#9aa3b2;">Scrollable Strikes</span>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+            <button type="button" class="btn soc-range-btn" data-range="5" style="padding:2px 6px;font-size:9.5px;">&#177;5</button>
+            <button type="button" class="btn soc-range-btn" data-range="10" style="padding:2px 6px;font-size:9.5px;">&#177;10</button>
+            <button type="button" class="btn soc-range-btn" data-range="999" style="padding:2px 6px;font-size:9.5px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">All</button>
+            <button type="button" id="soc-jump-top" class="btn" style="padding:2px 6px;font-size:9.5px;color:#c8c2b6;">&#9650; Top</button>
+            <button type="button" id="soc-jump-atm" class="btn" style="padding:2px 6px;font-size:9.5px;color:#f2c464;border-color:#c9a15a88;">&#9733; ATM</button>
+            <button type="button" id="soc-jump-bot" class="btn" style="padding:2px 6px;font-size:9.5px;color:#c8c2b6;">&#9660; Bot</button>
           </div>
         </div>
-        <!-- Quick-Snapshot Fit-to-Screen Option Chain (Zero Horizontal Scroll) -->
-        <div id="soc-table-wrap" style="border:1px solid #2b313b;border-radius:8px;overflow:hidden;">
+        <!-- Dedicated Smooth-Scrolling Strike Price Table (Top <-> Bottom with Sticky Header) -->
+        <div id="soc-table-wrap" style="border:1px solid #2b313b;border-radius:8px;overflow-y:auto;overflow-x:hidden;max-height:46vh;min-height:220px;-webkit-overflow-scrolling:touch;position:relative;">
           <table class="mono" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;">
-            <thead>
-              <tr style="background:#13171d;border-bottom:1px solid #2b313b;">
-                <th style="width:41%;padding:6px 5px;text-align:left;color:#f28a8a;">CALLS (LTP · OI · Chg · 30m &#916;)</th>
+            <thead style="position:sticky;top:0;z-index:3;">
+              <tr style="background:#13171d;border-bottom:1px solid #384150;">
+                <th id="soc-th-ce" style="width:41%;padding:6px 5px;text-align:left;color:#f28a8a;background:#13171d;">CALLS (LTP · OI · Chg · 30m &#916;)</th>
                 <th style="width:18%;padding:6px 3px;text-align:center;background:#1e232b;color:#f2c464;">STRIKE</th>
-                <th style="width:41%;padding:6px 5px;text-align:right;color:#6fd1b4;">PUTS (LTP · OI · Chg · 30m &#916;)</th>
+                <th id="soc-th-pe" style="width:41%;padding:6px 5px;text-align:right;color:#6fd1b4;background:#13171d;">PUTS (LTP · OI · Chg · 30m &#916;)</th>
               </tr>
             </thead>
             <tbody id="soc-tbody"></tbody>
+          </table>
+        </div>
+        <!-- Stock Daily EMA (DEMA) & Weekly EMA (WEMA) — 10, 20, 30, 50, 100, 200 -->
+        <div id="soc-ema-box" style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px;">
+            <span style="font-size:10px;font-weight:800;color:#c9a15a;">DEMA (Daily) &amp; WEMA (Weekly) — 10 / 20 / 30 / 50 / 100 / 200</span>
+            <span id="soc-ema-summary" style="font-size:9.5px;color:#9aa3b2;">Loading DEMA/WEMA…</span>
+          </div>
+          <table class="mono" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5px;text-align:right;">
+            <thead>
+              <tr style="color:#8a8377;border-bottom:1px solid #2b313b;">
+                <th style="width:14%;padding:4px 3px;text-align:center;">EMA</th>
+                <th style="width:26%;padding:4px 4px;">DEMA (1D)</th>
+                <th style="width:17%;padding:4px 3px;text-align:center;">Daily</th>
+                <th style="width:26%;padding:4px 4px;">WEMA (1W)</th>
+                <th style="width:17%;padding:4px 3px;text-align:center;">Weekly</th>
+              </tr>
+            </thead>
+            <tbody id="soc-ema-tbody"></tbody>
           </table>
         </div>
       </div>
@@ -8915,14 +8946,16 @@
   </div>
 
   <script>
-    (function initSparrowV45Modules() {
+    (function initSparrowV46Modules() {
       const NOTIFY_PREF_KEY = "sparrow-mobile-alerts-v1";
       const SNAP_STORE_KEY = "sparrow-stock-oi-snaps-v1";
       const alertCooldowns = new Map();
+      const indexLastState = new Map();
       let activeSocSymbol = "";
       let activeSocTimer = null;
-      let activeSocRange = 5;
+      let activeSocRange = 999; // Default All Strikes in smooth scrollable mode centered on ATM
       let activeSocTf = "30m";
+      let activeSocOiWin = 30; // Default 30m OI Delta window (switchable 15m / 30m / 1H)
       let activeSocMtfMap = {};
       let activeSocLastRender = null;
 
@@ -8961,7 +8994,140 @@
       }
 
       // ================================================================
-      // 1. MOBILE PUSH / BROWSER NOTIFICATION MANAGER (Android Chrome PWA)
+      // 0. STOCK -> NSE SECTORAL INDEX MAPPER & LIVE SECTOR BADGE
+      // ================================================================
+      const SYMBOL_TO_SECTOR_INDEX = {
+        // Nifty Auto
+        "M&M": "Nifty Auto", "MARUTI": "Nifty Auto", "TATAMOTORS": "Nifty Auto", "BAJAJ-AUTO": "Nifty Auto",
+        "EICHERMOT": "Nifty Auto", "HEROMOTOCO": "Nifty Auto", "TVSMOTOR": "Nifty Auto", "ASHOKLEY": "Nifty Auto",
+        "MOTHERSON": "Nifty Auto", "BOSCHLTD": "Nifty Auto", "BHARATFORG": "Nifty Auto", "BALKRISIND": "Nifty Auto",
+        "MRF": "Nifty Auto", "APOLLOTYRE": "Nifty Auto", "EXIDEIND": "Nifty Auto", "TIINDIA": "Nifty Auto",
+        "SONACOMS": "Nifty Auto", "ESCORTS": "Nifty Auto",
+        // Bank Nifty
+        "HDFCBANK": "Bank Nifty", "ICICIBANK": "Bank Nifty", "AXISBANK": "Bank Nifty", "KOTAKBANK": "Bank Nifty",
+        "INDUSINDBK": "Bank Nifty", "FEDERALBNK": "Bank Nifty", "IDFCFIRSTB": "Bank Nifty", "AUBANK": "Bank Nifty",
+        "BANDHANBNK": "Bank Nifty", "RBLBANK": "Bank Nifty",
+        // Nifty PSU Bank
+        "SBIN": "Nifty PSU Bank", "BANKBARODA": "Nifty PSU Bank", "PNB": "Nifty PSU Bank", "CANBK": "Nifty PSU Bank",
+        "UNIONBANK": "Nifty PSU Bank", "INDIANB": "Nifty PSU Bank", "IOB": "Nifty PSU Bank", "BANKINDIA": "Nifty PSU Bank",
+        // Fin Nifty
+        "BAJFINANCE": "Fin Nifty", "BAJAJFINSV": "Fin Nifty", "JIOFIN": "Fin Nifty", "CHOLAFIN": "Fin Nifty",
+        "SHRIRAMFIN": "Fin Nifty", "PFC": "Fin Nifty", "RECLTD": "Fin Nifty", "MUTHOOTFIN": "Fin Nifty",
+        "SBILIFE": "Fin Nifty", "HDFCLIFE": "Fin Nifty", "ICICIPRULI": "Fin Nifty", "ICICIGI": "Fin Nifty",
+        "LICHSGFIN": "Fin Nifty", "M&MFIN": "Fin Nifty", "MANAPPURAM": "Fin Nifty", "ABCAPITAL": "Fin Nifty",
+        "BSE": "Fin Nifty", "CDSL": "Fin Nifty", "MCX": "Fin Nifty", "ANGELONE": "Fin Nifty", "HDFCAMC": "Fin Nifty",
+        // Nifty IT
+        "TCS": "Nifty IT", "INFY": "Nifty IT", "HCLTECH": "Nifty IT", "WIPRO": "Nifty IT", "TECHM": "Nifty IT",
+        "LTIM": "Nifty IT", "PERSISTENT": "Nifty IT", "COFORGE": "Nifty IT", "MPHASIS": "Nifty IT",
+        "LTTS": "Nifty IT", "OFSS": "Nifty IT", "KPITTECH": "Nifty IT", "TATAELXSI": "Nifty IT",
+        // Nifty Pharma
+        "SUNPHARMA": "Nifty Pharma", "CIPLA": "Nifty Pharma", "DRREDDY": "Nifty Pharma", "DIVISLAB": "Nifty Pharma",
+        "LUPIN": "Nifty Pharma", "AUROPHARMA": "Nifty Pharma", "TORNTPHARM": "Nifty Pharma", "ALKEM": "Nifty Pharma",
+        "ZYDUSLIFE": "Nifty Pharma", "BIOCON": "Nifty Pharma", "GLENMARK": "Nifty Pharma", "LAURUSLABS": "Nifty Pharma",
+        "GRANULES": "Nifty Pharma", "APOLLOHOSP": "Nifty Pharma", "MAXHEALTH": "Nifty Pharma", "FORTIS": "Nifty Pharma",
+        // Nifty Metal
+        "TATASTEEL": "Nifty Metal", "HINDALCO": "Nifty Metal", "JSWSTEEL": "Nifty Metal", "VEDL": "Nifty Metal",
+        "NMDC": "Nifty Metal", "JINDALSTEL": "Nifty Metal", "SAIL": "Nifty Metal", "NATIONALUM": "Nifty Metal",
+        "HINDZINC": "Nifty Metal", "ADANIENT": "Nifty Metal", "APLAPOLLO": "Nifty Metal",
+        // Nifty Energy
+        "RELIANCE": "Nifty Energy", "ONGC": "Nifty Energy", "NTPC": "Nifty Energy", "POWERGRID": "Nifty Energy",
+        "BPCL": "Nifty Energy", "IOC": "Nifty Energy", "HINDPETRO": "Nifty Energy", "GAIL": "Nifty Energy",
+        "TATAPOWER": "Nifty Energy", "COALINDIA": "Nifty Energy", "ADANIGREEN": "Nifty Energy",
+        "ADANIPOWER": "Nifty Energy", "JSWENERGY": "Nifty Energy", "NHPC": "Nifty Energy", "PETRONET": "Nifty Energy",
+        "IGL": "Nifty Energy", "MGL": "Nifty Energy", "TORNTPOWER": "Nifty Energy", "BHEL": "Nifty Energy",
+        // Nifty FMCG
+        "ITC": "Nifty FMCG", "HINDUNILVR": "Nifty FMCG", "NESTLEIND": "Nifty FMCG", "BRITANNIA": "Nifty FMCG",
+        "TATACONSUM": "Nifty FMCG", "DABUR": "Nifty FMCG", "GODREJCP": "Nifty FMCG", "MARICO": "Nifty FMCG",
+        "COLPAL": "Nifty FMCG", "VBL": "Nifty FMCG", "UBL": "Nifty FMCG", "UNITDSPR": "Nifty FMCG",
+        "TRENT": "Nifty FMCG", "TITAN": "Nifty FMCG", "DMART": "Nifty FMCG", "JUBLFOOD": "Nifty FMCG",
+        // Nifty Realty
+        "DLF": "Nifty Realty", "GODREJPROP": "Nifty Realty", "OBEROIRLTY": "Nifty Realty", "PRESTIGE": "Nifty Realty",
+        "LODHA": "Nifty Realty", "PHOENIXLTD": "Nifty Realty", "BRIGADE": "Nifty Realty", "SOBHA": "Nifty Realty",
+      };
+
+      function resolveStockSectorIndexLabel(symbol, sectorStr) {
+        const upSym = String(symbol || "").trim().toUpperCase();
+        if (SYMBOL_TO_SECTOR_INDEX[upSym]) return SYMBOL_TO_SECTOR_INDEX[upSym];
+        const s = String(sectorStr || "").toLowerCase();
+        if (/auto|vehicle|tyre|tractor/.test(s)) return "Nifty Auto";
+        if (/psu bank/.test(s)) return "Nifty PSU Bank";
+        if (/bank/.test(s)) return "Bank Nifty";
+        if (/fin|nbfc|insur|brok|capital market/.test(s)) return "Fin Nifty";
+        if (/\bit\b|software|tech|digital/.test(s)) return "Nifty IT";
+        if (/pharma|health|hospital|drug|bio/.test(s)) return "Nifty Pharma";
+        if (/metal|steel|alumin|mining|copper|zinc/.test(s)) return "Nifty Metal";
+        if (/energy|oil|gas|power|utilit|petro|coal/.test(s)) return "Nifty Energy";
+        if (/fmcg|consumer|retail|food|beverag|apparel/.test(s)) return "Nifty FMCG";
+        if (/realty|real estate|housing|property/.test(s)) return "Nifty Realty";
+        return "Midcap 100";
+      }
+
+      function getSectorQuoteByLabel(label) {
+        const list = Array.isArray(window.__sparrowSectorQuotes) ? window.__sparrowSectorQuotes : [];
+        return list.find((x) => String(x.label || "").toLowerCase() === String(label || "").toLowerCase()) || null;
+      }
+
+      function renderSectorPerfPill(symbol, sectorStr, inlineMode) {
+        const idxLabel = resolveStockSectorIndexLabel(symbol, sectorStr);
+        const q = getSectorQuoteByLabel(idxLabel);
+        if (!q || q.pct == null) {
+          return inlineMode
+            ? `<span style="padding:1px 6px;border-radius:4px;font-size:9px;background:#1c2128;color:#9aa3b2;border:1px solid #353d4a;">${safeEsc(idxLabel)}</span>`
+            : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;background:#1c2128;color:#9aa3b2;border:1px solid #353d4a;">${safeEsc(idxLabel)}</span></div>`;
+        }
+        const up = q.pct >= 0;
+        const col = up ? "#6fd1b4" : "#f28a8a";
+        const bg = up ? "#122e23" : "#331818";
+        const arrow = up ? "&#9650;" : "&#9660;";
+        const txt = `${safeEsc(idxLabel)} ${arrow} ${up ? "+" : ""}${q.pct.toFixed(2)}%`;
+        const span = `<span style="padding:1px 6px;border-radius:4px;font-size:${inlineMode ? "9.5px" : "8.5px"};font-weight:700;background:${bg};color:${col};border:1px solid ${col}77;">${txt}</span>`;
+        return inlineMode ? span : `<div style="margin-top:2px;">${span}</div>`;
+      }
+      window.__sparrowRenderSectorPill = (sym, sec) => renderSectorPerfPill(sym, sec, false);
+
+      async function ensureSectorQuotesLoaded(token) {
+        if (Array.isArray(window.__sparrowSectorQuotes) && window.__sparrowSectorQuotes.length >= 6) return;
+        if (!token) return;
+        const secList = [
+          { label: "Bank Nifty", key: "NSE_INDEX|Nifty Bank" },
+          { label: "Fin Nifty", key: "NSE_INDEX|Nifty Fin Service" },
+          { label: "Nifty IT", key: "NSE_INDEX|Nifty IT" },
+          { label: "Nifty Auto", key: "NSE_INDEX|Nifty Auto" },
+          { label: "Nifty Energy", key: "NSE_INDEX|Nifty Energy" },
+          { label: "Nifty FMCG", key: "NSE_INDEX|Nifty FMCG" },
+          { label: "Nifty Pharma", key: "NSE_INDEX|Nifty Pharma" },
+          { label: "Nifty Metal", key: "NSE_INDEX|Nifty Metal" },
+          { label: "Nifty PSU Bank", key: "NSE_INDEX|Nifty PSU Bank" },
+          { label: "Nifty Realty", key: "NSE_INDEX|Nifty Realty" },
+          { label: "Midcap 100", key: "NSE_INDEX|Nifty Midcap 100" },
+        ];
+        try {
+          const url = `https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(secList.map((s) => s.key).join(","))}`;
+          const r = await fetch(url, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+          if (!r.ok) return;
+          const j = await r.json();
+          if (!j || j.status !== "success" || !j.data) return;
+          const byNorm = new Map();
+          Object.entries(j.data).forEach(([k, q]) => {
+            byNorm.set(k.replace(/[:|]/g, "|").toUpperCase(), q);
+            if (q && q.instrument_token) byNorm.set(String(q.instrument_token).toUpperCase(), q);
+          });
+          const out = [];
+          secList.forEach((sec) => {
+            const q = byNorm.get(sec.key.toUpperCase());
+            if (!q) return;
+            const ltp = q.last_price != null ? Number(q.last_price) : null;
+            const prevClose = (q.ohlc && q.ohlc.close != null) ? Number(q.ohlc.close) : null;
+            const netChg = q.net_change != null ? Number(q.net_change) : ((ltp != null && prevClose != null) ? (ltp - prevClose) : 0);
+            const pct = (prevClose && prevClose > 0) ? (netChg / prevClose) * 100 : (ltp && (ltp - netChg) > 0 ? (netChg / (ltp - netChg)) * 100 : 0);
+            out.push({ label: sec.label, ltp, netChg, pct });
+          });
+          if (out.length) window.__sparrowSectorQuotes = out;
+        } catch (_e) {}
+      }
+
+      // ================================================================
+      // 1. MOBILE PUSH / BROWSER NOTIFICATION MANAGER (NIFTY + F&O)
       // ================================================================
       function isMobileNotifyEnabled() {
         try {
@@ -8995,7 +9161,7 @@
         if (!isMobileNotifyEnabled()) return false;
         const dedupeKey = String(tag || title || "sparrow");
         const now = Date.now();
-        if (!forceBypassCooldown && alertCooldowns.has(dedupeKey) && (now - alertCooldowns.get(dedupeKey) < 15 * 60 * 1000)) {
+        if (!forceBypassCooldown && alertCooldowns.has(dedupeKey) && (now - alertCooldowns.get(dedupeKey) < 12 * 60 * 1000)) {
           return false;
         }
         alertCooldowns.set(dedupeKey, now);
@@ -9026,6 +9192,43 @@
       }
       window.sparrowSendMobileNotification = sendMobileNotification;
 
+      // NIFTY / Index OI Change, Short Covering & Long Buildup Mobile Alert Checker
+      window.__sparrowCheckIndexOiAlert = function checkIndexOiAlert(sym, spot, totCeOi, totPeOi, totCeChg, totPeChg) {
+        if (!sym || !spot) return;
+        const prev = indexLastState.get(sym) || null;
+        const spotChgPct = prev && prev.spot > 0 ? ((spot - prev.spot) / prev.spot) * 100 : 0;
+        const ceJump = prev ? (totCeChg - prev.totCeChg) : 0;
+        const peJump = prev ? (totPeChg - prev.totPeChg) : 0;
+        let regime = "SIDEWAYS";
+        if (spotChgPct >= 0.08 || (totPeChg > totCeChg * 1.25 && totPeChg > 0)) {
+          regime = (totCeChg < 0 || ceJump < -150000) ? "SHORT COVERING" : "LONG BUILDUP";
+        } else if (spotChgPct <= -0.08 || (totCeChg > totPeChg * 1.25 && totCeChg > 0)) {
+          regime = (totPeChg < 0 || peJump < -150000) ? "LONG UNWINDING" : "SHORT BUILDUP";
+        }
+        const prevRegime = prev ? prev.regime : null;
+        indexLastState.set(sym, { spot, totCeOi, totPeOi, totCeChg, totPeChg, regime, ts: Date.now() });
+
+        if (!prev) return; // First baseline load — wait for live change or shift
+        const fmtL = (v) => (v >= 0 ? "+" : "-") + (Math.abs(v) >= 1e5 ? (Math.abs(v) / 1e5).toFixed(2) + "L" : Math.round(Math.abs(v)));
+        if (regime !== prevRegime && regime !== "SIDEWAYS") {
+          sendMobileNotification(
+            `${sym}: ${regime}`,
+            `Spot ${Number(spot).toFixed(1)} | CE Chg OI ${fmtL(totCeChg)} | PE Chg OI ${fmtL(totPeChg)}`,
+            `idx-regime-${sym}-${regime}`
+          );
+        } else if (Math.abs(ceJump) >= 500000 || Math.abs(peJump) >= 500000) {
+          const sideTxt = (ceJump <= -500000) ? `Call Unwinding (${fmtL(ceJump)})`
+            : (peJump <= -500000) ? `Put Unwinding (${fmtL(peJump)})`
+            : (peJump >= 500000) ? `Heavy Put Addition (${fmtL(peJump)})`
+            : `Heavy Call Addition (${fmtL(ceJump)})`;
+          sendMobileNotification(
+            `${sym} OI Surge: ${sideTxt}`,
+            `Spot ${Number(spot).toFixed(1)} | Regime: ${regime} | CE ${fmtL(totCeChg)} · PE ${fmtL(totPeChg)}`,
+            `idx-oisurge-${sym}-${sideTxt.slice(0, 12)}`
+          );
+        }
+      };
+
       async function toggleMobileNotifications() {
         if (typeof Notification === "undefined") {
           alert("Browser notifications are not supported on this browser. On Android, open Sparrow in Chrome and Add to Home Screen.");
@@ -9048,7 +9251,7 @@
           syncNotifyButtons();
           await sendMobileNotification(
             "Sparrow Mobile Alerts Active",
-            "You will now get phone alerts for F&O 30m/1H trend alignment, Radar Trigger/Target/SL hits, and 30m Option Chain unwinding.",
+            "Live alerts ON for NIFTY & F&O: Change in OI surges, Short Covering, Long Buildup, 30m/1H trend alignment & Trigger/SL hits.",
             "sparrow-alerts-enabled",
             true
           );
@@ -9063,8 +9266,8 @@
       if (notifyTestBtn) {
         notifyTestBtn.addEventListener("click", () => {
           sendMobileNotification(
-            "Sparrow Test Alert",
-            "Mobile notifications are connected and working on your device.",
+            "Sparrow Test Alert (NIFTY & F&O)",
+            "Mobile notifications are active for OI Change, Short Covering, Long Buildup & 30m/1H trends.",
             "sparrow-test-" + Date.now(),
             true
           );
@@ -9102,8 +9305,7 @@
           avgL = (avgL * 13 + (d < 0 ? -d : 0)) / 14;
         }
         if (avgL === 0) return 100;
-        const rs = avgG / avgL;
-        return Number((100 - 100 / (1 + rs)).toFixed(1));
+        return Number((100 - 100 / (1 + avgG / avgL)).toFixed(1));
       }
 
       function calcSuperTrend(candles, period = 10, mult = 3.0) {
@@ -9141,7 +9343,7 @@
       }
 
       function evalCandleTrend(candles) {
-        if (!candles || candles.length < 12) return { dir: "FLAT", close: null, ema9: null, ema21: null, stDir: null, stLevel: null, rsi: null, high: null, low: null };
+        if (!candles || candles.length < 12) return { dir: "FLAT", close: null, ema9: null, ema21: null, stDir: null, stLevel: null, rsi: null };
         const closes = candles.map((c) => c.c);
         const ema9 = calcEmaArr(closes, 9);
         const ema21 = calcEmaArr(closes, 21);
@@ -9154,15 +9356,8 @@
         if ((st.dir === 1 && c >= e21) || (c > e9 && e9 > e21)) dir = "BULL";
         else if ((st.dir === -1 && c <= e21) || (c < e9 && e9 < e21)) dir = "BEAR";
         return {
-          dir,
-          close: Number(c.toFixed(2)),
-          high: Number(bar.h.toFixed(2)),
-          low: Number(bar.l.toFixed(2)),
-          ema9: Number(e9.toFixed(2)),
-          ema21: Number(e21.toFixed(2)),
-          stDir: st.dir,
-          stLevel: st.level,
-          rsi,
+          dir, close: Number(c.toFixed(2)), ema9: Number(e9.toFixed(2)), ema21: Number(e21.toFixed(2)),
+          stDir: st.dir, stLevel: st.level, rsi,
         };
       }
 
@@ -9220,6 +9415,62 @@
         return { trend_30m: t30.dir, trend_1h: t1h.dir, t30, t1h };
       }
 
+      async function fetchAndRenderStockDemaWema(symbol, instrumentKey, token, spotPrice) {
+        const sumEl = document.getElementById("soc-ema-summary");
+        const tbodyEl = document.getElementById("soc-ema-tbody");
+        if (!tbodyEl) return;
+        if (sumEl) sumEl.textContent = "Loading 10/20/30/50/100/200 DEMA & WEMA…";
+        tbodyEl.innerHTML = '<tr><td colspan="5" style="padding:8px;text-align:center;color:#8a8377;">Fetching Daily &amp; Weekly candles…</td></tr>';
+        try {
+          const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+          const fmt = (d) => d.toISOString().slice(0, 10);
+          const today = fmt(new Date());
+          const fromD = fmt(new Date(Date.now() - 900 * 86400000));
+          const fromW = fmt(new Date(Date.now() - 3650 * 86400000));
+          const enc = encodeURIComponent(instrumentKey);
+          const [rD, rW] = await Promise.allSettled([
+            fetch(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${fromD}`, { headers }),
+            fetch(`https://api.upstox.com/v2/historical-candle/${enc}/week/${today}/${fromW}`, { headers }),
+          ]);
+          const cD = await ingestUpstoxCandles([rD]);
+          const cW = await ingestUpstoxCandles([rW]);
+          if (activeSocSymbol !== symbol) return;
+          const dCloses = cD.map((x) => x.c);
+          const wCloses = cW.map((x) => x.c);
+          const curPx = Number(spotPrice || (dCloses.length ? dCloses[dCloses.length - 1] : 0));
+          const lastEma = (arr, p) => {
+            if (!arr || arr.length < p) return null;
+            const e = calcEmaArr(arr, p);
+            return e[e.length - 1];
+          };
+          const periods = [10, 20, 30, 50, 100, 200];
+          let dAbove = 0, wAbove = 0, dValid = 0, wValid = 0;
+          const rowsHtml = periods.map((p) => {
+            const de = lastEma(dCloses, p);
+            const we = lastEma(wCloses, p);
+            const dBull = de != null && curPx >= de;
+            const wBull = we != null && curPx >= we;
+            if (de != null) { dValid++; if (dBull) dAbove++; }
+            if (we != null) { wValid++; if (wBull) wAbove++; }
+            const dNear = de != null && curPx > 0 && Math.abs(curPx - de) / curPx <= 0.005;
+            const wNear = we != null && curPx > 0 && Math.abs(curPx - we) / curPx <= 0.005;
+            return `<tr style="border-bottom:1px solid #232933;">
+              <td style="padding:4px 3px;text-align:center;font-weight:700;color:#f2c464;">${p}</td>
+              <td style="padding:4px 4px;font-weight:600;color:${dNear ? "#f2c464" : "#e7e2d8"};">${de != null ? "₹" + de.toFixed(1) : "—"}${dNear ? " *" : ""}</td>
+              <td style="padding:4px 3px;text-align:center;font-weight:700;color:${de == null ? "#7e8794" : (dBull ? "#6fd1b4" : "#f28a8a")};">${de == null ? "—" : (dBull ? "BULL" : "BEAR")}</td>
+              <td style="padding:4px 4px;font-weight:600;color:${wNear ? "#f2c464" : "#e7e2d8"};">${we != null ? "₹" + we.toFixed(1) : "—"}${wNear ? " *" : ""}</td>
+              <td style="padding:4px 3px;text-align:center;font-weight:700;color:${we == null ? "#7e8794" : (wBull ? "#6fd1b4" : "#f28a8a")};">${we == null ? "—" : (wBull ? "BULL" : "BEAR")}</td>
+            </tr>`;
+          }).join("");
+          tbodyEl.innerHTML = rowsHtml;
+          if (sumEl) {
+            sumEl.innerHTML = `Above DEMA: <b style="color:${dAbove >= 4 ? "#6fd1b4" : (dAbove <= 2 ? "#f28a8a" : "#f2c464")};">${dAbove}/${dValid}</b> · Above WEMA: <b style="color:${wAbove >= 4 ? "#6fd1b4" : (wAbove <= 2 ? "#f28a8a" : "#f2c464")};">${wAbove}/${wValid}</b> <span style="color:#7e8794;">(* ±0.5%)</span>`;
+          }
+        } catch (_e) {
+          if (sumEl) sumEl.textContent = "DEMA/WEMA unavailable";
+        }
+      }
+
       async function fetchStockAll4TfTrends(instrumentKey, token) {
         const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
         const toDt = new Date();
@@ -9242,13 +9493,10 @@
         const c30 = await ingestUpstoxCandles([r30h, r30i]);
         const c1d = await ingestUpstoxCandles([r1d]);
 
-        const c15 = c1m.length >= 30 ? resampleBars(c1m, 15) : [];
-        const c1h = c30.length >= 12 ? resampleBars(c30, 2) : [];
-
         return {
-          "15m": evalCandleTrend(c15),
+          "15m": evalCandleTrend(c1m.length >= 30 ? resampleBars(c1m, 15) : []),
           "30m": evalCandleTrend(c30),
-          "1H": evalCandleTrend(c1h),
+          "1H": evalCandleTrend(c30.length >= 12 ? resampleBars(c30, 2) : []),
           "1D": evalCandleTrend(c1d),
         };
       }
@@ -9302,6 +9550,7 @@
         if (pill) pill.textContent = `Scanning 30m & 1H for ${fnoList.length} F&O stocks...`;
         const alignedHits = [];
         try {
+          await ensureSectorQuotesLoaded(token);
           for (let i = 0; i < fnoList.length; i += 3) {
             const chunk = fnoList.slice(i, i + 3);
             await Promise.allSettled(chunk.map(async (r) => {
@@ -9334,7 +9583,7 @@
       if (mtfBtn) mtfBtn.addEventListener("click", () => refreshFnoMtfTrendsFromUpstox(true));
 
       // ================================================================
-      // 3. CLICK-ON-STOCK-NAME OPTION CHAIN & 30-MIN OI INTELLIGENCE MODAL
+      // 3. CLICK-ON-STOCK-NAME OPTION CHAIN & ROLLING OI INTELLIGENCE MODAL
       // ================================================================
       function fmtOiLakhs(v) {
         const n = Number(v || 0);
@@ -9361,12 +9610,12 @@
       function saveOiSnaps(obj) {
         try { localStorage.setItem(SNAP_STORE_KEY, JSON.stringify(obj)); } catch (_e) {}
       }
-      function recordAndDiff30mSnap(snapKey, totCeOi, totPeOi, strikeMap) {
+      function recordAndDiffSnapWindow(snapKey, totCeOi, totPeOi, strikeMap, targetMins) {
         const store = loadOiSnaps();
         const now = Date.now();
-        const list = Array.isArray(store[snapKey]) ? store[snapKey].filter((s) => now - s.ts <= 120 * 60 * 1000) : [];
+        const list = Array.isArray(store[snapKey]) ? store[snapKey].filter((s) => now - s.ts <= 150 * 60 * 1000) : [];
         let ref = null, bestDist = Infinity;
-        const targetTs = now - 30 * 60 * 1000;
+        const targetTs = now - (targetMins || 30) * 60 * 1000;
         for (const s of list) {
           if (now - s.ts < 45 * 1000) continue;
           const dist = Math.abs(s.ts - targetTs);
@@ -9374,41 +9623,41 @@
         }
         if (!list.length || (now - list[list.length - 1].ts >= 60 * 1000)) {
           list.push({ ts: now, ce: totCeOi, pe: totPeOi, strikes: strikeMap });
-          if (list.length > 45) list.splice(0, list.length - 45);
+          if (list.length > 75) list.splice(0, list.length - 75);
           store[snapKey] = list;
           saveOiSnaps(store);
         }
-        if (!ref) return { hasRef: false, mins: 0, ceDelta30m: null, peDelta30m: null, strikes: {} };
+        if (!ref) return { hasRef: false, mins: 0, targetMins: targetMins || 30, ceDelta: null, peDelta: null, strikes: {} };
         const mins = Math.max(1, Math.round((now - ref.ts) / 60000));
         const sDiff = {};
         for (const [k, cur] of Object.entries(strikeMap)) {
           const prev = ref.strikes && ref.strikes[k];
-          if (prev) sDiff[k] = { ce30: cur.ce - prev.ce, pe30: cur.pe - prev.pe };
+          if (prev) sDiff[k] = { ceD: cur.ce - prev.ce, peD: cur.pe - prev.pe };
         }
-        return { hasRef: true, mins, ceDelta30m: totCeOi - ref.ce, peDelta30m: totPeOi - ref.pe, strikes: sDiff };
+        return { hasRef: true, mins, targetMins: targetMins || 30, ceDelta: totCeOi - ref.ce, peDelta: totPeOi - ref.pe, strikes: sDiff };
       }
 
       function classifyBuildup(spotChgPct, ceChgOi, peChgOi) {
         const netChgOi = ceChgOi + peChgOi;
         if (spotChgPct >= 0.15) {
           if (ceChgOi < 0 && peChgOi >= 0) {
-            return { label: "SHORT COVERING + PUT WRITING", color: "#6fd1b4", bg: "#123828", desc: "Spot rising with Call Unwinding & fresh Put support — strong bullish squeeze." };
+            return { label: "SHORT COVERING + PUT WRITING", code: "SHORT COVERING", color: "#6fd1b4", bg: "#123828", desc: "Spot rising with Call Unwinding & fresh Put support — strong bullish squeeze." };
           }
           if (ceChgOi < 0 && netChgOi < 0) {
-            return { label: "SHORT COVERING", color: "#6fd1b4", bg: "#143025", desc: "Price up while Call writers exit (OI dropping) — bullish momentum." };
+            return { label: "SHORT COVERING", code: "SHORT COVERING", color: "#6fd1b4", bg: "#143025", desc: "Price up while Call writers exit (OI dropping) — bullish momentum." };
           }
-          return { label: "LONG BUILDUP", color: "#6fd1b4", bg: "#123828", desc: "Price rising with fresh OI addition — institutional bullish conviction." };
+          return { label: "LONG BUILDUP", code: "LONG BUILDUP", color: "#6fd1b4", bg: "#123828", desc: "Price rising with fresh OI addition — institutional bullish conviction." };
         }
         if (spotChgPct <= -0.15) {
           if (peChgOi < 0 && ceChgOi >= 0) {
-            return { label: "LONG UNWINDING + CALL WRITING", color: "#f28a8a", bg: "#3a1616", desc: "Spot falling with Put Unwinding & aggressive Call Writing — bearish pressure." };
+            return { label: "LONG UNWINDING + CALL WRITING", code: "LONG UNWINDING", color: "#f28a8a", bg: "#3a1616", desc: "Spot falling with Put Unwinding & aggressive Call Writing — bearish pressure." };
           }
           if (peChgOi < 0 && netChgOi < 0) {
-            return { label: "LONG UNWINDING", color: "#f28a8a", bg: "#331818", desc: "Price falling while Put OI unwinds — buyers exiting." };
+            return { label: "LONG UNWINDING", code: "LONG UNWINDING", color: "#f28a8a", bg: "#331818", desc: "Price falling while Put OI unwinds — buyers exiting." };
           }
-          return { label: "SHORT BUILDUP", color: "#f28a8a", bg: "#3a1616", desc: "Price falling with fresh Call OI buildup — bearish trend." };
+          return { label: "SHORT BUILDUP", code: "SHORT BUILDUP", color: "#f28a8a", bg: "#3a1616", desc: "Price falling with fresh Call OI buildup — bearish trend." };
         }
-        return { label: "RANGE / SIDEWAYS OI", color: "#f2c464", bg: "#252218", desc: "Spot flat; both sides writing straddles/strangles." };
+        return { label: "RANGE / SIDEWAYS OI", code: "SIDEWAYS", color: "#f2c464", bg: "#252218", desc: "Spot flat; both sides writing straddles/strangles." };
       }
 
       function classifyStrikeFlow(side, chgOi, ltpChg) {
@@ -9456,22 +9705,36 @@
         }
       }
 
-      function renderStrikeRowsFromState() {
+      function scrollStrikeBoxToAtm(instant) {
+        const wrap = document.getElementById("soc-table-wrap");
+        const atmRow = document.getElementById("soc-atm-row");
+        if (!wrap || !atmRow) return;
+        const targetTop = Math.max(0, atmRow.offsetTop - (wrap.clientHeight / 2) + (atmRow.clientHeight / 2));
+        wrap.scrollTo({ top: targetTop, behavior: instant ? "auto" : "smooth" });
+      }
+
+      function renderStrikeRowsFromState(autoCenterAtm) {
         const tbodyEl = document.getElementById("soc-tbody");
         const infoEl = document.getElementById("soc-strike-info");
+        const thCe = document.getElementById("soc-th-ce");
+        const thPe = document.getElementById("soc-th-pe");
         if (!tbodyEl || !activeSocLastRender) return;
         const { parsed, atmIdx, callWall, putWall, snapDiff } = activeSocLastRender;
+        const winLbl = activeSocOiWin === 60 ? "1H" : `${activeSocOiWin}m`;
+        if (thCe) thCe.innerHTML = `CALLS (LTP · OI · Chg · ${winLbl} &#916;)`;
+        if (thPe) thPe.innerHTML = `PUTS (LTP · OI · Chg · ${winLbl} &#916;)`;
+
         const start = activeSocRange >= 500 ? 0 : Math.max(0, atmIdx - activeSocRange);
         const end = activeSocRange >= 500 ? parsed.length : Math.min(parsed.length, atmIdx + activeSocRange + 1);
         const slice = parsed.slice(start, end);
         if (infoEl && slice.length) {
-          infoEl.textContent = `Showing ${slice.length} of ${parsed.length} strikes (${slice[0].strike} – ${slice[slice.length - 1].strike}) · ATM ${parsed[atmIdx].strike}`;
+          infoEl.textContent = `Strikes ${slice[0].strike} – ${slice[slice.length - 1].strike} (${slice.length}/${parsed.length}) · ATM ${parsed[atmIdx].strike}`;
         }
         tbodyEl.innerHTML = slice.map((p) => {
           const isAtm = p.strike === parsed[atmIdx].strike;
           const isCWall = p.strike === callWall;
           const isPWall = p.strike === putWall;
-          const d30 = snapDiff.strikes[String(p.strike)] || null;
+          const dW = snapDiff.strikes[String(p.strike)] || null;
           const ceFlow = classifyStrikeFlow("CE", p.ceChg, p.ceLtpChg);
           const peFlow = classifyStrikeFlow("PE", p.peChg, p.peLtpChg);
           const rowBg = isAtm ? "background:#222a36;border-top:1px solid #f2c46499;border-bottom:1px solid #f2c46499;" : "border-bottom:1px solid #232933;";
@@ -9487,7 +9750,7 @@
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:3px;margin-top:2px;font-size:8.5px;flex-wrap:wrap;">
                 <span style="color:${ceFlow.col};font-weight:700;">${ceFlow.txt}</span>
-                <span style="color:${d30 ? (d30.ce30 < 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">30m:${d30 ? fmtOiLakhs(d30.ce30) : "—"}</span>
+                <span style="color:${dW ? (dW.ceD < 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">${winLbl}:${dW ? fmtOiLakhs(dW.ceD) : "—"}</span>
               </div>
             </td>
             <td style="padding:5px 2px;text-align:center;vertical-align:middle;font-weight:800;background:${isAtm ? "#332a18" : "#181d24"};color:${isAtm ? "#f2c464" : "#e7e2d8"};">
@@ -9500,12 +9763,13 @@
                 <b style="color:#c9a15a;">₹${p.peLtp ? p.peLtp.toFixed(1) : "—"}</b>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:3px;margin-top:2px;font-size:8.5px;flex-wrap:wrap;">
-                <span style="color:${d30 ? (d30.pe30 > 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">30m:${d30 ? fmtOiLakhs(d30.pe30) : "—"}</span>
+                <span style="color:${dW ? (dW.peD > 0 ? "#6fd1b4" : "#f28a8a") : "#6c7480"};">${winLbl}:${dW ? fmtOiLakhs(dW.peD) : "—"}</span>
                 <span style="color:${peFlow.col};font-weight:700;">${peFlow.txt}</span>
               </div>
             </td>
           </tr>`;
         }).join("");
+        if (autoCenterAtm) setTimeout(() => scrollStrikeBoxToAtm(true), 40);
       }
 
       async function fetchStockExpiries(instrumentKey, token) {
@@ -9521,17 +9785,20 @@
         const titleEl = document.getElementById("soc-title");
         const subEl = document.getElementById("soc-sub");
         const badgeEl = document.getElementById("soc-buildup-badge");
+        const secEl = document.getElementById("soc-sector-badge");
         const kpisEl = document.getElementById("soc-kpis");
         const bannerEl = document.getElementById("soc-flow-banner");
         const tbodyEl = document.getElementById("soc-tbody");
         const expSel = document.getElementById("soc-expiry");
         const upSym = String(symbol || "").toUpperCase();
-        if (titleEl) titleEl.textContent = `${upSym} — Option Chain & 30m OI`;
+        if (titleEl) titleEl.textContent = `${upSym} — Option Chain`;
 
         const rData = getRadarDataSafe();
         const radarRec = (rData && Array.isArray(rData.fno_bullish))
           ? rData.fno_bullish.find((x) => String(x.symbol || "").toUpperCase() === upSym)
           : null;
+
+        if (secEl) secEl.innerHTML = renderSectorPerfPill(upSym, radarRec && radarRec.sector, true);
 
         activeSocMtfMap = {};
         if (radarRec && radarRec.trend_30m) activeSocMtfMap["30m"] = { dir: radarRec.trend_30m };
@@ -9551,7 +9818,7 @@
               <div style="font-size:12px;font-weight:700;color:#f2c464;">${radarRec ? radarRec.score + "/100" : "—"}</div>
             </div>`;
           if (bannerEl) {
-            bannerEl.innerHTML = `<b style="color:#f2c464;">Connect Upstox Token (or active License) to view live ${upSym} Option Chain, 30m Call/Put OI Addition, Unwinding &amp; Buildup.</b>`
+            bannerEl.innerHTML = `<b style="color:#f2c464;">Connect Upstox Token (or active License) to view live ${upSym} Option Chain, OI Addition, Unwinding &amp; Buildup.</b>`
               + (radarRec ? `<div style="margin-top:4px;color:#c8c2b6;">EOD Snapshot: ${safeEsc(radarRec.technical || "")}</div>` : "");
           }
           if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="3" style="padding:16px;text-align:center;color:#8a8377;">Live Option Chain requires an active Upstox token or trial license.</td></tr>`;
@@ -9561,6 +9828,12 @@
         if (badgeEl) { badgeEl.textContent = "FETCHING CHAIN..."; badgeEl.style.color = "#5fa8e8"; }
         if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="3" style="padding:16px;text-align:center;color:#8a8377;">Loading live Upstox Option Chain for ${upSym}...</td></tr>`;
 
+        ensureSectorQuotesLoaded(token).then(() => {
+          if (activeSocSymbol === upSym && secEl) {
+            secEl.innerHTML = renderSectorPerfPill(upSym, radarRec && radarRec.sector, true);
+          }
+        }).catch(() => {});
+
         const key = await resolveStockInstrumentKey(upSym, token);
         if (!key) {
           if (badgeEl) { badgeEl.textContent = "KEY NOT FOUND"; badgeEl.style.color = "#f28a8a"; }
@@ -9568,7 +9841,6 @@
           return;
         }
 
-        // Fetch all 4 timeframes (15m, 30m, 1H, 1D) in parallel without blocking Option Chain
         fetchStockAll4TfTrends(key, token).then((mtf) => {
           if (activeSocSymbol !== upSym) return;
           activeSocMtfMap = mtf;
@@ -9655,7 +9927,7 @@
 
         const pcrOi = totCeOi > 0 ? (totPeOi / totCeOi).toFixed(2) : "—";
         const pcrChg = (totCeChg > 0 && totPeChg > 0) ? (totPeChg / totCeChg).toFixed(2) : "—";
-        const snapDiff = recordAndDiff30mSnap(`${upSym}|${expiry}`, totCeOi, totPeOi, strikeMap);
+        const snapDiff = recordAndDiffSnapWindow(`${upSym}|${expiry}`, totCeOi, totPeOi, strikeMap, activeSocOiWin);
         const buildup = classifyBuildup(spotChgPct, totCeChg, totPeChg);
 
         if (badgeEl) {
@@ -9665,14 +9937,20 @@
           badgeEl.style.borderColor = buildup.color;
         }
         const nowStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
-        if (subEl) subEl.textContent = `Exp ${expiry} · ${nowStr} IST · ${snapDiff.hasRef ? `30m Δ (${snapDiff.mins}m)` : "30m baseline set (auto 60s)"}`;
+        const winLbl = activeSocOiWin === 60 ? "1H" : `${activeSocOiWin}m`;
+        if (subEl) subEl.textContent = `Exp ${expiry} · ${nowStr} IST · ${snapDiff.hasRef ? `${winLbl} ΔOI (${snapDiff.mins}m tracked)` : "Baseline set · auto-tracks every 60s in live market"}`;
 
-        const ce30Txt = snapDiff.hasRef
-          ? `<b style="color:${snapDiff.ceDelta30m < 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(snapDiff.ceDelta30m)}</b>`
+        const ceDeltaTxt = snapDiff.hasRef
+          ? `<b style="color:${snapDiff.ceDelta < 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(snapDiff.ceDelta)}</b>`
           : `<span style="color:#8a8377;">Baseline</span>`;
-        const pe30Txt = snapDiff.hasRef
-          ? `<b style="color:${snapDiff.peDelta30m > 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(snapDiff.peDelta30m)}</b>`
+        const peDeltaTxt = snapDiff.hasRef
+          ? `<b style="color:${snapDiff.peDelta > 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(snapDiff.peDelta)}</b>`
           : `<span style="color:#8a8377;">Baseline</span>`;
+
+        const winBtn = (m, lbl) => {
+          const on = activeSocOiWin === m;
+          return `<button type="button" class="soc-oiwin-btn mono" data-win="${m}" style="cursor:pointer;padding:0px 4px;font-size:8.5px;border-radius:3px;border:1px solid ${on ? "#5fa8e8" : "#384150"};background:${on ? "#17314a" : "#181d24"};color:${on ? "#5fa8e8" : "#8a8377"};font-weight:700;">${lbl}</button>`;
+        };
 
         if (kpisEl) {
           kpisEl.innerHTML = `
@@ -9682,19 +9960,22 @@
               <div style="font-size:9px;color:${spotChgPct >= 0 ? "#6fd1b4" : "#f28a8a"};">${spotChgPct >= 0 ? "+" : ""}${spotChgPct}%</div>
             </div>
             <div style="background:#14181f;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;">
-              <div style="font-size:9px;color:#8a8377;">Call OI / Chg</div>
+              <div style="font-size:9px;color:#8a8377;">Call OI / Day Chg</div>
               <div style="font-size:11px;font-weight:700;color:#e7e2d8;">${fmtOiAbs(totCeOi)} · <span style="color:${totCeChg < 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(totCeChg)}</span></div>
               <div style="font-size:8.5px;color:${totCeChg < 0 ? "#6fd1b4" : "#f28a8a"};">${totCeChg < 0 ? "Call Unwind" : "Call Writing"}</div>
             </div>
             <div style="background:#14181f;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;">
-              <div style="font-size:9px;color:#8a8377;">Put OI / Chg</div>
+              <div style="font-size:9px;color:#8a8377;">Put OI / Day Chg</div>
               <div style="font-size:11px;font-weight:700;color:#e7e2d8;">${fmtOiAbs(totPeOi)} · <span style="color:${totPeChg >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(totPeChg)}</span></div>
               <div style="font-size:8.5px;color:${totPeChg >= 0 ? "#6fd1b4" : "#f28a8a"};">${totPeChg < 0 ? "Put Unwind" : "Put Writing"}</div>
             </div>
             <div style="background:#14181f;border:1px solid #5fa8e866;border-radius:7px;padding:6px 8px;">
-              <div style="font-size:9px;color:#5fa8e8;">Last ${snapDiff.hasRef ? snapDiff.mins + "m" : "30m"} &#916;OI</div>
-              <div style="font-size:10px;">CE: ${ce30Txt}</div>
-              <div style="font-size:10px;">PE: ${pe30Txt}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:2px;">
+                <span style="font-size:8.5px;color:#5fa8e8;">${winLbl} &#916;OI${snapDiff.hasRef && snapDiff.mins < activeSocOiWin ? ` (${snapDiff.mins}m)` : ""}</span>
+                <span style="display:inline-flex;gap:2px;">${winBtn(15, "15m")}${winBtn(30, "30m")}${winBtn(60, "1H")}</span>
+              </div>
+              <div style="font-size:10px;margin-top:2px;">CE: ${ceDeltaTxt}</div>
+              <div style="font-size:10px;">PE: ${peDeltaTxt}</div>
             </div>
             <div style="background:#14181f;border:1px solid #2b313b;border-radius:7px;padding:6px 8px;">
               <div style="font-size:9px;color:#8a8377;">PCR / Max Pain</div>
@@ -9723,11 +10004,19 @@
             </div>`;
         }
 
-        if (snapDiff.hasRef && snapDiff.ceDelta30m < -50000 && snapDiff.peDelta30m > 50000) {
+        // Mobile Alerts for F&O Stock Short Covering, Long Buildup, Short Buildup, Long Unwinding & OI Surges
+        if (buildup.code === "SHORT COVERING" || buildup.code === "LONG BUILDUP" || buildup.code === "SHORT BUILDUP" || buildup.code === "LONG UNWINDING") {
           sendMobileNotification(
-            `${upSym} 30m Short Covering Surge`,
-            `CE Unwound ${fmtOiLakhs(snapDiff.ceDelta30m)} | PE Added ${fmtOiLakhs(snapDiff.peDelta30m)} · Spot ₹${spot.toFixed(1)}`,
-            `soc-sc-${upSym}`
+            `${upSym}: ${buildup.code}`,
+            `Spot ₹${spot.toFixed(1)} (${spotChgPct >= 0 ? "+" : ""}${spotChgPct}%) | CE Chg ${fmtOiLakhs(totCeChg)} | PE Chg ${fmtOiLakhs(totPeChg)}`,
+            `fno-buildup-${upSym}-${buildup.code}`
+          );
+        }
+        if (snapDiff.hasRef && (Math.abs(snapDiff.ceDelta) >= 40000 || Math.abs(snapDiff.peDelta) >= 40000)) {
+          sendMobileNotification(
+            `${upSym} ${winLbl} OI Change Alert`,
+            `CE ${winLbl} Δ: ${fmtOiLakhs(snapDiff.ceDelta)} | PE ${winLbl} Δ: ${fmtOiLakhs(snapDiff.peDelta)} · Spot ₹${spot.toFixed(1)}`,
+            `fno-oidelta-${upSym}-${winLbl}`
           );
         }
 
@@ -9738,7 +10027,8 @@
         });
 
         activeSocLastRender = { parsed, atmIdx, callWall, putWall, snapDiff };
-        renderStrikeRowsFromState();
+        renderStrikeRowsFromState(!chosenExpiry);
+        if (!chosenExpiry) fetchAndRenderStockDemaWema(upSym, key, token, spot).catch(() => {});
       }
 
       window.openStockOptionChainModal = function openStockOptionChainModal(symbol) {
@@ -9774,26 +10064,43 @@
         });
       }
 
-      // Strike range toggle (±5 / ±10 / All) + Jump to ATM
+      // Rolling OI Δ window click delegation (15m / 30m / 1H)
+      const kpisBox = document.getElementById("soc-kpis");
+      if (kpisBox) {
+        kpisBox.addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".soc-oiwin-btn");
+          if (!btn || !btn.dataset.win) return;
+          activeSocOiWin = Number(btn.dataset.win || 30);
+          const expSel = document.getElementById("soc-expiry");
+          if (activeSocSymbol) renderStockOptionChain(activeSocSymbol, expSel ? expSel.value : "");
+        });
+      }
+
+      // Strike range toggle (±5 / ±10 / All) + Top / ATM / Bot scroll controls
       document.querySelectorAll(".soc-range-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          activeSocRange = Number(btn.dataset.range || 5);
+          activeSocRange = Number(btn.dataset.range || 999);
           document.querySelectorAll(".soc-range-btn").forEach((b) => {
             const on = b === btn;
             b.style.color = on ? "#6fd1b4" : "";
             b.style.background = on ? "#142822" : "";
             b.style.borderColor = on ? "#3fa88a" : "";
           });
-          renderStrikeRowsFromState();
+          renderStrikeRowsFromState(true);
         });
       });
+      const jumpTopBtn = document.getElementById("soc-jump-top");
+      if (jumpTopBtn) jumpTopBtn.addEventListener("click", () => {
+        const w = document.getElementById("soc-table-wrap");
+        if (w) w.scrollTo({ top: 0, behavior: "smooth" });
+      });
       const jumpAtmBtn = document.getElementById("soc-jump-atm");
-      if (jumpAtmBtn) {
-        jumpAtmBtn.addEventListener("click", () => {
-          const atmRow = document.getElementById("soc-atm-row");
-          if (atmRow) atmRow.scrollIntoView({ behavior: "smooth", block: "center" });
-        });
-      }
+      if (jumpAtmBtn) jumpAtmBtn.addEventListener("click", () => scrollStrikeBoxToAtm(false));
+      const jumpBotBtn = document.getElementById("soc-jump-bot");
+      if (jumpBotBtn) jumpBotBtn.addEventListener("click", () => {
+        const w = document.getElementById("soc-table-wrap");
+        if (w) w.scrollTo({ top: w.scrollHeight, behavior: "smooth" });
+      });
 
       const socExp = document.getElementById("soc-expiry");
       if (socExp) socExp.addEventListener("change", () => {
