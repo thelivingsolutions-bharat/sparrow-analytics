@@ -357,6 +357,7 @@
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / Q2)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
+                  <th style="padding:6px 8px;">Trend (30m &amp; 1H)</th>
                   <th style="padding:6px 8px;">Trigger / SL / Target (&#8377;)</th>
                 </tr>
               </thead>
@@ -426,6 +427,7 @@
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / EPS)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
+                  <th style="padding:6px 8px;">Trend (30m &amp; 1H)</th>
                   <th style="padding:6px 8px;">Zone / SL / Swing Tgt (&#8377;)</th>
                 </tr>
               </thead>
@@ -498,17 +500,20 @@
             </div>
           </div>
           <div style="overflow-x:auto;">
-            <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:620px;">
+            <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:860px;">
               <thead>
                 <tr style="background:#161a20;color:#f2c464;text-align:left;border-bottom:1px solid #2b313b;">
-                  <th style="padding:6px 8px;">Stock &amp; Sector</th>
-                  <th style="padding:6px 8px;">Live LTP / Chg</th>
-                  <th style="padding:6px 8px;">30m / 1H Trend</th>
-                  <th style="padding:6px 8px;">Segment &amp; Actions</th>
+                  <th style="padding:6px 8px;">Stock</th>
+                  <th style="padding:6px 8px;">LTP</th>
+                  <th style="padding:6px 8px;">Technical Setup</th>
+                  <th style="padding:6px 8px;">Financials (MCap / P/E / Q2)</th>
+                  <th style="padding:6px 8px;">Fresh Catalyst / News</th>
+                  <th style="padding:6px 8px;">Trend (30m &amp; 1H)</th>
+                  <th style="padding:6px 8px;">Trigger / SL / Target (&#8377;)</th>
                 </tr>
               </thead>
               <tbody id="radar-watchlist-tbody">
-                <tr><td colspan="4" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>
+                <tr><td colspan="7" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>
               </tbody>
             </table>
           </div>
@@ -4909,18 +4914,14 @@
             pillarLine = `<div style="margin-top:3px;font-size:9.5px;color:#6fd1b4;">Deliv <b>${r.deliv_pct != null ? r.deliv_pct + "%" : "—"}</b>${r.deliv_val_cr ? ` (₹${r.deliv_val_cr}Cr)` : ""} · FII/Inst <b>${pl.fii_inst}/20</b> · Tech <b>${pl.tech}/35</b></div>`;
           }
           const fiiPill = r.fii_inst_tag ? `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;background:#142620;color:#6fd1b4;border:1px solid #3fa88a66;">${esc(r.fii_inst_tag)}</span></div>` : "";
-          let mtfLine = "";
-          if (isFno) {
-            if (r.trend_30m || r.trend_1h) {
-              const alignedTag = (r.trend_30m === "BULL" && r.trend_1h === "BULL")
-                ? `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9733; ALIGNED</span>`
-                : ((r.trend_30m === "BEAR" && r.trend_1h === "BEAR")
-                  ? `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#3a1616;color:#f28a8a;border:1px solid #f28a8a;">BEAR ALIGN</span>`
-                  : "");
-              mtfLine = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;">${trendPill("30m", r.trend_30m)}${trendPill("1H", r.trend_1h)}${alignedTag}</div>`;
-            } else {
-              mtfLine = `<div style="margin-top:3px;font-size:9px;color:#7e8794;">30m/1H: pending live scan</div>`;
-            }
+          let mtfCellHtml = `<div style="font-size:9px;color:#7e8794;">Pending<br>30m/1H</div>`;
+          if (r.trend_30m || r.trend_1h) {
+            const alignedTag = (r.trend_30m === "BULL" && r.trend_1h === "BULL")
+              ? `<div style="margin-top:3px;"><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9733; ALIGNED</span></div>`
+              : ((r.trend_30m === "BEAR" && r.trend_1h === "BEAR")
+                ? `<div style="margin-top:3px;"><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#3a1616;color:#f28a8a;border:1px solid #f28a8a;">BEAR ALIGN</span></div>`
+                : "");
+            mtfCellHtml = `<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">${trendPill("30m", r.trend_30m)}${trendPill("1H", r.trend_1h)}${alignedTag}</div>`;
           }
           const inWl = typeof window.__sparrowIsInWatchlist === "function" && window.__sparrowIsInWatchlist(r.symbol);
           const starBtn = `<button type="button" class="radar-wl-star-btn" data-symbol="${esc(r.symbol)}" data-fno="${isFno ? "1" : "0"}" data-sector="${esc(r.sector || "")}" title="${inWl ? "Remove from Watchlist" : "Add to Watchlist"}" style="background:none;border:none;padding:0 2px;margin:0;cursor:pointer;font-size:12px;line-height:1;color:${inWl ? "#f2c464" : "#666b73"};">${inWl ? "&#9733;" : "&#9734;"}</button>`;
@@ -4935,17 +4936,21 @@
                 ${starBtn}
                 <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a>
               </div>`;
+          const techHtml = (typeof window.__sparrowFormatProTechCell === "function")
+            ? window.__sparrowFormatProTechCell(r.symbol, r.technical || "", r.pro_tech || null, r)
+            : esc(r.technical || "");
           return `
           <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-            <td style="padding:6px 8px;font-weight:700;">${symCell}<div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(r.symbol, r.sector) : ""}${mtfLine}${pillarLine}${fiiPill}</td>
+            <td style="padding:6px 8px;font-weight:700;">${symCell}<div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(r.symbol, r.sector) : ""}${pillarLine}${fiiPill}</td>
             <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
-            <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
+            <td style="padding:6px 8px;color:#d6d0c4;min-width:210px;">${techHtml}</td>
             <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
             <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.catalyst || "")}</td>
+            <td style="padding:6px 8px;">${mtfCellHtml}</td>
             <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;${esc(String(r.trigger))}</span><br><span style="color:#e0a3a3;">SL: ${esc(String(r.sl))}</span><br><span style="color:#6fd1b4;">T: ${esc(String(r.t1))} / ${esc(String(r.t2))}</span></td>
           </tr>`;
         }).join("");
-        const emptyRow = '<tr><td colspan="6" style="padding:10px 8px;color:#a8a095;text-align:center;">0 stocks pass strict bullish filter for this regime.</td></tr>';
+        const emptyRow = '<tr><td colspan="7" style="padding:10px 8px;color:#a8a095;text-align:center;">0 stocks pass strict bullish filter for this regime.</td></tr>';
         if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = fnoList.length ? renderRows(fnoList, true) : emptyRow;
         if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = swList.length ? renderRows(swList, false) : emptyRow;
         if (el("radar-fno-mtf-pill")) {
@@ -9616,11 +9621,12 @@
               const prevAligned = (r.trend_30m === "BULL" && r.trend_1h === "BULL");
               const key = await resolveStockInstrumentKey(r.symbol, token);
               if (!key) return;
-              const res = await fetchStock30m1HTrend(key, token);
-              if (!res) return;
-              r.trend_30m = res.trend_30m;
-              r.trend_1h = res.trend_1h;
-              const nowAligned = (res.trend_30m === "BULL" && res.trend_1h === "BULL");
+              const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0));
+              if (!pro) return;
+              r.pro_tech = pro;
+              if (pro.trend_30m) r.trend_30m = pro.trend_30m;
+              if (pro.trend_1h) r.trend_1h = pro.trend_1h;
+              const nowAligned = (r.trend_30m === "BULL" && r.trend_1h === "BULL");
               if (nowAligned && !prevAligned) alignedHits.push(`${r.symbol} (₹${r.live_ltp || r.close})`);
             }));
           }
@@ -10199,7 +10205,195 @@
       }
 
       // ================================================================
-      // 4. CUSTOM WATCHLIST BUILDER & UNIVERSAL F&O/SWING STOCK SCREENER (v48)
+      // 4. PRO TECHNICAL SETUP ENGINE (v49: VWAP, ST, S/R, Pivot, ATR, Supply/Demand, GC/DC, 52W H/L, Vol Shocker — No EMA clutter)
+      // ================================================================
+      const proTechCache = {};
+
+      function stripEmaClutter(txt) {
+        if (!txt) return "";
+        const parts = String(txt).split("|").map((p) => p.trim()).filter(Boolean);
+        const kept = [];
+        for (const p of parts) {
+          if (/^>?\d+\/\d+(\/\d+)?\s*EMA/i.test(p)) {
+            if (/\(GC\)/i.test(p)) kept.push("Golden Cross");
+            continue;
+          }
+          if (/^EMA\s*\d+\/\d+/i.test(p)) continue;
+          if (/^\d+EMA\s*PB/i.test(p)) continue;
+          kept.push(p);
+        }
+        return kept.join(" | ");
+      }
+
+      function calcAtr14(candles) {
+        if (!candles || candles.length < 15) return null;
+        const trs = [];
+        for (let i = 1; i < candles.length; i++) {
+          const h = candles[i].h, l = candles[i].l, pc = candles[i - 1].c;
+          trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+        }
+        let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
+        for (let i = 14; i < trs.length; i++) atr = (atr * 13 + trs[i]) / 14;
+        return Number(atr.toFixed(2));
+      }
+
+      async function computeLiveProTechnicals(instrumentKey, token, quoteObj, fallbackSpot) {
+        if (!instrumentKey || !token) return null;
+        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+        const enc = encodeURIComponent(instrumentKey);
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const today = fmt(new Date());
+        const from12 = fmt(new Date(Date.now() - 12 * 86400000));
+        const from400 = fmt(new Date(Date.now() - 420 * 86400000));
+
+        const [r30H, r30I, rDay] = await Promise.allSettled([
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/30minute/${today}/${from12}`, { headers }),
+          fetch(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/30minute`, { headers }),
+          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${from400}`, { headers }),
+        ]);
+
+        const c30 = await ingestUpstoxCandles([r30H, r30I]);
+        const cDay = await ingestUpstoxCandles([rDay]);
+        if (!c30.length && !cDay.length) return null;
+
+        const c1h = c30.length >= 12 ? resampleBars(c30, 2) : [];
+        const t30 = c30.length >= 12 ? evalCandleTrend(c30) : null;
+        const t1h = c1h.length >= 10 ? evalCandleTrend(c1h) : null;
+
+        const lastBar30 = c30.length ? c30[c30.length - 1] : null;
+        const lastBarDay = cDay.length ? cDay[cDay.length - 1] : null;
+        const spot = Number((quoteObj && quoteObj.last_price) || fallbackSpot || (lastBar30 ? lastBar30.c : (lastBarDay ? lastBarDay.c : 0)));
+
+        // 1) Intraday VWAP (from latest trading day's 30m bars)
+        let vwap = null;
+        if (c30.length) {
+          const latestDay = String(c30[c30.length - 1].t).slice(0, 10);
+          const dayBars = c30.filter((b) => String(b.t).slice(0, 10) === latestDay);
+          let pv = 0, vv = 0;
+          dayBars.forEach((b) => {
+            const tp = (b.h + b.l + b.c) / 3;
+            const vol = Number(b.v || 0);
+            pv += tp * vol;
+            vv += vol;
+          });
+          if (vv > 0) vwap = Number((pv / vv).toFixed(1));
+        }
+
+        // 2) SuperTrend(10,3) on 30m (fallback Daily)
+        const stObj = (c30.length >= 14) ? calcSuperTrend(c30, 10, 3.0) : (cDay.length >= 14 ? calcSuperTrend(cDay, 10, 3.0) : null);
+
+        // 3) Daily Classic Pivot & Intraday Support / Resistance
+        const prevDay = cDay.length >= 2 ? cDay[cDay.length - 2] : lastBarDay;
+        let pivot = null, r1 = null, s1 = null, r2 = null, s2 = null;
+        if (prevDay) {
+          const p = (prevDay.h + prevDay.l + prevDay.c) / 3;
+          pivot = Number(p.toFixed(1));
+          r1 = Number((2 * p - prevDay.l).toFixed(1));
+          s1 = Number((2 * p - prevDay.h).toFixed(1));
+          r2 = Number((p + (prevDay.h - prevDay.l)).toFixed(1));
+          s2 = Number((p - (prevDay.h - prevDay.l)).toFixed(1));
+        }
+
+        // 4) Daily ATR(14)
+        const atr = calcAtr14(cDay);
+        const atrPct = (atr != null && spot > 0) ? Number(((atr / spot) * 100).toFixed(2)) : null;
+
+        // 5) Liquidity Supply & Demand Zones (nearest swing high / swing low from recent 25 daily bars)
+        let supplyZone = null, demandZone = null;
+        if (cDay.length >= 10) {
+          const win = cDay.slice(-25);
+          const highs = win.map((b) => b.h).filter((h) => h >= spot * 0.995).sort((a, b) => a - b);
+          const lows = win.map((b) => b.l).filter((l) => l <= spot * 1.005).sort((a, b) => b - a);
+          const maxH = Math.max(...win.map((b) => b.h));
+          const minL = Math.min(...win.map((b) => b.l));
+          supplyZone = Number((highs.length ? highs[Math.min(highs.length - 1, Math.floor(highs.length * 0.65))] : maxH).toFixed(1));
+          demandZone = Number((lows.length ? lows[Math.min(lows.length - 1, Math.floor(lows.length * 0.65))] : minL).toFixed(1));
+        }
+
+        // 6) Golden Cross / Death Cross (Daily 50 vs 200 EMA — status only, no EMA dump)
+        let crossStatus = null;
+        if (cDay.length >= 200) {
+          const dCloses = cDay.map((b) => b.c);
+          const e50 = calcEmaArr(dCloses, 50);
+          const e200 = calcEmaArr(dCloses, 200);
+          const cur50 = e50[e50.length - 1], cur200 = e200[e200.length - 1];
+          crossStatus = cur50 >= cur200 ? "GOLDEN CROSS" : "DEATH CROSS";
+        }
+
+        // 7) 52-Week High & Low
+        let high52w = null, low52w = null;
+        if (cDay.length >= 20) {
+          const yBars = cDay.slice(-252);
+          high52w = Number(Math.max(...yBars.map((b) => b.h)).toFixed(1));
+          low52w = Number(Math.min(...yBars.map((b) => b.l)).toFixed(1));
+        }
+
+        // 8) Volume Shocker (Today / latest volume vs 20-day avg volume)
+        let volRatio = null, isVolShocker = false;
+        if (cDay.length >= 21) {
+          const avg20 = cDay.slice(-21, -1).reduce((s, b) => s + Number(b.v || 0), 0) / 20;
+          const todayVol = Number((quoteObj && quoteObj.volume) || (lastBarDay ? lastBarDay.v : 0));
+          if (avg20 > 0 && todayVol > 0) {
+            volRatio = Number((todayVol / avg20).toFixed(2));
+            isVolShocker = volRatio >= 1.8;
+          }
+        }
+
+        // Auto Trigger / SL / T1 / T2 for custom watchlisted stocks
+        const baseAtr = atr || Math.max(spot * 0.015, 1);
+        const autoTrigger = Number((r1 && r1 > spot && r1 < spot + baseAtr * 1.4 ? r1 : spot + baseAtr * 0.25).toFixed(1));
+        const autoSl = Number(Math.max(0.5, spot - baseAtr * 1.15).toFixed(1));
+        const autoT1 = Number((autoTrigger + baseAtr * 1.4).toFixed(1));
+        const autoT2 = Number((autoTrigger + baseAtr * 2.4).toFixed(1));
+
+        return {
+          spot, vwap,
+          stDir: stObj ? (stObj.dir === 1 ? "BULL" : "BEAR") : null,
+          stLevel: stObj && stObj.level != null ? Number(stObj.level.toFixed(1)) : null,
+          pivot, r1, s1, r2, s2, atr, atrPct,
+          supplyZone, demandZone, crossStatus, high52w, low52w,
+          volRatio, isVolShocker,
+          trend_30m: t30 ? t30.dir : null,
+          trend_1h: t1h ? t1h.dir : null,
+          autoTrigger, autoSl, autoT1, autoT2,
+        };
+      }
+
+      function formatProTechCell(symbol, rawEodTech, proObj, radarRow) {
+        const pro = proObj || proTechCache[String(symbol || "").toUpperCase()] || null;
+        if (pro) {
+          const vwapCls = pro.vwap != null ? (pro.spot >= pro.vwap ? "#6fd1b4" : "#f28a8a") : "#8a8377";
+          const stCls = pro.stDir === "BULL" ? "#6fd1b4" : (pro.stDir === "BEAR" ? "#f28a8a" : "#8a8377");
+          const crossBadge = pro.crossStatus === "GOLDEN CROSS"
+            ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:700;background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;">&#9733; GOLDEN CROSS</span>`
+            : (pro.crossStatus === "DEATH CROSS"
+              ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:700;background:#331818;color:#f28a8a;border:1px solid #d96b6b88;">&#9760; DEATH CROSS</span>`
+              : "");
+          const volBadge = pro.volRatio != null
+            ? (pro.isVolShocker
+              ? `<span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:800;background:#2e220f;color:#f2c464;border:1px solid #f2c464;">&#9889; VOL SHOCKER ${pro.volRatio}x</span>`
+              : `<span style="color:#9aa3b2;">Vol ${pro.volRatio}x</span>`)
+            : "";
+          const line1 = `VWAP <b style="color:${vwapCls};">${pro.vwap != null ? "₹" + pro.vwap : "—"}</b> · ST <b style="color:${stCls};">${pro.stDir || "—"}${pro.stLevel ? " ₹" + pro.stLevel : ""}</b> · ATR <b style="color:#f2c464;">${pro.atr != null ? "₹" + pro.atr + " (" + pro.atrPct + "%)" : "—"}</b>`;
+          const line2 = `Pivot <b style="color:#e7e2d8;">${pro.pivot != null ? pro.pivot : "—"}</b> · S/R <b style="color:#6fd1b4;">${pro.s1 != null ? pro.s1 : "—"}</b> / <b style="color:#f28a8a;">${pro.r1 != null ? pro.r1 : "—"}</b>`;
+          const line3 = `Liq Demand <b style="color:#6fd1b4;">₹${pro.demandZone ?? "—"}</b> · Supply <b style="color:#f28a8a;">₹${pro.supplyZone ?? "—"}</b>`;
+          const line4 = `52W: <b style="color:#c8c2b6;">₹${pro.low52w ?? "—"} – ₹${pro.high52w ?? "—"}</b>`;
+          return `<div style="font-size:10px;line-height:1.42;">
+            <div>${line1}</div>
+            <div>${line2}</div>
+            <div>${line3}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px;">${line4} ${crossBadge} ${volBadge}</div>
+          </div>`;
+        }
+        const cleaned = stripEmaClutter(rawEodTech);
+        const h52 = radarRow && radarRow.high_52w ? ` · 52W H: ₹${radarRow.high_52w}` : "";
+        const volR = radarRow && radarRow.vol_ratio >= 1.8 ? ` <span style="padding:1px 4px;border-radius:3px;font-size:8.5px;font-weight:800;background:#2e220f;color:#f2c464;border:1px solid #f2c464;">&#9889; VOL SHOCKER ${radarRow.vol_ratio}x</span>` : "";
+        return `<div>${safeEsc(cleaned || "Tap 30m/1H Trend for live VWAP, ST, Pivot, ATR, Supply/Demand & 52W")}${safeEsc(h52)}${volR}</div>`;
+      }
+      window.__sparrowFormatProTechCell = formatProTechCell;
+
+      // ================================================================
+      // 5. CUSTOM WATCHLIST BUILDER & UNIVERSAL F&O/SWING STOCK SCREENER (v49)
       // ================================================================
       const WL_STORE_KEY = "sparrow-user-watchlists-v1";
       let wlLiveCache = {};
@@ -10231,6 +10425,17 @@
         return getActiveWatchlistItems().some((x) => x.symbol === up);
       }
       window.__sparrowIsInWatchlist = isInWatchlist;
+
+      function findRadarMatch(symbol) {
+        const up = String(symbol || "").trim().toUpperCase();
+        const rData = getRadarDataSafe();
+        if (!rData || !up) return null;
+        const fHit = (rData.fno_bullish || []).find((x) => String(x.symbol || "").toUpperCase() === up);
+        if (fHit) return { row: fHit, isFno: true };
+        const sHit = (rData.swing_bullish || []).find((x) => String(x.symbol || "").toUpperCase() === up);
+        if (sHit) return { row: sHit, isFno: false };
+        return null;
+      }
 
       function syncWatchlistTabCount() {
         const store = loadWatchlistStore();
@@ -10264,19 +10469,23 @@
         if (!up) return false;
         const store = loadWatchlistStore();
         const arr = Array.isArray(store.lists[store.active]) ? store.lists[store.active] : [];
+        const rMatch = findRadarMatch(up);
         const existing = arr.find((x) => x.symbol === up);
+        const isFnoVal = (meta && meta.isFno != null) ? !!meta.isFno : (rMatch ? rMatch.isFno : false);
+        const secVal = (meta && meta.sector) || (rMatch && rMatch.row.sector) || "";
+        const keyVal = (meta && meta.instrument_key) || (rMatch && rMatch.row.instrument_key) || "";
         if (existing) {
-          if (meta && meta.isFno != null) existing.isFno = !!meta.isFno;
-          if (meta && meta.instrument_key) existing.instrument_key = meta.instrument_key;
-          if (meta && meta.sector) existing.sector = meta.sector;
+          existing.isFno = isFnoVal;
+          if (keyVal) existing.instrument_key = keyVal;
+          if (secVal) existing.sector = secVal;
           if (meta && meta.name) existing.name = meta.name;
         } else {
           arr.unshift({
             symbol: up,
             name: (meta && meta.name) || "",
-            instrument_key: (meta && meta.instrument_key) || "",
-            isFno: !!(meta && meta.isFno),
-            sector: (meta && meta.sector) || "",
+            instrument_key: keyVal,
+            isFno: isFnoVal,
+            sector: secVal,
             addedAt: Date.now(),
           });
         }
@@ -10287,6 +10496,8 @@
         renderWatchlistTable();
         const rData = getRadarDataSafe();
         if (rData && typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+        // Auto-fetch live quote + pro technicals for this newly added symbol
+        enrichSingleWatchlistItem(up).catch(() => {});
         return true;
       }
 
@@ -10310,62 +10521,6 @@
         return addWatchlistSymbol(symbol, meta);
       }
 
-      function renderWatchlistTable() {
-        syncWatchlistTabCount();
-        const tbody = document.getElementById("radar-watchlist-tbody");
-        if (!tbody) return;
-        const items = getActiveWatchlistItems();
-        if (!items.length) {
-          tbody.innerHTML = '<tr><td colspan="4" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>';
-          return;
-        }
-        const tPill = (lbl, dir) => {
-          if (!dir) return "";
-          const st = dir === "BULL"
-            ? "background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;"
-            : (dir === "BEAR" ? "background:#331818;color:#f28a8a;border:1px solid #d96b6b88;" : "background:#252218;color:#f2c464;border:1px solid #c9a15a66;");
-          return `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${st}">${lbl} ${dir}</span>`;
-        };
-        tbody.innerHTML = items.map((item, i) => {
-          const live = wlLiveCache[item.symbol] || {};
-          const isFno = live.isFno != null ? live.isFno : !!item.isFno;
-          const secBadge = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(item.symbol, item.sector) : "";
-          const ltpHtml = live.ltp != null
-            ? `<b style="color:${(live.chgPct || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">&#8377;${live.ltp.toFixed(2)}</b><div style="font-size:10px;color:${(live.chgPct || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">${live.chgPct >= 0 ? "+" : ""}${live.chgPct.toFixed(2)}%</div>`
-            : `<span style="color:#8a8377;font-size:10px;">Tap Refresh</span>`;
-          const mtfHtml = (live.trend_30m || live.trend_1h)
-            ? `<div style="display:flex;gap:3px;flex-wrap:wrap;align-items:center;">${tPill("30m", live.trend_30m)}${tPill("1H", live.trend_1h)}${live.trend_30m === "BULL" && live.trend_1h === "BULL" ? '<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9733; ALIGNED</span>' : ""}</div>`
-            : `<span style="color:#7e8794;font-size:9.5px;">Pending live scan</span>`;
-          const segBadge = isFno
-            ? `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">F&amp;O</span>`
-            : `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#1e232b;color:#c8c2b6;border:1px solid #3c4452;">SWING / EQ</span>`;
-          const symBtn = isFno
-            ? `<button type="button" class="wl-oc-btn" data-symbol="${safeEsc(item.symbol)}" style="background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#e7e2d8;text-decoration:underline;text-decoration-color:#5fa8e899;">${safeEsc(item.symbol)}</button>`
-            : `<b style="font-size:12px;color:#e7e2d8;">${safeEsc(item.symbol)}</b>`;
-          return `<tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-            <td style="padding:6px 8px;">
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                ${symBtn}
-                ${isFno ? `<button type="button" class="wl-oc-btn" data-symbol="${safeEsc(item.symbol)}" style="cursor:pointer;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">OC &#9939;</button>` : ""}
-                <a href="https://www.screener.in/company/${encodeURIComponent(item.symbol)}/consolidated/" target="_blank" rel="noopener" style="font-size:9px;color:#8a8377;text-decoration:none;">&#8599;</a>
-              </div>
-              ${item.name ? `<div style="font-size:9px;color:#8a8377;">${safeEsc(item.name)}</div>` : ""}
-              ${secBadge}
-            </td>
-            <td style="padding:6px 8px;">${ltpHtml}</td>
-            <td style="padding:6px 8px;">${mtfHtml}</td>
-            <td style="padding:6px 8px;">
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                ${segBadge}
-                <button type="button" class="btn wl-screen-btn" data-symbol="${safeEsc(item.symbol)}" style="padding:2px 7px;font-size:9.5px;color:#5fa8e8;border-color:#5fa8e866;">Screen</button>
-                <button type="button" class="btn wl-rem-btn" data-symbol="${safeEsc(item.symbol)}" style="padding:2px 7px;font-size:9.5px;color:#f28a8a;border-color:#d96b6b66;">&#10005;</button>
-              </div>
-            </td>
-          </tr>`;
-        }).join("");
-      }
-      window.__sparrowRenderWatchlist = renderWatchlistTable;
-
       async function checkStockIsFno(instrumentKey, token) {
         if (!instrumentKey || !token) return false;
         try {
@@ -10376,6 +10531,151 @@
           return !!(j && Array.isArray(j.data) && j.data.length > 0);
         } catch (_e) { return false; }
       }
+
+      async function enrichSingleWatchlistItem(symbol) {
+        const up = String(symbol || "").trim().toUpperCase();
+        const token = getTokenSafe();
+        if (!up || !token) return;
+        await ensureSectorQuotesLoaded(token);
+        const key = await resolveStockInstrumentKey(up, token);
+        if (!key) return;
+        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+        const [qRes, fnoOk] = await Promise.all([
+          fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(key)}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
+          checkStockIsFno(key, token),
+        ]);
+        let quote = null;
+        if (qRes && qRes.data) {
+          const vals = Object.values(qRes.data);
+          quote = vals.length ? vals[0] : null;
+        }
+        const ltp = quote && quote.last_price != null ? Number(quote.last_price) : null;
+        const prev = (quote && quote.ohlc && quote.ohlc.close > 0) ? Number(quote.ohlc.close) : ((quote && quote.net_change != null && ltp != null) ? ltp - Number(quote.net_change) : ltp);
+        const chgPct = (ltp != null && prev > 0) ? Number((((ltp - prev) / prev) * 100).toFixed(2)) : 0;
+        const pro = await computeLiveProTechnicals(key, token, quote, ltp || 0);
+        if (pro) proTechCache[up] = pro;
+        wlLiveCache[up] = {
+          ...(wlLiveCache[up] || {}),
+          ltp: ltp != null ? ltp : (pro ? pro.spot : null),
+          chgPct,
+          isFno: fnoOk,
+          trend_30m: pro ? pro.trend_30m : null,
+          trend_1h: pro ? pro.trend_1h : null,
+          pro_tech: pro,
+        };
+        const store = loadWatchlistStore();
+        const cur = (store.lists[store.active] || []).find((x) => x.symbol === up);
+        if (cur) {
+          cur.isFno = fnoOk;
+          cur.instrument_key = key;
+          saveWatchlistStore(store);
+        }
+        renderWatchlistTable();
+      }
+
+      function renderWatchlistTable() {
+        syncWatchlistTabCount();
+        const tbody = document.getElementById("radar-watchlist-tbody");
+        if (!tbody) return;
+        const items = getActiveWatchlistItems();
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>';
+          return;
+        }
+        const tPill = (lbl, dir) => {
+          if (!dir) return "";
+          const st = dir === "BULL"
+            ? "background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;"
+            : (dir === "BEAR" ? "background:#331818;color:#f28a8a;border:1px solid #d96b6b88;" : "background:#252218;color:#f2c464;border:1px solid #c9a15a66;");
+          return `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${st}">${lbl} ${dir}</span>`;
+        };
+        tbody.innerHTML = items.map((item, i) => {
+          const rMatch = findRadarMatch(item.symbol);
+          const rRow = rMatch ? rMatch.row : null;
+          const live = wlLiveCache[item.symbol] || {};
+          const pro = live.pro_tech || (rRow && rRow.pro_tech) || proTechCache[item.symbol] || null;
+          const isFno = live.isFno != null ? live.isFno : (rMatch ? rMatch.isFno : !!item.isFno);
+          const secBadge = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(item.symbol, item.sector || (rRow && rRow.sector)) : "";
+
+          // Col 1: Stock
+          const symBtn = isFno
+            ? `<button type="button" class="wl-oc-btn" data-symbol="${safeEsc(item.symbol)}" style="background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#e7e2d8;text-decoration:underline;text-decoration-color:#5fa8e899;">${safeEsc(item.symbol)}</button>`
+            : `<b style="font-size:12px;color:#e7e2d8;">${safeEsc(item.symbol)}</b>`;
+          const segTag = isFno
+            ? `<span style="padding:1px 4px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">F&amp;O</span>`
+            : `<span style="padding:1px 4px;border-radius:4px;font-size:8.5px;font-weight:700;background:#1e232b;color:#c8c2b6;border:1px solid #3c4452;">SWING</span>`;
+
+          // Col 2: LTP
+          const ltpVal = live.ltp != null ? live.ltp : (rRow && rRow.live_ltp != null ? rRow.live_ltp : (rRow ? rRow.close : null));
+          const chgVal = live.ltp != null ? live.chgPct : (rRow && rRow.live_chg_pct != null ? rRow.live_chg_pct : (rRow ? rRow.chg_pct : 0));
+          const ltpHtml = ltpVal != null
+            ? `<b style="color:${chgVal >= 0 ? "#6fd1b4" : "#f28a8a"};">&#8377;${Number(ltpVal).toFixed(2)}</b><div style="font-size:10px;color:${chgVal >= 0 ? "#6fd1b4" : "#f28a8a"};">${chgVal >= 0 ? "+" : ""}${Number(chgVal).toFixed(2)}%</div>${rRow && rRow.live_status ? `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#1b2c3b;color:#5fa8e8;border:1px solid #5fa8e866;">${safeEsc(rRow.live_status)}</span></div>` : ""}`
+            : `<span style="color:#8a8377;font-size:10px;">Tap Refresh</span>`;
+
+          // Col 3: Pro Technical Setup
+          const techHtml = formatProTechCell(item.symbol, rRow ? rRow.technical : "", pro, rRow);
+
+          // Col 4: Financials
+          const finHtml = rRow && rRow.financials
+            ? safeEsc(rRow.financials)
+            : `<a href="https://www.screener.in/company/${encodeURIComponent(item.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#5fa8e8;text-decoration:none;font-size:10px;">MCap · P/E · Qtr Results on Screener &#8599;</a>`;
+
+          // Col 5: Fresh Catalyst / News
+          let catHtml = "";
+          if (rRow && rRow.catalyst) {
+            catHtml = safeEsc(rRow.catalyst);
+          } else {
+            const notes = [];
+            if (pro && pro.isVolShocker) notes.push(`⚡ Volume Shocker (${pro.volRatio}x avg)`);
+            if (pro && pro.crossStatus) notes.push(pro.crossStatus);
+            if (pro && pro.vwap != null && ltpVal != null) notes.push(ltpVal >= pro.vwap ? "Trading Above VWAP" : "Below VWAP");
+            const gNews = `https://news.google.com/search?q=${encodeURIComponent(item.symbol + " NSE stock news")}&hl=en-IN&gl=IN`;
+            catHtml = `${notes.length ? `<div style="margin-bottom:3px;color:#d6d0c4;">${safeEsc(notes.join(" · "))}</div>` : ""}<a href="${gNews}" target="_blank" rel="noopener" style="color:#f2c464;text-decoration:none;font-size:10px;">Latest News &amp; NSE Filings &#8599;</a>`;
+          }
+
+          // Col 6: Trend (30m & 1H) BEFORE Trigger
+          const t30 = live.trend_30m || (rRow && rRow.trend_30m) || (pro && pro.trend_30m) || null;
+          const t1h = live.trend_1h || (rRow && rRow.trend_1h) || (pro && pro.trend_1h) || null;
+          let mtfHtml = `<span style="color:#7e8794;font-size:9px;">Pending<br>30m/1H</span>`;
+          if (t30 || t1h) {
+            const al = (t30 === "BULL" && t1h === "BULL")
+              ? `<div style="margin-top:3px;"><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9733; ALIGNED</span></div>`
+              : ((t30 === "BEAR" && t1h === "BEAR")
+                ? `<div style="margin-top:3px;"><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#3a1616;color:#f28a8a;border:1px solid #f28a8a;">BEAR ALIGN</span></div>`
+                : "");
+            mtfHtml = `<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">${tPill("30m", t30)}${tPill("1H", t1h)}${al}</div>`;
+          }
+
+          // Col 7: Trigger / SL / Target
+          const trig = (rRow && rRow.trigger) || (pro && pro.autoTrigger) || null;
+          const sl = (rRow && rRow.sl) || (pro && pro.autoSl) || null;
+          const t1 = (rRow && rRow.t1) || (pro && pro.autoT1) || null;
+          const t2 = (rRow && rRow.t2) || (pro && pro.autoT2) || null;
+          const trigHtml = trig != null
+            ? `<span style="color:#c9a15a;">&gt;${safeEsc(String(trig))}</span><br><span style="color:#e0a3a3;">SL: ${safeEsc(String(sl))}</span><br><span style="color:#6fd1b4;">T: ${safeEsc(String(t1))} / ${safeEsc(String(t2))}</span>`
+            : `<span style="color:#7e8794;font-size:9.5px;">Tap Refresh</span>`;
+
+          return `<tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
+            <td style="padding:6px 8px;">
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                ${symBtn}
+                ${isFno ? `<button type="button" class="wl-oc-btn" data-symbol="${safeEsc(item.symbol)}" style="cursor:pointer;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">OC &#9939;</button>` : ""}
+                ${segTag}
+                <button type="button" class="wl-rem-btn" data-symbol="${safeEsc(item.symbol)}" title="Remove from Watchlist" style="background:none;border:none;color:#f28a8a;cursor:pointer;font-size:10px;padding:0 3px;">&#10005;</button>
+              </div>
+              <div style="font-size:9px;color:#8a8377;">${safeEsc(item.sector || (rRow && rRow.sector) || "NSE Equity")}${rRow && rRow.score ? ` · <b style="color:#f2c464;">${rRow.score}/100</b>` : ""}</div>
+              ${secBadge}
+            </td>
+            <td style="padding:6px 8px;">${ltpHtml}</td>
+            <td style="padding:6px 8px;min-width:210px;">${techHtml}</td>
+            <td style="padding:6px 8px;color:#c8c2b6;">${finHtml}</td>
+            <td style="padding:6px 8px;color:#d6d0c4;">${catHtml}</td>
+            <td style="padding:6px 8px;">${mtfHtml}</td>
+            <td style="padding:6px 8px;">${trigHtml}</td>
+          </tr>`;
+        }).join("");
+      }
+      window.__sparrowRenderWatchlist = renderWatchlistTable;
 
       async function refreshWatchlistLive() {
         const items = getActiveWatchlistItems();
@@ -10388,58 +10688,13 @@
           return;
         }
         if (btn) { btn.disabled = true; btn.textContent = "Refreshing..."; }
-        if (stEl) stEl.textContent = `Refreshing ${items.length} stocks...`;
+        if (stEl) stEl.textContent = `Refreshing ${items.length} stocks (VWAP, ST, Pivot, ATR, 30m/1H)...`;
         try {
           await ensureSectorQuotesLoaded(token);
-          const keysMap = {};
-          for (const item of items) {
-            const k = item.instrument_key || await resolveStockInstrumentKey(item.symbol, token);
-            if (k) keysMap[item.symbol] = k;
+          for (let i = 0; i < items.length; i += 2) {
+            const chunk = items.slice(i, i + 2);
+            await Promise.allSettled(chunk.map((item) => enrichSingleWatchlistItem(item.symbol)));
           }
-          const keyList = Object.values(keysMap);
-          const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
-          if (keyList.length) {
-            const qResp = await fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(keyList.join(","))}`, { headers });
-            if (qResp.ok) {
-              const qJson = await qResp.json().catch(() => null);
-              const qData = (qJson && qJson.data) || {};
-              const byNorm = new Map();
-              Object.entries(qData).forEach(([k, q]) => {
-                if (!q) return;
-                byNorm.set(String(k).replace(/[:|]/g, "|").toUpperCase(), q);
-                if (q.instrument_token) byNorm.set(String(q.instrument_token).replace(/[:|]/g, "|").toUpperCase(), q);
-                if (q.symbol) byNorm.set(`SYM:${String(q.symbol).toUpperCase()}`, q);
-              });
-              items.forEach((item) => {
-                const k = keysMap[item.symbol];
-                const q = (k ? byNorm.get(k.replace(/[:|]/g, "|").toUpperCase()) : null) || byNorm.get(`SYM:${item.symbol}`);
-                if (!q || q.last_price == null) return;
-                const ltp = Number(q.last_price);
-                const prev = (q.ohlc && q.ohlc.close > 0) ? Number(q.ohlc.close) : ((q.net_change != null) ? ltp - Number(q.net_change) : ltp);
-                const chgPct = prev > 0 ? ((ltp - prev) / prev) * 100 : 0;
-                wlLiveCache[item.symbol] = { ...(wlLiveCache[item.symbol] || {}), ltp, chgPct };
-              });
-            }
-          }
-          for (let i = 0; i < items.length; i += 3) {
-            const chunk = items.slice(i, i + 3);
-            await Promise.allSettled(chunk.map(async (item) => {
-              const k = keysMap[item.symbol];
-              if (!k) return;
-              const [mtf, fnoOk] = await Promise.all([
-                fetchStock30m1HTrend(k, token).catch(() => null),
-                item.isFno ? Promise.resolve(true) : checkStockIsFno(k, token),
-              ]);
-              wlLiveCache[item.symbol] = {
-                ...(wlLiveCache[item.symbol] || {}),
-                isFno: fnoOk,
-                trend_30m: mtf ? mtf.trend_30m : null,
-                trend_1h: mtf ? mtf.trend_1h : null,
-              };
-              if (fnoOk && !item.isFno) addWatchlistSymbol(item.symbol, { isFno: true, instrument_key: k });
-            }));
-          }
-          renderWatchlistTable();
           if (stEl) stEl.textContent = `Live ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })}`;
         } finally {
           if (btn) { btn.disabled = false; btn.innerHTML = "&#8635; Refresh Watchlist"; }
@@ -10455,7 +10710,7 @@
 
         const token = getTokenSafe();
         resBox.style.display = "block";
-        resBox.innerHTML = `<div style="color:#5fa8e8;">Screening <b>${safeEsc(sym)}</b> live (Quote · F&amp;O Check · 15m/30m/1H/1D Trend · DEMA/WEMA)…</div>`;
+        resBox.innerHTML = `<div style="color:#5fa8e8;">Screening <b>${safeEsc(sym)}</b> live (Quote · F&amp;O Check · VWAP · ST · Pivot · ATR · Supply/Demand · 30m/1H)…</div>`;
 
         if (!token) {
           resBox.innerHTML = `<div style="color:#f2c464;">Connect your Upstox Token / Trial License at the top to live-screen <b>${safeEsc(sym)}</b>.</div>`;
@@ -10470,17 +10725,11 @@
 
         const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
         const enc = encodeURIComponent(key);
-        const fmt = (d) => d.toISOString().slice(0, 10);
-        const today = fmt(new Date());
-        const fromD = fmt(new Date(Date.now() - 900 * 86400000));
-        const fromW = fmt(new Date(Date.now() - 3650 * 86400000));
 
-        const [qRes, fnoOk, mtfMap, rD, rW] = await Promise.all([
+        const [qRes, fnoOk, mtfMap] = await Promise.all([
           fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
           checkStockIsFno(key, token),
           fetchStockMultiTfTrends(key, token).catch(() => ({})),
-          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${fromD}`, { headers }).catch(() => null),
-          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/week/${today}/${fromW}`, { headers }).catch(() => null),
           ensureSectorQuotesLoaded(token),
         ]);
 
@@ -10492,30 +10741,15 @@
         const ltp = quote && quote.last_price != null ? Number(quote.last_price) : (mtfMap["15m"] ? mtfMap["15m"].close : (mtfMap["1D"] ? mtfMap["1D"].close : 0));
         const prevClose = (quote && quote.ohlc && quote.ohlc.close > 0) ? Number(quote.ohlc.close) : ((quote && quote.net_change != null) ? ltp - Number(quote.net_change) : ltp);
         const chgPct = prevClose > 0 ? Number((((ltp - prevClose) / prevClose) * 100).toFixed(2)) : 0;
-        const dayHigh = (quote && quote.ohlc && quote.ohlc.high > 0) ? Number(quote.ohlc.high) : ltp;
-        const dayLow = (quote && quote.ohlc && quote.ohlc.low > 0) ? Number(quote.ohlc.low) : ltp;
-
-        const cD = rD ? await ingestUpstoxCandles([{ status: "fulfilled", value: rD }]) : [];
-        const cW = rW ? await ingestUpstoxCandles([{ status: "fulfilled", value: rW }]) : [];
-        const dCloses = cD.map((x) => x.c);
-        const wCloses = cW.map((x) => x.c);
-        const lastEma = (arr, p) => (arr && arr.length >= p) ? calcEmaArr(arr, p)[arr.length - 1] : null;
-        const periods = [10, 20, 30, 50, 100, 200];
-        let dBullCnt = 0, dTot = 0, wBullCnt = 0, wTot = 0;
-        const dVals = {}, wVals = {};
-        periods.forEach((p) => {
-          const dv = lastEma(dCloses, p);
-          const wv = lastEma(wCloses, p);
-          dVals[p] = dv; wVals[p] = wv;
-          if (dv != null) { dTot++; if (ltp >= dv) dBullCnt++; }
-          if (wv != null) { wTot++; if (ltp >= wv) wBullCnt++; }
-        });
+        const pro = await computeLiveProTechnicals(key, token, quote, ltp);
+        if (pro) proTechCache[sym] = pro;
 
         lastScreenedStock = { symbol: sym, instrument_key: key, isFno: fnoOk, ltp, chgPct };
         wlLiveCache[sym] = {
           ltp, chgPct, isFno: fnoOk,
-          trend_30m: mtfMap["30m"] ? mtfMap["30m"].dir : null,
-          trend_1h: mtfMap["1H"] ? mtfMap["1H"].dir : null,
+          trend_30m: (mtfMap["30m"] && mtfMap["30m"].dir) || (pro && pro.trend_30m) || null,
+          trend_1h: (mtfMap["1H"] && mtfMap["1H"].dir) || (pro && pro.trend_1h) || null,
+          pro_tech: pro,
         };
 
         const tfPill = (lbl, obj) => {
@@ -10526,22 +10760,21 @@
         };
         const inWl = isInWatchlist(sym);
         const secPill = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(sym, "") : "";
-        const emaLine = `DEMA(1D) <b style="color:${dBullCnt >= 4 ? "#6fd1b4" : (dBullCnt <= 2 ? "#f28a8a" : "#f2c464")};">${dBullCnt}/${dTot} BULL</b> (20:${dVals[20] ? dVals[20].toFixed(0) : "—"} · 50:${dVals[50] ? dVals[50].toFixed(0) : "—"} · 200:${dVals[200] ? dVals[200].toFixed(0) : "—"}) | WEMA(1W) <b style="color:${wBullCnt >= 4 ? "#6fd1b4" : (wBullCnt <= 2 ? "#f28a8a" : "#f2c464")};">${wBullCnt}/${wTot} BULL</b> (20:${wVals[20] ? wVals[20].toFixed(0) : "—"} · 50:${wVals[50] ? wVals[50].toFixed(0) : "—"})`;
+        const techHtml = formatProTechCell(sym, "", pro, null);
 
         resBox.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;">
-            <div>
+            <div style="flex:1 1 260px;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <b style="font-size:13.5px;color:#e7e2d8;">${safeEsc(sym)}</b>
                 <span style="padding:1px 6px;border-radius:4px;font-size:9px;font-weight:800;${fnoOk ? "background:#142230;color:#5fa8e8;border:1px solid #5fa8e888;" : "background:#222831;color:#c8c2b6;border:1px solid #4b5563;"}">${fnoOk ? "F&amp;O STOCK" : "SWING / CASH EQ"}</span>
                 <b style="font-size:13px;color:${chgPct >= 0 ? "#6fd1b4" : "#f28a8a"};">&#8377;${ltp.toFixed(2)} (${chgPct >= 0 ? "+" : ""}${chgPct}%)</b>
-                <span style="font-size:9.5px;color:#8a8377;">H: ${dayHigh.toFixed(1)} · L: ${dayLow.toFixed(1)}</span>
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px;">
                 ${tfPill("15m", mtfMap["15m"])}${tfPill("30m", mtfMap["30m"])}${tfPill("1H", mtfMap["1H"])}${tfPill("1D", mtfMap["1D"])}
                 ${secPill}
               </div>
-              <div style="font-size:9.5px;color:#b8c2d0;margin-top:5px;">${emaLine}</div>
+              <div style="margin-top:6px;padding-top:5px;border-top:1px solid #2b3340;">${techHtml}</div>
             </div>
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
               ${fnoOk ? `<button type="button" id="scr-open-oc-btn" class="btn" style="padding:4px 9px;font-size:10px;font-weight:700;color:#5fa8e8;background:#142230;border-color:#5fa8e8;">&#128202; Option Chain &amp; OI</button>` : ""}
@@ -10731,12 +10964,6 @@
       if (wlTbody) wlTbody.addEventListener("click", (ev) => {
         const oc = ev.target.closest(".wl-oc-btn");
         if (oc && oc.dataset.symbol) { window.openStockOptionChainModal(oc.dataset.symbol); return; }
-        const scr = ev.target.closest(".wl-screen-btn");
-        if (scr && scr.dataset.symbol) {
-          if (searchInp) searchInp.value = scr.dataset.symbol;
-          screenAnyStock(scr.dataset.symbol, false);
-          return;
-        }
         const rem = ev.target.closest(".wl-rem-btn");
         if (rem && rem.dataset.symbol) { removeWatchlistSymbol(rem.dataset.symbol); }
       });
