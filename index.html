@@ -9630,7 +9630,7 @@
               }
               const key = await resolveStockInstrumentKey(r.symbol, token);
               if (!key) return;
-              const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0));
+              const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0), r.symbol);
               if (!pro) {
                 if (cached) {
                   r.pro_tech = cached;
@@ -10547,29 +10547,63 @@
         };
       }
 
-      async function computeLiveProTechnicals(instrumentKey, token, quoteObj, fallbackSpot) {
-        if (!instrumentKey || !token) return null;
-        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
-        const enc = encodeURIComponent(instrumentKey);
-        const fmt = (d) => d.toISOString().slice(0, 10);
-        const today = fmt(new Date());
-        const from12 = fmt(new Date(Date.now() - 12 * 86400000));
-        const from400 = fmt(new Date(Date.now() - 360 * 86400000));
+      async function fetchYahooCandlesFallback(symbol, interval, range) {
+        const up = String(symbol || "").trim().toUpperCase();
+        if (!up) return [];
+        try {
+          const ySym = encodeURIComponent(up + ".NS");
+          const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ySym}?interval=${interval}&range=${range}`;
+          const txt = await fetchWithCorsRelay(url, 6500);
+          if (!txt) return [];
+          const j = JSON.parse(txt);
+          const res = j && j.chart && j.chart.result && j.chart.result[0];
+          if (!res || !Array.isArray(res.timestamp)) return [];
+          const q = res.indicators && res.indicators.quote && res.indicators.quote[0];
+          if (!q) return [];
+          const out = [];
+          for (let i = 0; i < res.timestamp.length; i++) {
+            const o = q.open && q.open[i], h = q.high && q.high[i], l = q.low && q.low[i], c = q.close && q.close[i];
+            if (o == null || h == null || l == null || c == null) continue;
+            const dt = new Date(res.timestamp[i] * 1000);
+            // Convert to IST-like ISO string for day grouping
+            const ist = new Date(dt.getTime() + 19800000).toISOString().slice(0, 19);
+            out.push({
+              t: ist,
+              o: Number(o), h: Number(h), l: Number(l), c: Number(c),
+              v: Number((q.volume && q.volume[i]) || 0),
+            });
+          }
+          return out;
+        } catch (_e) { return []; }
+      }
 
-        const fetchTimed = (u) => {
-          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const tmr = ctrl ? setTimeout(() => ctrl.abort(), 8500) : null;
-          return fetch(u, ctrl ? { headers, signal: ctrl.signal } : { headers })
-            .finally(() => { if (tmr) clearTimeout(tmr); });
-        };
-        const [r30H, r30I, rDay] = await Promise.allSettled([
-          fetchTimed(`https://api.upstox.com/v2/historical-candle/${enc}/30minute/${today}/${from12}`),
-          fetchTimed(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/30minute`),
-          fetchTimed(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${from400}`),
-        ]);
-
-        const c30 = await ingestUpstoxCandles([r30H, r30I]);
-        const cDay = await ingestUpstoxCandles([rDay]);
+      async function computeLiveProTechnicals(instrumentKey, token, quoteObj, fallbackSpot, symbolHint) {
+        let c30 = [], cDay = [];
+        if (instrumentKey && token) {
+          const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+          const enc = encodeURIComponent(instrumentKey);
+          const fmt = (d) => d.toISOString().slice(0, 10);
+          const today = fmt(new Date());
+          const from12 = fmt(new Date(Date.now() - 12 * 86400000));
+          const from360 = fmt(new Date(Date.now() - 360 * 86400000));
+          const fetchTimed = (u) => fetchWithTimeout(u, { headers }, 12000);
+          const [r30H, r30I, rDay] = await Promise.allSettled([
+            fetchTimed(`https://api.upstox.com/v2/historical-candle/${enc}/30minute/${today}/${from12}`),
+            fetchTimed(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/30minute`),
+            fetchTimed(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${from360}`),
+          ]);
+          c30 = await ingestUpstoxCandles([r30H, r30I]);
+          cDay = await ingestUpstoxCandles([rDay]);
+        }
+        // Automatic 24/7 Yahoo Finance .NS fallback whenever Upstox historical candles are throttled/maintenance
+        if (symbolHint && (!c30.length || !cDay.length)) {
+          const [y30, yDay] = await Promise.all([
+            !c30.length ? fetchYahooCandlesFallback(symbolHint, "30m", "10d") : Promise.resolve([]),
+            !cDay.length ? fetchYahooCandlesFallback(symbolHint, "1d", "1y") : Promise.resolve([]),
+          ]);
+          if (!c30.length && y30.length) c30 = y30;
+          if (!cDay.length && yDay.length) cDay = yDay;
+        }
         if (!c30.length && !cDay.length) return null;
 
         const c1h = c30.length >= 12 ? resampleBars(c30, 2) : [];
@@ -10937,7 +10971,7 @@
           const [qRes, fnoOk, pro] = await Promise.all([
             fetch(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(key)}`, { headers }).then((r) => r.ok ? r.json() : null).catch(() => null),
             checkStockIsFno(key, token),
-            computeLiveProTechnicals(key, token, null, 0).catch(() => null),
+            computeLiveProTechnicals(key, token, null, 0, up).catch(() => null),
           ]);
           let quote = null;
           if (qRes && qRes.data) {
@@ -11139,7 +11173,7 @@
         const [qRes, fnoOk, pro] = await Promise.all([
           fetchWithTimeout(`https://api.upstox.com/v2/market-quote/quotes?instrument_key=${enc}`, { headers }, 8000).then((r) => r.ok ? r.json() : null).catch(() => null),
           checkStockIsFno(key, token).catch(() => false),
-          computeLiveProTechnicals(key, token, null, 0).catch(() => null),
+          computeLiveProTechnicals(key, token, null, 0, sym).catch(() => null),
           ensureSectorQuotesLoaded(token).catch(() => {}),
         ]);
         const mtfMap = {
