@@ -9615,6 +9615,7 @@
         const alignedHits = [];
         try {
           await ensureSectorQuotesLoaded(token);
+          let doneCount = 0;
           for (let i = 0; i < fnoList.length; i += 3) {
             const chunk = fnoList.slice(i, i + 3);
             await Promise.allSettled(chunk.map(async (r) => {
@@ -9624,13 +9625,36 @@
               const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0));
               if (!pro) return;
               r.pro_tech = pro;
+              cacheProTech(r.symbol, pro);
               if (pro.trend_30m) r.trend_30m = pro.trend_30m;
               if (pro.trend_1h) r.trend_1h = pro.trend_1h;
               const nowAligned = (r.trend_30m === "BULL" && r.trend_1h === "BULL");
               if (nowAligned && !prevAligned) alignedHits.push(`${r.symbol} (₹${r.live_ltp || r.close})`);
             }));
+            doneCount += chunk.length;
+            if (pill) pill.textContent = `Scanning 30m/1H + Pro Tech (${Math.min(doneCount, fnoList.length)}/${fnoList.length} F&O)...`;
+            if (typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
           }
-          if (typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+          // Also enrich Swing stocks progressively in background
+          const swingList = (rData && Array.isArray(rData.swing_bullish)) ? rData.swing_bullish : [];
+          if (swingList.length) {
+            (async () => {
+              for (let j = 0; j < swingList.length; j += 3) {
+                const sChunk = swingList.slice(j, j + 3);
+                await Promise.allSettled(sChunk.map(async (r) => {
+                  const key = await resolveStockInstrumentKey(r.symbol, token);
+                  if (!key) return;
+                  const pro = await computeLiveProTechnicals(key, token, null, Number(r.live_ltp || r.close || 0));
+                  if (!pro) return;
+                  r.pro_tech = pro;
+                  cacheProTech(r.symbol, pro);
+                  if (pro.trend_30m) r.trend_30m = pro.trend_30m;
+                  if (pro.trend_1h) r.trend_1h = pro.trend_1h;
+                }));
+                if (typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+              }
+            })().catch(() => {});
+          }
           if (alignedHits.length) {
             sendMobileNotification(
               `F&O 30m + 1H BULL Aligned (${alignedHits.length})`,
@@ -10207,7 +10231,24 @@
       // ================================================================
       // 4. PRO TECHNICAL SETUP ENGINE (v50: VWAP, ST, CPR TC/P/BC, S/R, ATR Bull/Bear, RSI, ADX Bull/Bear, Supply/Demand, GC/DC, 52W H/L, Vol Shocker, Deliv %, OI Buildup — No EMA clutter)
       // ================================================================
-      const proTechCache = {};
+      const proTechStoreKey = "sparrow-protech-cache-v1";
+      let proTechCache = {};
+      try {
+        const savedPro = JSON.parse(sessionStorage.getItem(proTechStoreKey) || "{}") || {};
+        const nowTs = Date.now();
+        Object.keys(savedPro).forEach((k) => {
+          if (savedPro[k] && savedPro[k]._ts && (nowTs - savedPro[k]._ts) < 15 * 60 * 1000) {
+            proTechCache[k] = savedPro[k];
+          }
+        });
+      } catch (_e) { proTechCache = {}; }
+      function cacheProTech(sym, pro) {
+        if (!sym || !pro) return;
+        const up = String(sym).trim().toUpperCase();
+        pro._ts = Date.now();
+        cacheProTech(up, pro);
+        try { sessionStorage.setItem(proTechStoreKey, JSON.stringify(proTechCache)); } catch (_e) {}
+      }
       const screenerCacheKey = "sparrow-screener-cache-v1";
       let screenerMemCache = {};
       try {
@@ -10449,22 +10490,9 @@
         return { atr: Number(atr.toFixed(2)), prevAtrAvg: Number(prevAtrAvg.toFixed(2)) };
       }
 
-      function calcRsi14(candles) {
+      function calcRsi14FromCandles(candles) {
         if (!candles || candles.length < 16) return null;
-        let gains = 0, losses = 0;
-        for (let i = 1; i <= 14; i++) {
-          const diff = candles[i].c - candles[i - 1].c;
-          if (diff >= 0) gains += diff; else losses -= diff;
-        }
-        let avgG = gains / 14, avgL = losses / 14;
-        for (let i = 15; i < candles.length; i++) {
-          const diff = candles[i].c - candles[i - 1].c;
-          avgG = (avgG * 13 + (diff > 0 ? diff : 0)) / 14;
-          avgL = (avgL * 13 + (diff < 0 ? -diff : 0)) / 14;
-        }
-        if (avgL === 0) return 100;
-        const rs = avgG / avgL;
-        return Number((100 - 100 / (1 + rs)).toFixed(1));
+        return calcRsi14(candles.map((b) => b.c));
       }
 
       function calcAdx14(candles) {
@@ -10519,10 +10547,16 @@
         const from12 = fmt(new Date(Date.now() - 12 * 86400000));
         const from400 = fmt(new Date(Date.now() - 420 * 86400000));
 
+        const fetchTimed = (u) => {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tmr = ctrl ? setTimeout(() => ctrl.abort(), 8500) : null;
+          return fetch(u, ctrl ? { headers, signal: ctrl.signal } : { headers })
+            .finally(() => { if (tmr) clearTimeout(tmr); });
+        };
         const [r30H, r30I, rDay] = await Promise.allSettled([
-          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/30minute/${today}/${from12}`, { headers }),
-          fetch(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/30minute`, { headers }),
-          fetch(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${from400}`, { headers }),
+          fetchTimed(`https://api.upstox.com/v2/historical-candle/${enc}/30minute/${today}/${from12}`),
+          fetchTimed(`https://api.upstox.com/v2/historical-candle/intraday/${enc}/30minute`),
+          fetchTimed(`https://api.upstox.com/v2/historical-candle/${enc}/day/${today}/${from400}`),
         ]);
 
         const c30 = await ingestUpstoxCandles([r30H, r30I]);
@@ -10602,7 +10636,7 @@
         }
 
         // 5) RSI(14) & ADX(14) with Bullish/Bearish (+DI vs -DI)
-        const rsi = calcRsi14(cDay.length >= 16 ? cDay : c30);
+        const rsi = calcRsi14FromCandles(cDay.length >= 16 ? cDay : c30);
         const adxObj = calcAdx14(cDay.length >= 29 ? cDay : c30);
 
         // 6) Liquidity Supply & Demand Zones
@@ -10906,7 +10940,7 @@
           const chgPct = (ltp != null && prev > 0) ? Number((((ltp - prev) / prev) * 100).toFixed(2)) : 0;
           if (pro) {
             if (ltp != null && ltp > 0) pro.spot = ltp;
-            proTechCache[up] = pro;
+            cacheProTech(up, pro);
           }
           wlLiveCache[up] = {
             ...(wlLiveCache[up] || {}),
@@ -11110,7 +11144,7 @@
         const chgPct = prevClose > 0 ? Number((((ltp - prevClose) / prevClose) * 100).toFixed(2)) : 0;
         if (pro) {
           if (ltp > 0) pro.spot = ltp;
-          proTechCache[sym] = pro;
+          cacheProTech(sym, pro);
         }
 
         const cachedScr = (rMatchScr && rMatchScr.row && rMatchScr.row.financials)
