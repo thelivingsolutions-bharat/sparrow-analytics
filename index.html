@@ -302,6 +302,9 @@
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <button id="radar-refresh-btn" type="button" class="btn" style="padding:3px 10px;font-size:11px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh</button>
+          <button id="radar-mtf-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;font-weight:700;color:#5fa8e8;background:#142230;border-color:#5fa8e888;" title="Check live 30m & 1H trend for F&O stocks">30m/1H Trend</button>
+          <button id="radar-notify-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;font-weight:700;color:#f2c464;background:#242016;border-color:#c9a15a88;" title="Enable Android/Mobile browser push notifications">&#128276; Mobile Alerts</button>
+          <button id="radar-notify-test-btn" type="button" class="btn" style="display:none;padding:3px 7px;font-size:10px;color:#6fd1b4;border-color:#3fa88a88;" title="Send a test notification to your phone">Test</button>
           <button id="radar-csv-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;font-weight:700;color:#c9a15a;background:#242016;border-color:#c9a15a88;">&#11015; CSV</button>
           <button id="radar-copy-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;color:#d6d0c4;border-color:#4b5563;">Copy Syms</button>
           <button id="radar-tab-all" type="button" class="btn radar-tab-btn" data-tab="ALL" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a;background:#142822;">All (12)</button>
@@ -318,7 +321,10 @@
 
         <!-- Table 1: F&O Bullish Stocks -->
         <div id="radar-fno-wrap" style="margin-bottom:12px;">
-          <div style="font-size:12px;font-weight:700;color:#6fd1b4;margin-bottom:6px;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS (Relative Strength + Catalyst — Excluding F&amp;O Ban)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <div style="font-size:12px;font-weight:700;color:#6fd1b4;letter-spacing:0.02em;">1. F&amp;O BULLISH STOCKS <span style="font-weight:400;font-size:10.5px;color:#9aa3b2;">(Tap any stock name for Live Option Chain &amp; 30m OI)</span></div>
+            <span id="radar-fno-mtf-pill" class="mono" style="font-size:10px;padding:2px 8px;border-radius:999px;background:#16202a;border:1px solid #5fa8e866;color:#5fa8e8;">30m / 1H Trend: Tap Refresh</span>
+          </div>
           <div style="overflow-x:auto;">
             <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:740px;">
               <thead>
@@ -1134,9 +1140,12 @@
 
       async function sendTelegramAlert(message) {
         try {
+          const plain = String(message || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
           if (typeof window.pushInPageAlert === "function") {
-            const plain = String(message || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
             window.pushInPageAlert("Alert", plain.slice(0, 180), "info", false);
+          }
+          if (typeof window.sparrowSendMobileNotification === "function") {
+            window.sparrowSendMobileNotification("Sparrow Alert", plain.slice(0, 220), "sparrow-tg-mirror");
           }
         } catch (_e) {}
         const token = el("tg-token").value.trim();
@@ -4807,7 +4816,15 @@
           if (st === "SL HIT" || st === "WEAK / SKIP") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
           return "background:#1c2128;color:#c9a15a;border:1px solid #c9a15a55;";
         };
-        const renderRows = (rows) => rows.map((r, i) => {
+        const trendPill = (label, dir) => {
+          if (!dir) return "";
+          const d = String(dir).toUpperCase();
+          const st = d === "BULL"
+            ? "background:#143025;color:#6fd1b4;border:1px solid #3fa88a88;"
+            : (d === "BEAR" ? "background:#331818;color:#f28a8a;border:1px solid #d96b6b88;" : "background:#252218;color:#f2c464;border:1px solid #c9a15a66;");
+          return `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${st}">${esc(label)} ${esc(d)}</span>`;
+        };
+        const renderRows = (rows, isFno) => rows.map((r, i) => {
           const st = r.live_status || "EOD READY";
           const liveLine = (r.live_ltp != null)
             ? `<div style="margin-top:3px;font-size:10px;color:${(r.live_chg_pct || 0) >= 0 ? "#6fd1b4" : "#e0a3a3"};">Live: <b>&#8377;${esc(String(r.live_ltp))}</b> (${(r.live_chg_pct || 0) >= 0 ? "+" : ""}${esc(String(r.live_chg_pct))}%) <span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${badgeStyle(st)}">${esc(st)}</span></div>`
@@ -4820,9 +4837,29 @@
             pillarLine = `<div style="margin-top:3px;font-size:9.5px;color:#6fd1b4;">Deliv <b>${r.deliv_pct != null ? r.deliv_pct + "%" : "—"}</b>${r.deliv_val_cr ? ` (₹${r.deliv_val_cr}Cr)` : ""} · FII/Inst <b>${pl.fii_inst}/20</b> · Tech <b>${pl.tech}/35</b></div>`;
           }
           const fiiPill = r.fii_inst_tag ? `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;background:#142620;color:#6fd1b4;border:1px solid #3fa88a66;">${esc(r.fii_inst_tag)}</span></div>` : "";
+          let mtfLine = "";
+          if (isFno) {
+            if (r.trend_30m || r.trend_1h) {
+              const alignedTag = (r.trend_30m === "BULL" && r.trend_1h === "BULL")
+                ? `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9733; ALIGNED</span>`
+                : ((r.trend_30m === "BEAR" && r.trend_1h === "BEAR")
+                  ? `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;background:#3a1616;color:#f28a8a;border:1px solid #f28a8a;">BEAR ALIGN</span>`
+                  : "");
+              mtfLine = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;">${trendPill("30m", r.trend_30m)}${trendPill("1H", r.trend_1h)}${alignedTag}</div>`;
+            } else {
+              mtfLine = `<div style="margin-top:3px;font-size:9px;color:#7e8794;">30m/1H: pending live scan</div>`;
+            }
+          }
+          const symCell = isFno
+            ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <button type="button" class="fno-stock-oc-btn" data-symbol="${esc(r.symbol)}" style="background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#e7e2d8;text-decoration:underline;text-decoration-color:#5fa8e899;text-underline-offset:2px;" title="Open Live Option Chain & 30m OI Intelligence">${esc(r.symbol)}</button>
+                <span class="fno-stock-oc-btn" data-symbol="${esc(r.symbol)}" style="cursor:pointer;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">OC &#9939;</span>
+                <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="font-size:9px;color:#8a8377;text-decoration:none;" title="Open on Screener.in">&#8599;</a>
+              </div>`
+            : `<a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a>`;
           return `
           <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-            <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${pillarLine}${fiiPill}</td>
+            <td style="padding:6px 8px;font-weight:700;">${symCell}<div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · <b style="color:#f2c464;">${esc(String(r.score || ""))}/100</b>${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div>${mtfLine}${pillarLine}${fiiPill}</td>
             <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
             <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
             <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
@@ -4830,8 +4867,17 @@
             <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;${esc(String(r.trigger))}</span><br><span style="color:#e0a3a3;">SL: ${esc(String(r.sl))}</span><br><span style="color:#6fd1b4;">T: ${esc(String(r.t1))} / ${esc(String(r.t2))}</span></td>
           </tr>`;
         }).join("");
-        if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = renderRows(fnoList);
-        if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = renderRows(swList);
+        const emptyRow = '<tr><td colspan="6" style="padding:10px 8px;color:#a8a095;text-align:center;">0 stocks pass strict bullish filter for this regime.</td></tr>';
+        if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = fnoList.length ? renderRows(fnoList, true) : emptyRow;
+        if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = swList.length ? renderRows(swList, false) : emptyRow;
+        if (el("radar-fno-mtf-pill")) {
+          const checked = fnoList.filter((r) => r.trend_30m && r.trend_1h);
+          if (checked.length) {
+            const bullAligned = checked.filter((r) => r.trend_30m === "BULL" && r.trend_1h === "BULL").length;
+            const bearAligned = checked.filter((r) => r.trend_30m === "BEAR" && r.trend_1h === "BEAR").length;
+            el("radar-fno-mtf-pill").textContent = `30m+1H Aligned: ${bullAligned} BULL · ${bearAligned} BEAR (${checked.length}/${fnoList.length})`;
+          }
+        }
       }
       async function refreshRadarLtpFromUpstox() {
         if (!latestRadarData) return;
@@ -4925,6 +4971,7 @@
             const dh = (q.ohlc && q.ohlc.high > 0) ? Number(q.ohlc.high) : ltp;
             r.live_ltp = Number(ltp.toFixed(2));
             r.live_chg_pct = Number((((ltp - prev) / Math.max(prev, 0.01)) * 100).toFixed(2));
+            const prevSt = r.live_status || "EOD READY";
             const trig = Number(r.trigger), sl = Number(r.sl), t1 = Number(r.t1), t2 = Number(r.t2);
             if (dh >= t2 || ltp >= t2) { r.live_status = "T2 HIT"; r.intraday_pass = true; }
             else if (dh >= t1 || ltp >= t1) { r.live_status = "T1 HIT"; r.intraday_pass = true; }
@@ -4932,6 +4979,15 @@
             else if (ltp >= trig || dh >= trig) { r.live_status = "TRIGGERED"; r.intraday_pass = true; }
             else if (r.live_chg_pct < -0.5) { r.live_status = "WEAK / SKIP"; r.intraday_pass = false; }
             else { r.live_status = "WATCHING"; r.intraday_pass = true; }
+            if (r.live_status !== prevSt && ["TRIGGERED", "T1 HIT", "T2 HIT", "SL HIT"].includes(r.live_status)) {
+              if (typeof window.sparrowSendMobileNotification === "function") {
+                window.sparrowSendMobileNotification(
+                  `${sym} — ${r.live_status}`,
+                  `LTP ₹${r.live_ltp} (${r.live_chg_pct >= 0 ? "+" : ""}${r.live_chg_pct}%) · Trig >${r.trigger} | SL ${r.sl} | T1 ${r.t1}`,
+                  `radar-st-${sym}-${r.live_status}`
+                );
+              }
+            }
             updated++;
           });
           applyLive(latestRadarData.fno_bullish);
@@ -4949,6 +5005,9 @@
             latestRadarData.live_source = "Upstox Live";
             latestRadarData.live_ltp_status = `Upstox Live (${updated}/${syms.length})`;
             renderRadarFromData(latestRadarData);
+            if (typeof window.refreshFnoMtfTrendsFromUpstox === "function") {
+              window.refreshFnoMtfTrendsFromUpstox(false).catch(() => {});
+            }
           } else {
             setStatus(`Upstox returned 0/${syms.length} matched quotes`);
           }
@@ -5033,50 +5092,8 @@
           const swList = Array.isArray(data.swing_bullish) ? data.swing_bullish : [];
           // Never fall back to stale hardcoded 21 Dec HTML when eod_radar.json loaded cleanly with 0 qualifying picks
           latestRadarData = data;
-          if (el("radar-title-txt")) el("radar-title-txt").textContent = `Bullish F&O & Swing Radar — ${data.target_date || "Next Session"}`;
-          if (el("radar-meta-pill")) {
-            const liveTs = data.live_updated_at_ist ? ` · Live ${data.live_updated_at_ist}` : "";
-            el("radar-meta-pill").textContent = `Scanned ${data.universe_scanned || "?"} NSE + ${data.fno_universe || "?"} F&O${liveTs}`;
-          }
-          if (el("radar-ban-pill")) {
-            const bans = (data.fno_ban_list || []).length ? data.fno_ban_list.join(", ") : "None";
-            el("radar-ban-pill").textContent = `F&O Ban: ${bans}`;
-          }
-          if (el("radar-tab-all")) el("radar-tab-all").textContent = `All (${fnoList.length + swList.length})`;
-          if (el("radar-tab-fno")) el("radar-tab-fno").textContent = `F&O (${fnoList.length})`;
-          if (el("radar-tab-swing")) el("radar-tab-swing").textContent = `Swing (${swList.length})`;
-          if (el("radar-regime-bar")) {
-            const nf = data.nifty || {};
-            const nfTxt = nf.close ? `NIFTY 50: <b>${nf.close} (${nf.chg_pct >= 0 ? "+" : ""}${nf.chg_pct}%)</b>` : "NSE EOD Full-Universe Scan";
-            const liveNote = data.live_ltp_status ? ` · <span class="radar-live-note"><b>${esc(data.live_ltp_status)}</b></span>` : (data.live_updated_at_ist ? ` · <span class="radar-live-note">Live LTP updated <b>${esc(data.live_updated_at_ist)}</b></span>` : "");
-            const warnHtml = data.regime_warning ? `<div style="margin-top:4px;color:#e0a3a3;font-size:10.5px;">&#9888; ${esc(data.regime_warning)}</div>` : "";
-            el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O scanned (CPR + EMA + MACD + ADX + RS + OI + Delivery + News)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.${warnHtml}`;
-          }
-          const badgeStyle = (st) => {
-            if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
-            if (st === "TRIGGERED") return "background:#1b2c3b;color:#5fa8e8;border:1px solid #5fa8e888;";
-            if (st === "SL HIT" || st === "WEAK / SKIP") return "background:#331818;color:#e0a3a3;border:1px solid #d96b6b;";
-            return "background:#1c2128;color:#c9a15a;border:1px solid #c9a15a55;";
-          };
-          const renderRows = (rows) => rows.map((r, i) => {
-            const st = r.live_status || "EOD READY";
-            const liveLine = (r.live_ltp != null)
-              ? `<div style="margin-top:3px;font-size:10px;color:${(r.live_chg_pct || 0) >= 0 ? "#6fd1b4" : "#e0a3a3"};">Live: <b>&#8377;${esc(String(r.live_ltp))}</b> (${(r.live_chg_pct || 0) >= 0 ? "+" : ""}${esc(String(r.live_chg_pct))}% ) <span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${badgeStyle(st)}">${esc(st)}</span></div>`
-              : `<div style="margin-top:2px;"><span style="padding:1px 5px;border-radius:4px;font-size:9px;${badgeStyle(st)}">${esc(st)}</span></div>`;
-            return `
-            <tr style="border-bottom:1px solid #262c35;${i % 2 === 1 ? "background:#191d24;" : ""}">
-              <td style="padding:6px 8px;font-weight:700;"><a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank" rel="noopener" style="color:#e7e2d8;text-decoration:none;">${esc(r.symbol)} &#8599;</a><div style="font-size:9.5px;color:#8a8377;font-weight:400;">${esc(r.sector || "Equity")} · Score ${esc(String(r.score || ""))}${r.filter_tier ? ` · <span style="color:${r.filter_tier === "STRICT" ? "#6fd1b4" : (r.filter_tier === "RS LEADER" ? "#f2c464" : "#8a8377")};">${esc(r.filter_tier)}</span>` : ""}</div></td>
-              <td style="padding:6px 8px;"><b style="color:#6fd1b4;">&#8377;${esc(String(r.close))}</b><div style="color:#6fd1b4;font-size:10px;">EOD +${esc(String(r.chg_pct))}%${r.high_52w ? ` | 52W H: ${esc(String(r.high_52w))}` : ""}</div>${liveLine}</td>
-              <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.technical || "")}</td>
-              <td style="padding:6px 8px;color:#c8c2b6;">${esc(r.financials || "")}</td>
-              <td style="padding:6px 8px;color:#d6d0c4;">${esc(r.catalyst || "")}</td>
-              <td style="padding:6px 8px;"><span style="color:#c9a15a;">&gt;${esc(String(r.trigger))}</span><br><span style="color:#e0a3a3;">SL: ${esc(String(r.sl))}</span><br><span style="color:#6fd1b4;">T: ${esc(String(r.t1))} / ${esc(String(r.t2))}</span></td>
-            </tr>`;
-          }).join("");
-          const emptyRow = '<tr><td colspan="6" style="padding:10px 8px;color:#a8a095;text-align:center;">0 stocks pass strict bullish filter for this regime.</td></tr>';
-          if (el("radar-fno-tbody")) el("radar-fno-tbody").innerHTML = fnoList.length ? renderRows(fnoList) : emptyRow;
-          if (el("radar-swing-tbody")) el("radar-swing-tbody").innerHTML = swList.length ? renderRows(swList) : emptyRow;
-          // Overlay real-time Upstox LTP immediately when broker token is connected
+          renderRadarFromData(data);
+          // Overlay real-time Upstox LTP + 30m/1H F&O Trends immediately when broker token is connected
           await refreshRadarLtpFromUpstox();
         } catch (err) {
           if (el("radar-meta-pill")) {
@@ -8732,7 +8749,7 @@
         }
         if ("caches" in window) {
           caches.keys().then((keys) => {
-            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v42") caches.delete(k); });
+            keys.forEach((k) => { if (k.startsWith("sparrow-analytics-") && k !== "sparrow-analytics-v43") caches.delete(k); });
           }).catch(() => {});
         }
       } catch (_e) {}
@@ -8822,6 +8839,800 @@
       body.innerHTML = parts.join("");
       modal.style.display = "flex";
     };
+  </script>
+
+
+  <!-- Stock Option Chain & 30m OI Intelligence Pop-up Modal -->
+  <div id="stock-oc-modal" onclick="if(event.target===this)window.closeStockOptionChainModal()" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(8,11,15,0.86);backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:8px;">
+    <div style="width:100%;max-width:980px;max-height:92vh;display:flex;flex-direction:column;background:#1a1f27;border:1px solid #5fa8e877;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,0.75);overflow:hidden;">
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#13171d;border-bottom:1px solid #2b313b;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="soc-title" style="font-size:15px;font-weight:800;color:#e7e2d8;">STOCK Option Chain</span>
+            <span id="soc-trend-badges" style="display:inline-flex;gap:4px;align-items:center;"></span>
+            <span id="soc-buildup-badge" class="mono" style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#1c2128;color:#c9a15a;border:1px solid #c9a15a66;">LOADING...</span>
+          </div>
+          <div id="soc-sub" class="mono" style="font-size:10px;color:#8a8377;margin-top:2px;">Live Option Chain · OI · Chg OI · Last 30m Addition/Unwinding</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <select id="soc-expiry" class="mono" style="background:#1e232b;color:#e7e2d8;border:1px solid #3c4452;border-radius:6px;padding:4px 7px;font-size:10.5px;"></select>
+          <button id="soc-refresh-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh</button>
+          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c8c2b6;cursor:pointer;"><input id="soc-auto-chk" type="checkbox" checked style="accent-color:#3fa88a;" />Auto 60s</label>
+          <button type="button" onclick="window.closeStockOptionChainModal()" class="btn" style="padding:3px 10px;font-size:11px;font-weight:700;color:#f28a8a;border-color:#d96b6b66;">&#10005;</button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div id="soc-body" class="mono" style="padding:10px 12px;overflow-y:auto;font-size:11px;color:#e7e2d8;display:flex;flex-direction:column;gap:10px;">
+        <!-- KPI Strip -->
+        <div id="soc-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;"></div>
+        <!-- 30m Addition / Unwinding & Buildup Summary Banner -->
+        <div id="soc-flow-banner" style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;font-size:10.5px;line-height:1.5;color:#d6d0c4;"></div>
+        <!-- Option Chain Table -->
+        <div id="soc-table-wrap" style="overflow-x:auto;border:1px solid #2b313b;border-radius:8px;">
+          <table class="mono" style="width:100%;border-collapse:collapse;font-size:10.5px;min-width:740px;text-align:right;">
+            <thead>
+              <tr style="background:#13171d;color:#c9a15a;border-bottom:1px solid #2b313b;">
+                <th style="padding:6px 6px;text-align:left;color:#f28a8a;">Call Flow</th>
+                <th style="padding:6px 6px;color:#f28a8a;">CE 30m &#916;OI</th>
+                <th style="padding:6px 6px;color:#f28a8a;">CE Chg OI</th>
+                <th style="padding:6px 6px;color:#f28a8a;">CE OI</th>
+                <th style="padding:6px 6px;color:#f28a8a;">CE LTP</th>
+                <th style="padding:6px 8px;text-align:center;background:#1e232b;color:#f2c464;">STRIKE</th>
+                <th style="padding:6px 6px;color:#6fd1b4;">PE LTP</th>
+                <th style="padding:6px 6px;color:#6fd1b4;">PE OI</th>
+                <th style="padding:6px 6px;color:#6fd1b4;">PE Chg OI</th>
+                <th style="padding:6px 6px;color:#6fd1b4;">PE 30m &#916;OI</th>
+                <th style="padding:6px 6px;text-align:right;color:#6fd1b4;">Put Flow</th>
+              </tr>
+            </thead>
+            <tbody id="soc-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initSparrowV43Modules() {
+      const NOTIFY_PREF_KEY = "sparrow-mobile-alerts-v1";
+      const SNAP_STORE_KEY = "sparrow-stock-oi-snaps-v1";
+      const alertCooldowns = new Map();
+      let activeSocSymbol = "";
+      let activeSocKey = "";
+      let activeSocTimer = null;
+
+      // ================================================================
+      // 1. MOBILE PUSH / BROWSER NOTIFICATION MANAGER (Android Chrome PWA)
+      // ================================================================
+      function isMobileNotifyEnabled() {
+        try {
+          return localStorage.getItem(NOTIFY_PREF_KEY) === "1"
+            && typeof Notification !== "undefined"
+            && Notification.permission === "granted";
+        } catch (_e) { return false; }
+      }
+
+      function syncNotifyButtons() {
+        const btn = document.getElementById("radar-notify-btn");
+        const testBtn = document.getElementById("radar-notify-test-btn");
+        if (!btn) return;
+        const on = isMobileNotifyEnabled();
+        if (on) {
+          btn.innerHTML = "&#128276; Alerts ON";
+          btn.style.color = "#6fd1b4";
+          btn.style.background = "#142822";
+          btn.style.borderColor = "#3fa88a";
+          if (testBtn) testBtn.style.display = "inline-block";
+        } else {
+          btn.innerHTML = "&#128277; Mobile Alerts";
+          btn.style.color = "#f2c464";
+          btn.style.background = "#242016";
+          btn.style.borderColor = "#c9a15a88";
+          if (testBtn) testBtn.style.display = "none";
+        }
+      }
+
+      async function sendMobileNotification(title, body, tag, forceBypassCooldown) {
+        if (!isMobileNotifyEnabled()) return false;
+        const dedupeKey = String(tag || title || "sparrow");
+        const now = Date.now();
+        if (!forceBypassCooldown && alertCooldowns.has(dedupeKey) && (now - alertCooldowns.get(dedupeKey) < 15 * 60 * 1000)) {
+          return false;
+        }
+        alertCooldowns.set(dedupeKey, now);
+        const opts = {
+          body: String(body || ""),
+          icon: "./icon-192.png",
+          badge: "./icon-192.png",
+          vibrate: [180, 70, 180],
+          tag: dedupeKey,
+          renotify: true,
+          requireInteraction: false,
+        };
+        try {
+          if ("serviceWorker" in navigator) {
+            const reg = await navigator.serviceWorker.ready;
+            if (reg && typeof reg.showNotification === "function") {
+              await reg.showNotification(title, opts);
+              return true;
+            }
+          }
+        } catch (_e) {}
+        try {
+          new Notification(title, opts);
+          return true;
+        } catch (_e) {
+          return false;
+        }
+      }
+      window.sparrowSendMobileNotification = sendMobileNotification;
+
+      async function toggleMobileNotifications() {
+        if (typeof Notification === "undefined") {
+          alert("Browser notifications are not supported on this browser. On Android, open Sparrow in Chrome and Add to Home Screen.");
+          return;
+        }
+        if (isMobileNotifyEnabled()) {
+          try { localStorage.setItem(NOTIFY_PREF_KEY, "0"); } catch (_e) {}
+          syncNotifyButtons();
+          if (typeof window.pushInPageAlert === "function") {
+            window.pushInPageAlert("Mobile Alerts", "Mobile push alerts paused.", "info", false);
+          }
+          return;
+        }
+        let perm = Notification.permission;
+        if (perm === "default") {
+          try { perm = await Notification.requestPermission(); } catch (_e) {}
+        }
+        if (perm === "granted") {
+          try { localStorage.setItem(NOTIFY_PREF_KEY, "1"); } catch (_e) {}
+          syncNotifyButtons();
+          await sendMobileNotification(
+            "Sparrow Mobile Alerts Active",
+            "You will now get phone alerts for F&O 30m/1H trend alignment, Radar Trigger/Target/SL hits, and 30m Option Chain unwinding.",
+            "sparrow-alerts-enabled",
+            true
+          );
+        } else {
+          alert("Notifications are blocked in browser settings. On Android Chrome: tap the Lock/Tune icon in the address bar -> Permissions -> Notifications -> Allow.");
+        }
+      }
+
+      const notifyBtn = document.getElementById("radar-notify-btn");
+      if (notifyBtn) notifyBtn.addEventListener("click", toggleMobileNotifications);
+      const notifyTestBtn = document.getElementById("radar-notify-test-btn");
+      if (notifyTestBtn) {
+        notifyTestBtn.addEventListener("click", () => {
+          sendMobileNotification(
+            "Sparrow Test Alert",
+            "Mobile notifications are connected and working on your device.",
+            "sparrow-test-" + Date.now(),
+            true
+          );
+        });
+      }
+      syncNotifyButtons();
+
+      // ================================================================
+      // 2. 30-MIN & 1-HR TREND ENGINE FOR F&O RADAR STOCKS
+      // ================================================================
+      function calcEmaArr(vals, period) {
+        const out = new Array(vals.length).fill(null);
+        if (!vals.length) return out;
+        const k = 2 / (period + 1);
+        let ema = vals[0];
+        out[0] = ema;
+        for (let i = 1; i < vals.length; i++) {
+          ema = vals[i] * k + ema * (1 - k);
+          out[i] = ema;
+        }
+        return out;
+      }
+
+      function calcSuperTrendDir(candles, period = 10, mult = 3.0) {
+        if (!candles || candles.length < period + 2) return null;
+        const tr = [];
+        for (let i = 0; i < candles.length; i++) {
+          const h = candles[i].h, l = candles[i].l, pc = i > 0 ? candles[i - 1].c : candles[i].c;
+          tr.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+        }
+        const atr = new Array(candles.length).fill(0);
+        let sum = 0;
+        for (let i = 0; i < candles.length; i++) {
+          sum += tr[i];
+          if (i === period - 1) atr[i] = sum / period;
+          else if (i >= period) atr[i] = (atr[i - 1] * (period - 1) + tr[i]) / period;
+        }
+        let upperBand = 0, lowerBand = 0, dir = 1;
+        for (let i = period; i < candles.length; i++) {
+          const hl2 = (candles[i].h + candles[i].l) / 2;
+          const basicUpper = hl2 + mult * atr[i];
+          const basicLower = hl2 - mult * atr[i];
+          if (i === period) {
+            upperBand = basicUpper;
+            lowerBand = basicLower;
+            dir = candles[i].c >= hl2 ? 1 : -1;
+          } else {
+            const prevC = candles[i - 1].c;
+            upperBand = (basicUpper < upperBand || prevC > upperBand) ? basicUpper : upperBand;
+            lowerBand = (basicLower > lowerBand || prevC < lowerBand) ? basicLower : lowerBand;
+            if (dir === -1 && candles[i].c > upperBand) dir = 1;
+            else if (dir === 1 && candles[i].c < lowerBand) dir = -1;
+          }
+        }
+        return dir; // 1 = BULL, -1 = BEAR
+      }
+
+      function evalCandleTrend(candles) {
+        if (!candles || candles.length < 12) return { dir: "FLAT", ema9: null, ema21: null, st: null };
+        const closes = candles.map((c) => c.c);
+        const ema9 = calcEmaArr(closes, 9);
+        const ema21 = calcEmaArr(closes, 21);
+        const stDir = calcSuperTrendDir(candles, 10, 3.0);
+        const last = closes.length - 1;
+        const c = closes[last], e9 = ema9[last], e21 = ema21[last];
+        let dir = "FLAT";
+        if ((stDir === 1 && c >= e21) || (c > e9 && e9 > e21)) dir = "BULL";
+        else if ((stDir === -1 && c <= e21) || (c < e9 && e9 < e21)) dir = "BEAR";
+        return { dir, ema9: Number(e9.toFixed(2)), ema21: Number(e21.toFixed(2)), st: stDir };
+      }
+
+      function resample30mTo1H(candles30) {
+        // Group consecutive 30m candles within the same trading day into 1H bars
+        const out = [];
+        let cur = null;
+        let countInBar = 0;
+        let curDay = "";
+        for (const bar of candles30) {
+          const dayStr = String(bar.t).slice(0, 10);
+          if (!cur || dayStr !== curDay || countInBar >= 2) {
+            if (cur) out.push(cur);
+            cur = { t: bar.t, o: bar.o, h: bar.h, l: bar.l, c: bar.c, v: bar.v || 0 };
+            curDay = dayStr;
+            countInBar = 1;
+          } else {
+            cur.h = Math.max(cur.h, bar.h);
+            cur.l = Math.min(cur.l, bar.l);
+            cur.c = bar.c;
+            cur.v += (bar.v || 0);
+            countInBar++;
+          }
+        }
+        if (cur) out.push(cur);
+        return out;
+      }
+
+      async function fetchStock30m1HTrend(instrumentKey, token) {
+        const headers = { "Accept": "application/json", "Authorization": `Bearer ${token}` };
+        const toDt = new Date();
+        const fromDt = new Date(Date.now() - 12 * 86400000);
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const histUrl = `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(instrumentKey)}/30minute/${fmt(toDt)}/${fmt(fromDt)}`;
+        const intraUrl = `https://api.upstox.com/v2/historical-candle/intraday/${encodeURIComponent(instrumentKey)}/30minute`;
+        const [hRes, iRes] = await Promise.allSettled([fetch(histUrl, { headers }), fetch(intraUrl, { headers })]);
+        const byTs = new Map();
+        const ingest = async (res) => {
+          if (res.status !== "fulfilled" || !res.value || !res.value.ok) return;
+          const j = await res.value.json().catch(() => null);
+          const arr = j && j.data && Array.isArray(j.data.candles) ? j.data.candles : [];
+          for (const row of arr) {
+            if (!Array.isArray(row) || row.length < 5) continue;
+            byTs.set(String(row[0]), {
+              t: String(row[0]),
+              o: Number(row[1]),
+              h: Number(row[2]),
+              l: Number(row[3]),
+              c: Number(row[4]),
+              v: Number(row[5] || 0),
+            });
+          }
+        };
+        await ingest(hRes);
+        await ingest(iRes);
+        const c30 = Array.from(byTs.values()).sort((a, b) => a.t.localeCompare(b.t));
+        if (c30.length < 12) return null;
+        const c1h = resample30mTo1H(c30);
+        const t30 = evalCandleTrend(c30);
+        const t1h = evalCandleTrend(c1h);
+        return { trend_30m: t30.dir, trend_1h: t1h.dir, t30, t1h };
+      }
+
+      async function resolveStockInstrumentKey(sym, token) {
+        const upSym = String(sym || "").trim().toUpperCase();
+        if (!upSym) return "";
+        try {
+          if (typeof latestRadarData === "object" && latestRadarData) {
+            const hit = [...(latestRadarData.fno_bullish || []), ...(latestRadarData.swing_bullish || [])]
+              .find((x) => String(x.symbol || "").toUpperCase() === upSym && x.instrument_key);
+            if (hit && hit.instrument_key) return String(hit.instrument_key);
+          }
+        } catch (_e) {}
+        try {
+          const cache = typeof loadRadarKeyCache === "function" ? loadRadarKeyCache() : {};
+          if (cache[upSym]) return cache[upSym];
+        } catch (_e) {}
+        if (!token) return "";
+        try {
+          const u = `https://api.upstox.com/v2/instruments/search?query=${encodeURIComponent(upSym)}&exchanges=NSE&segments=EQ&records=5`;
+          const r = await fetch(u, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+          if (!r.ok) return "";
+          const j = await r.json();
+          const arr = Array.isArray(j.data) ? j.data : [];
+          const hit = arr.find((x) => String(x.trading_symbol || "").toUpperCase() === upSym)
+            || arr.find((x) => x.instrument_key && String(x.instrument_key).startsWith("NSE_EQ|"));
+          if (hit && hit.instrument_key) {
+            try {
+              const cache = typeof loadRadarKeyCache === "function" ? loadRadarKeyCache() : {};
+              cache[upSym] = hit.instrument_key;
+              if (typeof saveRadarKeyCache === "function") saveRadarKeyCache(cache);
+            } catch (_e) {}
+            return hit.instrument_key;
+          }
+        } catch (_e) {}
+        return "";
+      }
+
+      async function refreshFnoMtfTrendsFromUpstox(isManual) {
+        const pill = document.getElementById("radar-fno-mtf-pill");
+        const btn = document.getElementById("radar-mtf-btn");
+        const token = (typeof getActiveBrokerToken === "function") ? getActiveBrokerToken() : "";
+        if (!token) {
+          if (pill) pill.textContent = "30m/1H Trend: Connect Upstox Token";
+          return;
+        }
+        const fnoList = (typeof latestRadarData === "object" && latestRadarData && Array.isArray(latestRadarData.fno_bullish))
+          ? latestRadarData.fno_bullish
+          : [];
+        if (!fnoList.length) return;
+        if (isManual && btn) { btn.disabled = true; btn.textContent = "Checking 30m/1H..."; }
+        if (pill) pill.textContent = `Scanning 30m & 1H for ${fnoList.length} F&O stocks...`;
+        const alignedHits = [];
+        try {
+          for (let i = 0; i < fnoList.length; i += 3) {
+            const chunk = fnoList.slice(i, i + 3);
+            await Promise.allSettled(chunk.map(async (r) => {
+              const prevAligned = (r.trend_30m === "BULL" && r.trend_1h === "BULL");
+              const key = await resolveStockInstrumentKey(r.symbol, token);
+              if (!key) return;
+              const res = await fetchStock30m1HTrend(key, token);
+              if (!res) return;
+              r.trend_30m = res.trend_30m;
+              r.trend_1h = res.trend_1h;
+              const nowAligned = (res.trend_30m === "BULL" && res.trend_1h === "BULL");
+              if (nowAligned && !prevAligned) {
+                alignedHits.push(`${r.symbol} (₹${r.live_ltp || r.close})`);
+              }
+            }));
+          }
+          if (typeof renderRadarFromData === "function") renderRadarFromData(latestRadarData);
+          if (alignedHits.length) {
+            sendMobileNotification(
+              `F&O 30m + 1H BULL Aligned (${alignedHits.length})`,
+              alignedHits.slice(0, 5).join(", "),
+              "fno-mtf-bull-" + alignedHits.slice(0, 3).join("-")
+            );
+          }
+        } finally {
+          if (isManual && btn) { btn.disabled = false; btn.textContent = "30m/1H Trend"; }
+        }
+      }
+      window.refreshFnoMtfTrendsFromUpstox = refreshFnoMtfTrendsFromUpstox;
+
+      const mtfBtn = document.getElementById("radar-mtf-btn");
+      if (mtfBtn) mtfBtn.addEventListener("click", () => refreshFnoMtfTrendsFromUpstox(true));
+
+      // ================================================================
+      // 3. CLICK-ON-STOCK-NAME OPTION CHAIN & 30-MIN OI INTELLIGENCE MODAL
+      // ================================================================
+      function fmtOiLakhs(v) {
+        const n = Number(v || 0);
+        if (!isFinite(n)) return "—";
+        const sign = n > 0 ? "+" : (n < 0 ? "-" : "");
+        const abs = Math.abs(n);
+        if (abs >= 1e7) return `${sign}${(abs / 1e7).toFixed(2)}Cr`;
+        if (abs >= 1e5) return `${sign}${(abs / 1e5).toFixed(2)}L`;
+        if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(1)}K`;
+        return `${sign}${Math.round(abs)}`;
+      }
+      function fmtOiAbs(v) {
+        const n = Math.abs(Number(v || 0));
+        if (!isFinite(n)) return "—";
+        if (n >= 1e7) return `${(n / 1e7).toFixed(2)}Cr`;
+        if (n >= 1e5) return `${(n / 1e5).toFixed(2)}L`;
+        if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+        return `${Math.round(n)}`;
+      }
+
+      function loadOiSnaps() {
+        try { return JSON.parse(localStorage.getItem(SNAP_STORE_KEY) || "{}") || {}; } catch (_e) { return {}; }
+      }
+      function saveOiSnaps(obj) {
+        try { localStorage.setItem(SNAP_STORE_KEY, JSON.stringify(obj)); } catch (_e) {}
+      }
+      function recordAndDiff30mSnap(snapKey, totCeOi, totPeOi, strikeMap) {
+        const store = loadOiSnaps();
+        const now = Date.now();
+        const list = Array.isArray(store[snapKey]) ? store[snapKey].filter((s) => now - s.ts <= 120 * 60 * 1000) : [];
+        // Find snapshot closest to 30m ago (or oldest available >= 60s ago)
+        let ref = null;
+        let bestDist = Infinity;
+        const targetTs = now - 30 * 60 * 1000;
+        for (const s of list) {
+          if (now - s.ts < 45 * 1000) continue;
+          const dist = Math.abs(s.ts - targetTs);
+          if (dist < bestDist) { bestDist = dist; ref = s; }
+        }
+        // Append new snapshot if >= 60s since last saved
+        if (!list.length || (now - list[list.length - 1].ts >= 60 * 1000)) {
+          list.push({ ts: now, ce: totCeOi, pe: totPeOi, strikes: strikeMap });
+          if (list.length > 45) list.splice(0, list.length - 45);
+          store[snapKey] = list;
+          saveOiSnaps(store);
+        }
+        if (!ref) return { hasRef: false, mins: 0, ceDelta30m: null, peDelta30m: null, strikes: {} };
+        const mins = Math.max(1, Math.round((now - ref.ts) / 60000));
+        const sDiff = {};
+        for (const [k, cur] of Object.entries(strikeMap)) {
+          const prev = ref.strikes && ref.strikes[k];
+          if (prev) {
+            sDiff[k] = { ce30: cur.ce - prev.ce, pe30: cur.pe - prev.pe };
+          }
+        }
+        return {
+          hasRef: true,
+          mins,
+          ceDelta30m: totCeOi - ref.ce,
+          peDelta30m: totPeOi - ref.pe,
+          strikes: sDiff,
+        };
+      }
+
+      function classifyBuildup(spotChgPct, ceChgOi, peChgOi) {
+        const netChgOi = ceChgOi + peChgOi;
+        if (spotChgPct >= 0.15) {
+          if (ceChgOi < 0 && peChgOi >= 0) {
+            return { label: "SHORT COVERING + PUT WRITING", short: "SHORT COVERING", color: "#6fd1b4", bg: "#123828", desc: "Spot rising with Call Unwinding & fresh Put support — strong bullish squeeze." };
+          }
+          if (ceChgOi < 0 && netChgOi < 0) {
+            return { label: "SHORT COVERING", short: "SHORT COVERING", color: "#6fd1b4", bg: "#143025", desc: "Price up while Call writers exit (OI dropping) — bullish momentum." };
+          }
+          return { label: "LONG BUILDUP", short: "LONG BUILDUP", color: "#6fd1b4", bg: "#123828", desc: "Price rising with fresh OI addition — institutional bullish conviction." };
+        }
+        if (spotChgPct <= -0.15) {
+          if (peChgOi < 0 && ceChgOi >= 0) {
+            return { label: "LONG UNWINDING + CALL WRITING", short: "LONG UNWINDING", color: "#f28a8a", bg: "#3a1616", desc: "Spot falling with Put Unwinding & aggressive Call Writing — bearish pressure." };
+          }
+          if (peChgOi < 0 && netChgOi < 0) {
+            return { label: "LONG UNWINDING", short: "LONG UNWINDING", color: "#f28a8a", bg: "#331818", desc: "Price falling while Put OI unwinds — buyers exiting." };
+          }
+          return { label: "SHORT BUILDUP", short: "SHORT BUILDUP", color: "#f28a8a", bg: "#3a1616", desc: "Price falling with fresh Call OI buildup — bearish trend." };
+        }
+        return { label: "RANGE / SIDEWAYS OI", short: "SIDEWAYS", color: "#f2c464", bg: "#252218", desc: "Spot flat; both sides writing straddles/strangles." };
+      }
+
+      function classifyStrikeFlow(side, chgOi, ltpChg) {
+        if (chgOi === 0) return { txt: "—", col: "#7e8794" };
+        if (side === "CE") {
+          if (chgOi < 0 && ltpChg >= 0) return { txt: "Call Unwind (SC)", col: "#6fd1b4" };
+          if (chgOi < 0 && ltpChg < 0) return { txt: "Call Unwind", col: "#8fc9b8" };
+          if (chgOi > 0 && ltpChg <= 0) return { txt: "Call Writing", col: "#f28a8a" };
+          return { txt: "Call Buying (LB)", col: "#5fa8e8" };
+        } else {
+          if (chgOi < 0 && ltpChg >= 0) return { txt: "Put Unwind (LU)", col: "#f28a8a" };
+          if (chgOi < 0 && ltpChg < 0) return { txt: "Put Unwind", col: "#e0a3a3" };
+          if (chgOi > 0 && ltpChg <= 0) return { txt: "Put Writing", col: "#6fd1b4" };
+          return { txt: "Put Buying (SB)", col: "#f2c464" };
+        }
+      }
+
+      async function fetchStockExpiries(instrumentKey, token) {
+        const url = `https://api.upstox.com/v2/option/contract?instrument_key=${encodeURIComponent(instrumentKey)}`;
+        const r = await fetch(url, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+        if (!r.ok) return [];
+        const j = await r.json().catch(() => null);
+        const arr = j && Array.isArray(j.data) ? j.data : [];
+        const exps = [...new Set(arr.map((x) => x.expiry).filter(Boolean))].sort();
+        return exps;
+      }
+
+      async function renderStockOptionChain(symbol, chosenExpiry) {
+        const titleEl = document.getElementById("soc-title");
+        const subEl = document.getElementById("soc-sub");
+        const trendEl = document.getElementById("soc-trend-badges");
+        const badgeEl = document.getElementById("soc-buildup-badge");
+        const kpisEl = document.getElementById("soc-kpis");
+        const bannerEl = document.getElementById("soc-flow-banner");
+        const tbodyEl = document.getElementById("soc-tbody");
+        const expSel = document.getElementById("soc-expiry");
+        const upSym = String(symbol || "").toUpperCase();
+        if (titleEl) titleEl.textContent = `${upSym} — Option Chain & 30m OI`;
+
+        const radarRec = (typeof latestRadarData === "object" && latestRadarData && Array.isArray(latestRadarData.fno_bullish))
+          ? latestRadarData.fno_bullish.find((x) => String(x.symbol || "").toUpperCase() === upSym)
+          : null;
+
+        const renderTrendChips = (t30, t1h) => {
+          if (!trendEl) return;
+          const mk = (lbl, d) => {
+            if (!d) return "";
+            const c = d === "BULL" ? "#6fd1b4" : (d === "BEAR" ? "#f28a8a" : "#f2c464");
+            const bg = d === "BULL" ? "#143025" : (d === "BEAR" ? "#331818" : "#252218");
+            return `<span class="mono" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;background:${bg};color:${c};border:1px solid ${c}88;">${lbl} ${d}</span>`;
+          };
+          trendEl.innerHTML = mk("30m", t30) + mk("1H", t1h);
+        };
+        renderTrendChips(radarRec && radarRec.trend_30m, radarRec && radarRec.trend_1h);
+
+        const token = (typeof getActiveBrokerToken === "function") ? getActiveBrokerToken() : "";
+        if (!token) {
+          if (badgeEl) { badgeEl.textContent = "UPSTOX TOKEN REQUIRED"; badgeEl.style.color = "#f2c464"; }
+          if (kpisEl) kpisEl.innerHTML = `
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;">
+              <div style="font-size:9.5px;color:#8a8377;">EOD Close / Trigger</div>
+              <div style="font-size:13px;font-weight:700;color:#6fd1b4;">₹${radarRec ? radarRec.close : "—"} / &gt;${radarRec ? radarRec.trigger : "—"}</div>
+            </div>
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;">
+              <div style="font-size:9.5px;color:#8a8377;">4-Pillar Score</div>
+              <div style="font-size:13px;font-weight:700;color:#f2c464;">${radarRec ? radarRec.score + "/100" : "—"}</div>
+            </div>`;
+          if (bannerEl) {
+            bannerEl.innerHTML = `<b style="color:#f2c464;">Connect Upstox Token to view live ${upSym} Option Chain, 30m Call/Put OI Addition, Unwinding &amp; Buildup.</b><br/>`
+              + (radarRec ? `EOD Snapshot: ${esc(radarRec.technical || "")}` : "Enter your Upstox access token in the top Broker API bar, then tap this stock again.");
+          }
+          if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="11" style="padding:18px;text-align:center;color:#8a8377;">Live Option Chain requires an active Upstox token.</td></tr>`;
+          return;
+        }
+
+        if (badgeEl) { badgeEl.textContent = "FETCHING CHAIN..."; badgeEl.style.color = "#5fa8e8"; }
+        if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="11" style="padding:18px;text-align:center;color:#8a8377;">Loading live Upstox Option Chain for ${upSym}...</td></tr>`;
+
+        const key = await resolveStockInstrumentKey(upSym, token);
+        activeSocKey = key;
+        if (!key) {
+          if (badgeEl) { badgeEl.textContent = "KEY NOT FOUND"; badgeEl.style.color = "#f28a8a"; }
+          if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="11" style="padding:18px;text-align:center;color:#f28a8a;">Could not resolve Upstox instrument key for ${upSym}.</td></tr>`;
+          return;
+        }
+
+        // Compute 30m/1H trend on the fly if not already present
+        if (!radarRec || !radarRec.trend_30m) {
+          fetchStock30m1HTrend(key, token).then((res) => {
+            if (res) {
+              if (radarRec) { radarRec.trend_30m = res.trend_30m; radarRec.trend_1h = res.trend_1h; }
+              renderTrendChips(res.trend_30m, res.trend_1h);
+            }
+          }).catch(() => {});
+        }
+
+        let expiry = chosenExpiry || (expSel && expSel.value) || "";
+        if (!chosenExpiry) {
+          const exps = await fetchStockExpiries(key, token);
+          if (expSel && exps.length) {
+            expSel.innerHTML = exps.slice(0, 6).map((e) => `<option value="${esc(e)}">${esc(e)}</option>`).join("");
+            expiry = exps[0];
+            expSel.value = expiry;
+          }
+        }
+        if (!expiry) {
+          if (badgeEl) { badgeEl.textContent = "NO F&O EXPIRY"; badgeEl.style.color = "#f28a8a"; }
+          if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="11" style="padding:18px;text-align:center;color:#f28a8a;">No active option expiry contracts found for ${upSym}.</td></tr>`;
+          return;
+        }
+
+        const ocUrl = `https://api.upstox.com/v2/option/chain?instrument_key=${encodeURIComponent(key)}&expiry_date=${encodeURIComponent(expiry)}`;
+        const ocResp = await fetch(ocUrl, { headers: { "Accept": "application/json", "Authorization": `Bearer ${token}` } });
+        if (!ocResp.ok) {
+          if (badgeEl) { badgeEl.textContent = `HTTP ${ocResp.status}`; badgeEl.style.color = "#f28a8a"; }
+          if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="11" style="padding:18px;text-align:center;color:#f28a8a;">Upstox Option Chain error (HTTP ${ocResp.status}).</td></tr>`;
+          return;
+        }
+        const ocJson = await ocResp.json();
+        const rows = (ocJson && Array.isArray(ocJson.data)) ? ocJson.data : [];
+        if (!rows.length) {
+          if (badgeEl) { badgeEl.textContent = "EMPTY CHAIN"; badgeEl.style.color = "#f2c464"; }
+          if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="11" style="padding:18px;text-align:center;color:#8a8377;">No option chain rows returned for ${upSym} (${expiry}).</td></tr>`;
+          return;
+        }
+
+        const spot = Number(rows[0].underlying_spot_price || (radarRec && (radarRec.live_ltp || radarRec.close)) || 0);
+        const prevClose = Number((radarRec && radarRec.close) || spot);
+        const spotChgPct = (radarRec && radarRec.live_chg_pct != null)
+          ? Number(radarRec.live_chg_pct)
+          : (prevClose > 0 ? Number((((spot - prevClose) / prevClose) * 100).toFixed(2)) : 0);
+
+        let totCeOi = 0, totPeOi = 0, totCeChg = 0, totPeChg = 0;
+        let maxCeOi = -1, callWall = null, maxPeOi = -1, putWall = null;
+        let maxCeUnwind = 0, callUnwindStrike = null, maxPeUnwind = 0, putUnwindStrike = null;
+        let maxCeAdd = 0, callAddStrike = null, maxPeAdd = 0, putAddStrike = null;
+        const strikeMap = {};
+
+        const parsed = rows.map((r) => {
+          const strike = Number(r.strike_price);
+          const cm = (r.call_options && r.call_options.market_data) || {};
+          const pm = (r.put_options && r.put_options.market_data) || {};
+          const ceOi = Number(cm.oi || 0), cePrevOi = Number(cm.prev_oi || ceOi);
+          const peOi = Number(pm.oi || 0), pePrevOi = Number(pm.prev_oi || peOi);
+          const ceChg = ceOi - cePrevOi;
+          const peChg = peOi - pePrevOi;
+          const ceLtp = Number(cm.ltp || 0), ceClose = Number(cm.close_price || ceLtp);
+          const peLtp = Number(pm.ltp || 0), peClose = Number(pm.close_price || peLtp);
+          totCeOi += ceOi; totPeOi += peOi;
+          totCeChg += ceChg; totPeChg += peChg;
+          if (ceOi > maxCeOi) { maxCeOi = ceOi; callWall = strike; }
+          if (peOi > maxPeOi) { maxPeOi = peOi; putWall = strike; }
+          if (ceChg < maxCeUnwind) { maxCeUnwind = ceChg; callUnwindStrike = strike; }
+          if (peChg < maxPeUnwind) { maxPeUnwind = peChg; putUnwindStrike = strike; }
+          if (ceChg > maxCeAdd) { maxCeAdd = ceChg; callAddStrike = strike; }
+          if (peChg > maxPeAdd) { maxPeAdd = peChg; putAddStrike = strike; }
+          strikeMap[String(strike)] = { ce: ceOi, pe: peOi };
+          return { strike, ceOi, ceChg, ceLtp, ceLtpChg: ceLtp - ceClose, peOi, peChg, peLtp, peLtpChg: peLtp - peClose };
+        }).sort((a, b) => a.strike - b.strike);
+
+        // Max Pain calculation
+        let maxPain = null, minLoss = Infinity;
+        for (const cand of parsed) {
+          let loss = 0;
+          for (const p of parsed) {
+            if (cand.strike > p.strike) loss += (cand.strike - p.strike) * p.ceOi;
+            if (cand.strike < p.strike) loss += (p.strike - cand.strike) * p.peOi;
+          }
+          if (loss < minLoss) { minLoss = loss; maxPain = cand.strike; }
+        }
+
+        const pcrOi = totCeOi > 0 ? (totPeOi / totCeOi).toFixed(2) : "—";
+        const pcrChg = (totCeChg > 0 && totPeChg > 0) ? (totPeChg / totCeChg).toFixed(2) : "—";
+        const snapDiff = recordAndDiff30mSnap(`${upSym}|${expiry}`, totCeOi, totPeOi, strikeMap);
+        const buildup = classifyBuildup(spotChgPct, totCeChg, totPeChg);
+
+        if (badgeEl) {
+          badgeEl.textContent = buildup.label;
+          badgeEl.style.color = buildup.color;
+          badgeEl.style.background = buildup.bg;
+          badgeEl.style.borderColor = buildup.color;
+        }
+        const nowStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+        if (subEl) subEl.textContent = `Expiry ${expiry} · Updated ${nowStr} IST · ${snapDiff.hasRef ? `30m Window: Δ ${snapDiff.mins}m` : "30m Baseline Recorded (auto-updates every 60s)"}`;
+
+        const ce30Txt = snapDiff.hasRef
+          ? `<b style="color:${snapDiff.ceDelta30m < 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(snapDiff.ceDelta30m)}</b> <span style="font-size:9px;color:#9aa3b2;">(${snapDiff.ceDelta30m < 0 ? "Call Unwind" : "Call Added"})</span>`
+          : `<span style="color:#8a8377;">Baseline set</span>`;
+        const pe30Txt = snapDiff.hasRef
+          ? `<b style="color:${snapDiff.peDelta30m > 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(snapDiff.peDelta30m)}</b> <span style="font-size:9px;color:#9aa3b2;">(${snapDiff.peDelta30m < 0 ? "Put Unwind" : "Put Added"})</span>`
+          : `<span style="color:#8a8377;">Baseline set</span>`;
+
+        if (kpisEl) {
+          kpisEl.innerHTML = `
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;">
+              <div style="font-size:9.5px;color:#8a8377;">Spot LTP &amp; Day Chg</div>
+              <div style="font-size:13.5px;font-weight:800;color:${spotChgPct >= 0 ? "#6fd1b4" : "#f28a8a"};">₹${spot.toFixed(2)} <span style="font-size:10.5px;">(${spotChgPct >= 0 ? "+" : ""}${spotChgPct}%)</span></div>
+            </div>
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;">
+              <div style="font-size:9.5px;color:#8a8377;">Total Call OI / Day Chg</div>
+              <div style="font-size:12px;font-weight:700;color:#e7e2d8;">${fmtOiAbs(totCeOi)} · <span style="color:${totCeChg < 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(totCeChg)}</span></div>
+              <div style="font-size:9px;color:${totCeChg < 0 ? "#6fd1b4" : "#f28a8a"};">${totCeChg < 0 ? "Call Unwinding" : "Call Writing"}</div>
+            </div>
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;">
+              <div style="font-size:9.5px;color:#8a8377;">Total Put OI / Day Chg</div>
+              <div style="font-size:12px;font-weight:700;color:#e7e2d8;">${fmtOiAbs(totPeOi)} · <span style="color:${totPeChg >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(totPeChg)}</span></div>
+              <div style="font-size:9px;color:${totPeChg >= 0 ? "#6fd1b4" : "#f28a8a"};">${totPeChg < 0 ? "Put Unwinding" : "Put Writing"}</div>
+            </div>
+            <div style="background:#14181f;border:1px solid #5fa8e866;border-radius:8px;padding:7px 9px;">
+              <div style="font-size:9.5px;color:#5fa8e8;">Last ${snapDiff.hasRef ? snapDiff.mins + "m" : "30m"} Call &amp; Put &#916;OI</div>
+              <div style="font-size:10.5px;margin-top:2px;">CE: ${ce30Txt}</div>
+              <div style="font-size:10.5px;">PE: ${pe30Txt}</div>
+            </div>
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;">
+              <div style="font-size:9.5px;color:#8a8377;">PCR / Max Pain</div>
+              <div style="font-size:12px;font-weight:700;color:#f2c464;">PCR ${pcrOi} <span style="font-size:9.5px;color:#9aa3b2;">(Chg ${pcrChg})</span></div>
+              <div style="font-size:9.5px;color:#c8c2b6;">Max Pain: <b>${maxPain ?? "—"}</b></div>
+            </div>
+            <div style="background:#14181f;border:1px solid #2b313b;border-radius:8px;padding:7px 9px;">
+              <div style="font-size:9.5px;color:#8a8377;">OI Walls (Res / Sup)</div>
+              <div style="font-size:11.5px;font-weight:700;"><span style="color:#f28a8a;">C-Wall ${callWall ?? "—"}</span></div>
+              <div style="font-size:11.5px;font-weight:700;"><span style="color:#6fd1b4;">P-Wall ${putWall ?? "—"}</span></div>
+            </div>`;
+        }
+
+        if (bannerEl) {
+          const cuTxt = callUnwindStrike != null ? `<b style="color:#6fd1b4;">${callUnwindStrike} CE (${fmtOiLakhs(maxCeUnwind)})</b>` : "None";
+          const puTxt = putUnwindStrike != null ? `<b style="color:#f28a8a;">${putUnwindStrike} PE (${fmtOiLakhs(maxPeUnwind)})</b>` : "None";
+          const caTxt = callAddStrike != null ? `<b style="color:#f28a8a;">${callAddStrike} CE (${fmtOiLakhs(maxCeAdd)})</b>` : "None";
+          const paTxt = putAddStrike != null ? `<b style="color:#6fd1b4;">${putAddStrike} PE (${fmtOiLakhs(maxPeAdd)})</b>` : "None";
+          bannerEl.innerHTML = `
+            <div><b style="color:${buildup.color};">${buildup.label}:</b> ${buildup.desc}</div>
+            <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:10px;font-size:10px;">
+              <span>Max Call Unwinding: ${cuTxt}</span>
+              <span>Max Put Unwinding: ${puTxt}</span>
+              <span>Top Call Addition: ${caTxt}</span>
+              <span>Top Put Addition: ${paTxt}</span>
+            </div>`;
+        }
+
+        // Notify on strong 30m Short Covering / Call Unwinding burst if alerts enabled
+        if (snapDiff.hasRef && snapDiff.ceDelta30m < -50000 && snapDiff.peDelta30m > 50000) {
+          sendMobileNotification(
+            `${upSym} 30m Short Covering Surge`,
+            `CE Unwound ${fmtOiLakhs(snapDiff.ceDelta30m)} | PE Added ${fmtOiLakhs(snapDiff.peDelta30m)} · Spot ₹${spot.toFixed(1)}`,
+            `soc-sc-${upSym}`
+          );
+        }
+
+        // Center table around ATM (±8 strikes)
+        let atmIdx = 0, bestDiff = Infinity;
+        parsed.forEach((p, idx) => {
+          const d = Math.abs(p.strike - spot);
+          if (d < bestDiff) { bestDiff = d; atmIdx = idx; }
+        });
+        const slice = parsed.slice(Math.max(0, atmIdx - 8), Math.min(parsed.length, atmIdx + 9));
+        if (tbodyEl) {
+          tbodyEl.innerHTML = slice.map((p) => {
+            const isAtm = p.strike === parsed[atmIdx].strike;
+            const d30 = snapDiff.strikes[String(p.strike)] || null;
+            const ceFlow = classifyStrikeFlow("CE", p.ceChg, p.ceLtpChg);
+            const peFlow = classifyStrikeFlow("PE", p.peChg, p.peLtpChg);
+            const rowBg = isAtm ? "background:#222a36;border-top:1px solid #f2c46488;border-bottom:1px solid #f2c46488;" : "border-bottom:1px solid #232933;";
+            return `<tr style="${rowBg}">
+              <td style="padding:5px 6px;text-align:left;color:${ceFlow.col};font-weight:700;font-size:9.5px;">${ceFlow.txt}</td>
+              <td style="padding:5px 6px;color:${d30 ? (d30.ce30 < 0 ? "#6fd1b4" : (d30.ce30 > 0 ? "#f28a8a" : "#8a8377")) : "#6c7480"};">${d30 ? fmtOiLakhs(d30.ce30) : "—"}</td>
+              <td style="padding:5px 6px;color:${p.ceChg < 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(p.ceChg)}</td>
+              <td style="padding:5px 6px;color:#e7e2d8;">${fmtOiAbs(p.ceOi)}</td>
+              <td style="padding:5px 6px;color:#c9a15a;font-weight:700;">${p.ceLtp ? p.ceLtp.toFixed(1) : "—"}</td>
+              <td style="padding:5px 8px;text-align:center;font-weight:800;background:${isAtm ? "#332a18" : "#181d24"};color:${isAtm ? "#f2c464" : "#e7e2d8"};">${p.strike}${isAtm ? " ★" : ""}</td>
+              <td style="padding:5px 6px;color:#c9a15a;font-weight:700;">${p.peLtp ? p.peLtp.toFixed(1) : "—"}</td>
+              <td style="padding:5px 6px;color:#e7e2d8;">${fmtOiAbs(p.peOi)}</td>
+              <td style="padding:5px 6px;color:${p.peChg >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtOiLakhs(p.peChg)}</td>
+              <td style="padding:5px 6px;color:${d30 ? (d30.pe30 > 0 ? "#6fd1b4" : (d30.pe30 < 0 ? "#f28a8a" : "#8a8377")) : "#6c7480"};">${d30 ? fmtOiLakhs(d30.pe30) : "—"}</td>
+              <td style="padding:5px 6px;text-align:right;color:${peFlow.col};font-weight:700;font-size:9.5px;">${peFlow.txt}</td>
+            </tr>`;
+          }).join("");
+        }
+      }
+
+      window.openStockOptionChainModal = function openStockOptionChainModal(symbol) {
+        const modal = document.getElementById("stock-oc-modal");
+        if (!modal || !symbol) return;
+        activeSocSymbol = String(symbol).trim().toUpperCase();
+        modal.style.display = "flex";
+        renderStockOptionChain(activeSocSymbol, "");
+        if (activeSocTimer) clearInterval(activeSocTimer);
+        activeSocTimer = setInterval(() => {
+          const chk = document.getElementById("soc-auto-chk");
+          const expSel = document.getElementById("soc-expiry");
+          if (modal.style.display === "flex" && chk && chk.checked && activeSocSymbol) {
+            renderStockOptionChain(activeSocSymbol, expSel ? expSel.value : "");
+          }
+        }, 60000);
+      };
+
+      window.closeStockOptionChainModal = function closeStockOptionChainModal() {
+        const modal = document.getElementById("stock-oc-modal");
+        if (modal) modal.style.display = "none";
+        if (activeSocTimer) { clearInterval(activeSocTimer); activeSocTimer = null; }
+      };
+
+      const socExp = document.getElementById("soc-expiry");
+      if (socExp) socExp.addEventListener("change", () => {
+        if (activeSocSymbol) renderStockOptionChain(activeSocSymbol, socExp.value);
+      });
+      const socRef = document.getElementById("soc-refresh-btn");
+      if (socRef) socRef.addEventListener("click", () => {
+        if (activeSocSymbol) renderStockOptionChain(activeSocSymbol, socExp ? socExp.value : "");
+      });
+
+      // Click delegation on F&O Radar table (works for both live rendered rows & fallback rows)
+      const fnoTbody = document.getElementById("radar-fno-tbody");
+      if (fnoTbody) {
+        fnoTbody.addEventListener("click", (ev) => {
+          const btn = ev.target.closest(".fno-stock-oc-btn");
+          if (btn && btn.dataset.symbol) {
+            ev.preventDefault();
+            window.openStockOptionChainModal(btn.dataset.symbol);
+          }
+        });
+      }
+    })();
   </script>
 
 </body>
