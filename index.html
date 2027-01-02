@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <!--
   Sparrow Analytics v1.0 (Commercial Trial Edition)
@@ -544,7 +545,7 @@
     <div id="fii-fno-card" style="background:#1e232b;border:1px solid #c9a15a66;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">FII Index F&amp;O Positioning</span>
+          <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">FII / DII Cash, Index &amp; Stock F&amp;O Flow</span>
           <span id="fii-fno-pill" class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#c9a15a;">Loading NSE Participant OI...</span>
         </div>
         <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
@@ -563,6 +564,12 @@
           <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Put Buy (Long)<input id="fii-m-pl" type="number" class="inp mono" placeholder="e.g. 520000" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
           <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Call Short<input id="fii-m-cs" type="number" class="inp mono" placeholder="Optional" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
           <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Put Short<input id="fii-m-ps" type="number" class="inp mono" placeholder="Optional" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Stk Call Buy (Long)<input id="fii-m-scl" type="number" class="inp mono" placeholder="Optional" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Stk Put Buy (Long)<input id="fii-m-spl" type="number" class="inp mono" placeholder="Optional" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#c9a15a;">FII Idx Fut (₹ Cr)<input id="fii-m-ifcr" type="number" step="0.01" class="inp mono" placeholder="e.g. -305.51" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#c9a15a;">FII Idx Opt (₹ Cr)<input id="fii-m-iocr" type="number" step="0.01" class="inp mono" placeholder="e.g. -8246.82" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#c9a15a;">FII Stk Fut (₹ Cr)<input id="fii-m-sfcr" type="number" step="0.01" class="inp mono" placeholder="e.g. -99.84" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#c9a15a;">FII Stk Opt (₹ Cr)<input id="fii-m-socr" type="number" step="0.01" class="inp mono" placeholder="e.g. -861.86" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button id="fii-m-save-btn" type="button" class="btn" style="padding:3px 10px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;">Save &amp; Apply</button>
@@ -4929,7 +4936,11 @@
         if (el("radar-tab-swing")) el("radar-tab-swing").textContent = `Swing (${swList.length})`;
         if (el("radar-regime-bar")) {
           const nf = data.nifty || {};
-          const nfTxt = nf.close ? `NIFTY 50: <b>${nf.close} (${nf.chg_pct >= 0 ? "+" : ""}${nf.chg_pct}%)</b>` : "NSE EOD Full-Universe Scan";
+          const snap = window.__sparrowSnapshot || null;
+          const snapIsNifty = snap && snap.spotNum > 1000 && String(snap.symbolLabel || "").toUpperCase().includes("NIFTY") && !String(snap.symbolLabel || "").toUpperCase().includes("BANK");
+          const nfSpot = snapIsNifty ? Number(snap.spotNum) : (nf.live_spot != null ? Number(nf.live_spot) : (nf.close != null ? Number(nf.close) : null));
+          const nfChg = (snapIsNifty && snap.chgPct != null) ? Number(snap.chgPct) : (nf.live_chg_pct != null ? Number(nf.live_chg_pct) : nf.chg_pct);
+          const nfTxt = nfSpot != null ? `<span id="radar-nifty-live-span">NIFTY 50: <b style="color:#6fd1b4;">${nfSpot.toFixed(2)}</b>${nfChg != null && Number.isFinite(Number(nfChg)) ? ` (${Number(nfChg) >= 0 ? "+" : ""}${Number(nfChg).toFixed(2)}%)` : ""}</span>` : "NSE EOD Full-Universe Scan";
           const liveSrc = data.live_source ? ` (${esc(data.live_source)})` : "";
           const liveNote = data.live_updated_at_ist ? ` · Live LTP updated <b>${esc(data.live_updated_at_ist)}</b>${liveSrc}` : "";
           const fd = data.fii_dii || {};
@@ -5078,6 +5089,7 @@
         }
         if (cacheDirty) saveRadarKeyCache(keyCache);
         const keyList = [...new Set(syms.map((sym) => keyCache[sym]).filter(Boolean))];
+        if (!keyList.includes("NSE_INDEX|Nifty 50")) keyList.push("NSE_INDEX|Nifty 50");
         if (!keyList.length) {
           setStatus(searchErr ? `Upstox LTP blocked (${searchErr}) — re-run EOD scan` : "Upstox keys missing — re-run EOD scan");
           return;
@@ -5135,6 +5147,14 @@
             }
             updated++;
           });
+          const nfQ = byNorm.get("NSE_INDEX|NIFTY 50") || byNorm.get("SYM:NIFTY 50") || null;
+          if (nfQ && nfQ.last_price != null && Number(nfQ.last_price) > 1000) {
+            latestRadarData.nifty = latestRadarData.nifty || {};
+            const nfLtp = Number(nfQ.last_price);
+            const nfPrev = (nfQ.ohlc && Number(nfQ.ohlc.close) > 1000) ? Number(nfQ.ohlc.close) : ((nfQ.net_change != null) ? (nfLtp - Number(nfQ.net_change)) : Number(latestRadarData.nifty.close || nfLtp));
+            latestRadarData.nifty.live_spot = Number(nfLtp.toFixed(2));
+            if (nfPrev > 1000) latestRadarData.nifty.live_chg_pct = Number((((nfLtp - nfPrev) / nfPrev) * 100).toFixed(2));
+          }
           applyLive(latestRadarData.fno_bullish);
           applyLive(latestRadarData.swing_bullish);
           const sortLive = (a, b) => {
@@ -6916,6 +6936,13 @@
               (() => {
                 if (!s || s.spotNum == null) return row("15g. Trade Plan", `<span style="color:#8a8377;">—</span>`, "Waiting for live spot", "quick-summary-container");
                 const spot = Number(s.spotNum);
+        if (spot > 1000 && String(sym).toUpperCase().includes("NIFTY") && !String(sym).toUpperCase().includes("BANK")) {
+          const nfSpan = document.getElementById("radar-nifty-live-span");
+          if (nfSpan) {
+            const cPct = s.chgPct != null && Number.isFinite(Number(s.chgPct)) ? ` (${Number(s.chgPct) >= 0 ? "+" : ""}${Number(s.chgPct).toFixed(2)}%)` : "";
+            nfSpan.innerHTML = `NIFTY 50: <b style="color:#6fd1b4;">${spot.toFixed(2)}</b>${cPct}`;
+          }
+        }
                 const wPct = s.weightedPct != null ? Number(s.weightedPct) : 0;
                 const st = String(s.st5m || "");
                 const stLvl = s.st5mLevel != null ? Number(s.st5mLevel) : null;
@@ -11689,10 +11716,16 @@
         const iClient = colIdx("client type", 0);
         const iFiL = colIdx("future index long", 1);
         const iFiS = colIdx("future index short", 2);
+        const iFsL = colIdx("future stock long", 3);
+        const iFsS = colIdx("future stock short", 4);
         const iOiCL = colIdx("option index call long", 5);
         const iOiPL = colIdx("option index put long", 6);
         const iOiCS = colIdx("option index call short", 7);
         const iOiPS = colIdx("option index put short", 8);
+        const iOsCL = colIdx("option stock call long", 9);
+        const iOsPL = colIdx("option stock put long", 10);
+        const iOsCS = colIdx("option stock call short", 11);
+        const iOsPS = colIdx("option stock put short", 12);
 
         const toInt = (arr, idx) => {
           if (idx >= arr.length) return 0;
@@ -11710,15 +11743,28 @@
             const fiNet = fiL - fiS;
             const fiTot = fiL + fiS;
             const fiLPct = fiTot > 0 ? Math.round((fiL / fiTot) * 1000) / 10 : 50.0;
+            const fsL = toInt(parts, iFsL);
+            const fsS = toInt(parts, iFsS);
+            const fsNet = fsL - fsS;
+            const fsTot = fsL + fsS;
+            const fsLPct = fsTot > 0 ? Math.round((fsL / fsTot) * 1000) / 10 : 50.0;
             const cl = toInt(parts, iOiCL);
             const pl = toInt(parts, iOiPL);
             const cs = toInt(parts, iOiCS);
             const ps = toInt(parts, iOiPS);
+            const scl = toInt(parts, iOsCL);
+            const spl = toInt(parts, iOsPL);
+            const scs = toInt(parts, iOsCS);
+            const sps = toInt(parts, iOsPS);
             return {
               fut_idx_long: fiL,
               fut_idx_short: fiS,
               fut_idx_net: fiNet,
               fut_idx_long_pct: fiLPct,
+              fut_stk_long: fsL,
+              fut_stk_short: fsS,
+              fut_stk_net: fsNet,
+              fut_stk_long_pct: fsLPct,
               opt_idx_call_long: cl,
               opt_idx_put_long: pl,
               opt_idx_call_short: cs,
@@ -11727,6 +11773,14 @@
               opt_idx_put_net: pl - ps,
               opt_idx_buy_total: cl + pl,
               opt_idx_buy_skew: cl - pl,
+              opt_stk_call_long: scl,
+              opt_stk_put_long: spl,
+              opt_stk_call_short: scs,
+              opt_stk_put_short: sps,
+              opt_stk_call_net: scl - scs,
+              opt_stk_put_net: spl - sps,
+              opt_stk_buy_total: scl + spl,
+              opt_stk_buy_skew: scl - spl,
             };
           }
         }
@@ -11836,7 +11890,79 @@
           takeaway = "FIIs are Net Long Index Futures with Put Buying hedges — constructive trend with downside hedging; respect trailing SL.";
         }
 
+        const scl = Number(data.opt_stk_call_long || 0);
+        const spl = Number(data.opt_stk_put_long || 0);
+        const scs = Number(data.opt_stk_call_short || 0);
+        const sps = Number(data.opt_stk_put_short || 0);
+        const fsNet = data.fut_stk_net != null ? Number(data.fut_stk_net) : null;
+        const fsLPct = data.fut_stk_long_pct != null ? Number(data.fut_stk_long_pct) : null;
+        const sclChgHtml = data.opt_stk_call_long_chg != null
+          ? ` <span style="font-size:9.5px;color:${data.opt_stk_call_long_chg >= 0 ? "#6fd1b4" : "#f28a8a"};">(${fmtSignedIN(data.opt_stk_call_long_chg)})</span>` : "";
+        const splChgHtml = data.opt_stk_put_long_chg != null
+          ? ` <span style="font-size:9.5px;color:${data.opt_stk_put_long_chg >= 0 ? "#f28a8a" : "#6fd1b4"};">(${fmtSignedIN(data.opt_stk_put_long_chg)})</span>` : "";
+        const stkBias = scl > spl * 1.12
+          ? { txt: "STK CE BUY", col: "#6fd1b4", bg: "#142620" }
+          : (spl > scl * 1.12
+            ? { txt: "STK PE BUY", col: "#f28a8a", bg: "#2a1719" }
+            : { txt: "HEDGED", col: "#f2c464", bg: "#262117" });
+
+        // 6-Row Net Figure (Rs. Cr.) horizontal bar block (matches NSE / Moneycontrol FII/DII dashboard)
+        const sc = data.stats_cr || {};
+        const crRows = [
+          { lbl: "FII CM*", val: fd.fii_net_cr != null ? Number(fd.fii_net_cr) : null },
+          { lbl: "DII CM*", val: fd.dii_net_cr != null ? Number(fd.dii_net_cr) : null },
+          { lbl: "FII Idx Fut", val: sc.idx_fut_cr != null ? Number(sc.idx_fut_cr) : null },
+          { lbl: "FII Idx Opt", val: sc.idx_opt_cr != null ? Number(sc.idx_opt_cr) : null },
+          { lbl: "FII Stk Fut", val: sc.stk_fut_cr != null ? Number(sc.stk_fut_cr) : null },
+          { lbl: "FII Stk Opt", val: sc.stk_opt_cr != null ? Number(sc.stk_opt_cr) : null },
+        ];
+        const crVals = crRows.map((r) => r.val).filter((v) => v != null && Number.isFinite(v));
+        const maxAbsCr = Math.max(100, ...crVals.map((v) => Math.abs(v)));
+        let crTableHtml = "";
+        if (crVals.length) {
+          const rowsHtml = crRows.map((r) => {
+            const hasV = r.val != null && Number.isFinite(r.val);
+            const col = !hasV ? "#666b73" : (r.val >= 0 ? "#6fd1b4" : "#f28a8a");
+            const valStr = hasV ? (r.val > 0 ? "+" : "") + r.val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "— (EOD)";
+            const pct = hasV ? Math.max(3, Math.min(100, Math.round((Math.abs(r.val) / maxAbsCr) * 100))) : 0;
+            const barHtml = hasV
+              ? (r.val < 0
+                ? `<div style="display:flex;align-items:center;justify-content:flex-end;width:50%;padding-right:2px;"><div style="height:7px;width:${pct}%;background:#e05252;border-radius:999px 0 0 999px;"></div></div><div style="width:1px;height:12px;background:#3c4556;"></div><div style="width:50%;"></div>`
+                : `<div style="width:50%;"></div><div style="width:1px;height:12px;background:#3c4556;"></div><div style="display:flex;align-items:center;width:50%;padding-left:2px;"><div style="height:7px;width:${pct}%;background:#3fa88a;border-radius:0 999px 999px 0;"></div></div>`)
+              : `<div style="width:100%;text-align:center;color:#555b66;font-size:9px;">·</div>`;
+            return `<div style="display:grid;grid-template-columns:86px 94px 1fr;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid #222730;">
+              <span style="color:#d6d0c4;font-weight:600;font-size:10.5px;">${r.lbl}</span>
+              <span style="text-align:right;font-weight:700;color:${col};font-size:10.5px;">${valStr}</span>
+              <div style="display:flex;align-items:center;height:12px;">${barHtml}</div>
+            </div>`;
+          }).join("");
+          crTableHtml = `<div style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:9.5px;color:#8a8377;text-transform:uppercase;">
+              <span>Daily Institutional Net Flow (${sc.date || fd.date || data.date || "Latest"})</span>
+              <span>Net Figure (₹ Cr.)</span>
+            </div>
+            ${rowsHtml}
+          </div>`;
+        }
+
+        const stkTileHtml = (scl || spl || fsNet != null) ? `
+            <div style="background:#161a20;border:1px solid #c9a15a55;border-radius:8px;padding:8px 10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;">
+                <span style="font-size:9.5px;color:#8a8377;text-transform:uppercase;">FII Stock Option Buying &amp; Fut</span>
+                <span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;background:${stkBias.bg};color:${stkBias.col};border:1px solid ${stkBias.col}55;">${stkBias.txt}</span>
+              </div>
+              <div style="font-size:12px;color:#e7e2d8;margin-bottom:3px;">
+                Stk Call Buy (CE): <b style="color:#6fd1b4;">${fmtIN(scl)}</b>${sclChgHtml}
+              </div>
+              <div style="font-size:12px;color:#e7e2d8;margin-bottom:4px;">
+                Stk Put Buy (PE): <b style="color:#f28a8a;">${fmtIN(spl)}</b>${splChgHtml}
+              </div>
+              ${fsNet != null ? `<div style="font-size:10px;color:#b8b2a6;">Stk Fut Net: <b style="color:${fsNet >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtSignedIN(fsNet)}</b>${fsLPct != null ? ` (${fsLPct.toFixed(1)}% L)` : ""}</div>` : ""}
+              ${(scs || sps) ? `<div style="font-size:9.5px;color:#8a8377;margin-top:2px;">Net Stk CE: <b style="color:${(scl - scs) >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtSignedIN(scl - scs)}</b> · Net Stk PE: <b style="color:${(spl - sps) >= 0 ? "#f28a8a" : "#6fd1b4"};">${fmtSignedIN(spl - sps)}</b></div>` : ""}
+            </div>` : "";
+
         body.innerHTML = `
+          ${crTableHtml}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px;">
             <div style="background:#161a20;border:1px solid ${futCol}55;border-radius:8px;padding:8px 10px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;">
@@ -11865,6 +11991,7 @@
               <div style="font-size:10px;color:#b8b2a6;">Total Opt Buy: <b>${fmtIN(buyTot)}</b> · Skew (CE−PE): <b style="color:${buySkew >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtSignedIN(buySkew)}</b></div>
               ${(cs || ps) ? `<div style="font-size:9.5px;color:#8a8377;margin-top:2px;">Net CE (L−S): <b style="color:${cNet >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtSignedIN(cNet)}</b> · Net PE (L−S): <b style="color:${pNet >= 0 ? "#f28a8a" : "#6fd1b4"};">${fmtSignedIN(pNet)}</b></div>` : ""}
             </div>
+            ${stkTileHtml}
           </div>
 
           <div style="background:#14181e;border:1px solid #2b313b;border-radius:7px;padding:6px 9px;font-size:10.5px;color:#d6d0c4;">
@@ -11942,6 +12069,9 @@
             cur.opt_idx_put_long_chg = cur.opt_idx_put_long - prev.opt_idx_put_long;
             cur.opt_idx_call_net_chg = cur.opt_idx_call_net - prev.opt_idx_call_net;
             cur.opt_idx_put_net_chg = cur.opt_idx_put_net - prev.opt_idx_put_net;
+            cur.fut_stk_net_chg = cur.fut_stk_net - prev.fut_stk_net;
+            cur.opt_stk_call_long_chg = cur.opt_stk_call_long - prev.opt_stk_call_long;
+            cur.opt_stk_put_long_chg = cur.opt_stk_put_long - prev.opt_stk_put_long;
           }
           try {
             localStorage.setItem(FII_FNO_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: cur }));
@@ -11983,6 +12113,13 @@
             setV("fii-m-pl", d.opt_idx_put_long);
             setV("fii-m-cs", d.opt_idx_call_short);
             setV("fii-m-ps", d.opt_idx_put_short);
+            setV("fii-m-scl", d.opt_stk_call_long);
+            setV("fii-m-spl", d.opt_stk_put_long);
+            const sc = d.stats_cr || {};
+            setV("fii-m-ifcr", sc.idx_fut_cr);
+            setV("fii-m-iocr", sc.idx_opt_cr);
+            setV("fii-m-sfcr", sc.stk_fut_cr);
+            setV("fii-m-socr", sc.stk_opt_cr);
           }
         });
       }
@@ -11997,23 +12134,35 @@
           const fiL = num("fii-m-fl"), fiS = num("fii-m-fs");
           const cl = num("fii-m-cl"), pl = num("fii-m-pl");
           const cs = num("fii-m-cs"), ps = num("fii-m-ps");
-          if (!fiL && !fiS && !cl && !pl) return;
+          const scl = num("fii-m-scl"), spl = num("fii-m-spl");
+          const optFloat = (id) => { const raw = (document.getElementById(id)?.value || "").trim(); if (!raw) return null; const v = parseFloat(raw); return Number.isFinite(v) ? v : null; };
+          const stats_cr = {};
+          const ifcr = optFloat("fii-m-ifcr"), iocr = optFloat("fii-m-iocr"), sfcr = optFloat("fii-m-sfcr"), socr = optFloat("fii-m-socr");
+          if (ifcr != null) stats_cr.idx_fut_cr = ifcr;
+          if (iocr != null) stats_cr.idx_opt_cr = iocr;
+          if (sfcr != null) stats_cr.stk_fut_cr = sfcr;
+          if (socr != null) stats_cr.stk_opt_cr = socr;
+          if (!fiL && !fiS && !cl && !pl && !Object.keys(stats_cr).length) return;
           const fiTot = fiL + fiS;
-          const obj = {
+          const prevD = window.__sparrowFiiFnoData || {};
+          const obj = Object.assign({}, prevD, {
             date: "Manual (" + new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) + ")",
-            fut_idx_long: fiL,
-            fut_idx_short: fiS,
-            fut_idx_net: fiL - fiS,
-            fut_idx_long_pct: fiTot > 0 ? Math.round((fiL / fiTot) * 1000) / 10 : 50,
-            opt_idx_call_long: cl,
-            opt_idx_put_long: pl,
-            opt_idx_call_short: cs,
-            opt_idx_put_short: ps,
-            opt_idx_call_net: cl - cs,
-            opt_idx_put_net: pl - ps,
-            opt_idx_buy_total: cl + pl,
-            opt_idx_buy_skew: cl - pl,
-          };
+            fut_idx_long: fiL || prevD.fut_idx_long || 0,
+            fut_idx_short: fiS || prevD.fut_idx_short || 0,
+            fut_idx_net: (fiL || fiS) ? (fiL - fiS) : (prevD.fut_idx_net || 0),
+            fut_idx_long_pct: fiTot > 0 ? Math.round((fiL / fiTot) * 1000) / 10 : (prevD.fut_idx_long_pct || 50),
+            opt_idx_call_long: cl || prevD.opt_idx_call_long || 0,
+            opt_idx_put_long: pl || prevD.opt_idx_put_long || 0,
+            opt_idx_call_short: cs || prevD.opt_idx_call_short || 0,
+            opt_idx_put_short: ps || prevD.opt_idx_put_short || 0,
+            opt_idx_call_net: (cl || prevD.opt_idx_call_long || 0) - (cs || prevD.opt_idx_call_short || 0),
+            opt_idx_put_net: (pl || prevD.opt_idx_put_long || 0) - (ps || prevD.opt_idx_put_short || 0),
+            opt_idx_buy_total: (cl || prevD.opt_idx_call_long || 0) + (pl || prevD.opt_idx_put_long || 0),
+            opt_idx_buy_skew: (cl || prevD.opt_idx_call_long || 0) - (pl || prevD.opt_idx_put_long || 0),
+            opt_stk_call_long: scl || prevD.opt_stk_call_long || 0,
+            opt_stk_put_long: spl || prevD.opt_stk_put_long || 0,
+            stats_cr: Object.assign({}, prevD.stats_cr || {}, stats_cr),
+          });
           try { localStorage.setItem(FII_FNO_MANUAL_KEY, JSON.stringify(obj)); } catch (_e) {}
           if (fiiManPanel) fiiManPanel.style.display = "none";
           renderFiiFnoCard(obj, "Manual Entry");
