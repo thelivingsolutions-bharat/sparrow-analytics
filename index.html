@@ -492,11 +492,26 @@
               <span style="font-size:12px;font-weight:700;color:#f2c464;letter-spacing:0.02em;">&#9733; MY WATCHLIST</span>
               <select id="wl-select" class="mono" style="background:#161a20;color:#e7e2d8;border:1px solid #c9a15a66;border-radius:6px;padding:3px 7px;font-size:10.5px;"></select>
               <button id="wl-new-btn" type="button" class="btn" style="padding:2px 8px;font-size:10px;color:#6fd1b4;border-color:#3fa88a88;">+ New List</button>
+              <button id="wl-bulk-btn" type="button" class="btn" style="padding:2px 8px;font-size:10px;font-weight:700;color:#f2c464;background:#242016;border-color:#c9a15a88;">&#128203; + Bulk Paste</button>
               <button id="wl-del-btn" type="button" class="btn" style="padding:2px 8px;font-size:10px;color:#f28a8a;border-color:#d96b6b66;">Delete List</button>
             </div>
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
               <span id="wl-status-pill" class="mono" style="font-size:9.5px;color:#9aa3b2;">Tap Refresh for live LTP &amp; 30m/1H</span>
               <button id="wl-refresh-btn" type="button" class="btn" style="padding:3px 9px;font-size:10px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh Watchlist</button>
+            </div>
+          </div>
+          <div id="wl-bulk-panel" style="display:none;margin-bottom:8px;padding:10px;background:#141921;border:1px solid #c9a15a66;border-radius:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+              <span style="font-size:11px;font-weight:700;color:#f2c464;">&#128203; Bulk Add Stocks (Paste comma, space, or line-separated NSE symbols)</span>
+              <input id="wl-bulk-name" type="text" placeholder="Optional: New Watchlist Name (leave blank for current list)" class="mono" style="flex:1 1 220px;max-width:340px;background:#10141a;color:#e7e2d8;border:1px solid #2e3744;border-radius:6px;padding:4px 8px;font-size:10.5px;" />
+            </div>
+            <textarea id="wl-bulk-text" rows="3" placeholder="Example:&#10;RELIANCE, TCS, INFY, HDFCBANK, M&amp;M, BAJAJ-AUTO&#10;or paste TradingView / Screener / Excel list (NSE:HAL-EQ, TRENT.NS...)" class="mono" style="width:100%;box-sizing:border-box;background:#10141a;color:#e7e2d8;border:1px solid #2e3744;border-radius:6px;padding:7px 8px;font-size:11px;resize:vertical;"></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <span id="wl-bulk-hint" class="mono" style="font-size:9.5px;color:#8a8377;">Auto-cleans NSE:, -EQ, .NS prefixes &amp; removes duplicates.</span>
+              <div style="display:flex;gap:6px;">
+                <button id="wl-bulk-cancel" type="button" class="btn" style="padding:4px 10px;font-size:10px;color:#9aa3b2;">Cancel</button>
+                <button id="wl-bulk-submit" type="button" class="btn" style="padding:4px 12px;font-size:10.5px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#10003; Add All to Watchlist</button>
+              </div>
             </div>
           </div>
           <div style="overflow-x:auto;">
@@ -522,6 +537,42 @@
         <div style="font-size:10.5px;color:#666b73;margin-top:8px;line-height:1.5;">
           Analytical &amp; educational research screen only — not SEBI-registered investment advice. Tap any ticker to open full financials on Screener.in.
         </div>
+      </div>
+    </div>
+
+    <!-- FII Index Derivatives Positioning (Index Option Buying & Net Short Contracts — v57) -->
+    <div id="fii-fno-card" style="background:#1e232b;border:1px solid #c9a15a66;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13.5px;font-weight:700;color:#e7e2d8;">FII Index F&amp;O Positioning</span>
+          <span id="fii-fno-pill" class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#161a20;border:1px solid #2b313b;color:#c9a15a;">Loading NSE Participant OI...</span>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+          <button id="fii-fno-refresh-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a66;">↻ Refresh FII</button>
+          <button id="fii-fno-edit-btn" type="button" class="btn" style="padding:2px 8px;font-size:10.5px;color:#f2c464;border-color:#c9a15a66;">✎ Manual</button>
+          <a href="https://www.nseindia.com/all-reports-derivatives" target="_blank" rel="noopener" class="btn" style="padding:2px 8px;font-size:10.5px;text-decoration:none;color:#5fa8e8;border-color:#5fa8e855;">NSE ↗</a>
+        </div>
+      </div>
+
+      <div id="fii-fno-manual-panel" style="display:none;background:#14181e;border:1px solid #c9a15a55;border-radius:8px;padding:9px 10px;margin-bottom:8px;">
+        <div class="mono" style="font-size:10px;color:#c9a15a;margin-bottom:6px;font-weight:700;">Manual Override (NSE Participant OI Contracts — saved locally)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:7px;">
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Fut Long<input id="fii-m-fl" type="number" class="inp mono" placeholder="e.g. 42000" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Fut Short<input id="fii-m-fs" type="number" class="inp mono" placeholder="e.g. 185000" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Call Buy (Long)<input id="fii-m-cl" type="number" class="inp mono" placeholder="e.g. 415000" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Put Buy (Long)<input id="fii-m-pl" type="number" class="inp mono" placeholder="e.g. 520000" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Call Short<input id="fii-m-cs" type="number" class="inp mono" placeholder="Optional" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+          <label class="mono" style="font-size:10px;color:#b8b2a6;">Idx Put Short<input id="fii-m-ps" type="number" class="inp mono" placeholder="Optional" style="width:100%;margin-top:2px;font-size:11px;padding:3px 6px;" /></label>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="fii-m-save-btn" type="button" class="btn" style="padding:3px 10px;font-size:10.5px;color:#6fd1b4;border-color:#3fa88a88;">Save &amp; Apply</button>
+          <button id="fii-m-clear-btn" type="button" class="btn" style="padding:3px 10px;font-size:10.5px;color:#f28a8a;border-color:#e0525266;">Reset to Auto</button>
+          <button id="fii-m-cancel-btn" type="button" class="btn" style="padding:3px 9px;font-size:10.5px;">Close</button>
+        </div>
+      </div>
+
+      <div id="fii-fno-body" class="mono" style="font-size:11px;line-height:1.45;color:#c8c2b6;">
+        Fetching latest NSE FII Participant OI (Index Futures Net Short Contracts &amp; Index Call/Put Option Buying)...
       </div>
     </div>
 
@@ -4885,7 +4936,18 @@
           const fiiTxt = (fd.fii_net_cr != null || fd.dii_net_cr != null)
             ? ` · <b style="color:${(fd.fii_net_cr || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">FII ${fd.fii_net_cr != null ? (fd.fii_net_cr >= 0 ? "+" : "") + "₹" + fd.fii_net_cr + "Cr" : "—"}</b> / <b style="color:${(fd.dii_net_cr || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">DII ${fd.dii_net_cr != null ? (fd.dii_net_cr >= 0 ? "+" : "") + "₹" + fd.dii_net_cr + "Cr" : "—"}</b>`
             : "";
-          el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt}${fiiTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O (4-Pillar 100pt F&amp;O + Delivery%/FII)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.`;
+          window.__sparrowRadarFiiDii = fd;
+          if (data.fii_fno && data.fii_fno.fut_idx_net != null) {
+            window.__sparrowRadarFiiFno = data.fii_fno;
+            if (typeof window.__sparrowRenderFiiFno === "function") {
+              try { window.__sparrowRenderFiiFno(data.fii_fno, "EOD Scan"); } catch (_e) {}
+            }
+          }
+          const ff = (data.fii_fno && data.fii_fno.fut_idx_net != null) ? data.fii_fno : (window.__sparrowFiiFnoData || null);
+          const fiiFnoTxt = (ff && ff.fut_idx_net != null)
+            ? ` · <b style="color:${ff.fut_idx_net >= 0 ? "#6fd1b4" : "#f28a8a"};">FII Idx Fut ${ff.fut_idx_net >= 0 ? "+" : ""}${(ff.fut_idx_net / 1000).toFixed(1)}k (${ff.fut_idx_net < 0 ? "Net Short" : "Net Long"} · ${ff.fut_idx_long_pct ?? "—"}% L)</b> · <b style="color:#5fa8e8;">Idx Opt Buy CE ${(ff.opt_idx_call_long / 1000).toFixed(0)}k / PE ${(ff.opt_idx_put_long / 1000).toFixed(0)}k</b>`
+            : "";
+          el("radar-regime-bar").innerHTML = `<b style="color:#c9a15a;">Auto Scan (${esc(data.scan_date || "")}):</b> ${nfTxt}${fiiTxt}${fiiFnoTxt} · <b>${esc(String(data.universe_scanned || ""))}</b> NSE EQ &amp; <b>${esc(String(data.fno_universe || ""))}</b> F&amp;O (4-Pillar 100pt F&amp;O + Delivery%/FII)${liveNote}. Wait for <b>15m ORB</b>; respect hard SL.`;
         }
         const badgeStyle = (st) => {
           if (st === "T2 HIT" || st === "T1 HIT") return "background:#143025;color:#6fd1b4;border:1px solid #3fa88a;";
@@ -7566,6 +7628,22 @@
           if (s.rsi5m >= 58) bull += 0.5;
           else if (s.rsi5m <= 42) bear += 0.5;
         }
+        const fiiFno = window.__sparrowFiiFnoData || window.__sparrowRadarFiiFno || null;
+        let fiiNdpHtml = "";
+        let fiiNdpText = "";
+        if (fiiFno && fiiFno.fut_idx_net != null) {
+          const fn = Number(fiiFno.fut_idx_net);
+          const lp = fiiFno.fut_idx_long_pct != null ? Number(fiiFno.fut_idx_long_pct) : null;
+          const cl = Number(fiiFno.opt_idx_call_long || 0);
+          const pl = Number(fiiFno.opt_idx_put_long || 0);
+          if (fn <= -25000) { bear += 0.5; reasons.push(`FII Idx Fut ${fn.toLocaleString("en-IN")} (Net Short)`); }
+          else if (fn >= 25000) { bull += 0.5; reasons.push(`FII Idx Fut +${fn.toLocaleString("en-IN")} (Net Long)`); }
+          const fnCol = fn >= 0 ? "#6fd1b4" : "#f28a8a";
+          const skewTxt = cl > pl * 1.12 ? "CE Buy Heavy" : (pl > cl * 1.12 ? "PE Buy Heavy" : "Hedged");
+          const sqzTag = (fn < 0 && lp != null && lp <= 20) ? ` · <b style="color:#f2c464;">SQUEEZE WATCH (&le;20% Long)</b>` : "";
+          fiiNdpHtml = `<div style="margin-top:6px;background:#161a20;border:1px solid #c9a15a55;border-radius:7px;padding:6px 9px;color:#e7e2d8;font-size:10.5px;"><b style="color:#f2c464;">FII INDEX F&amp;O (${fiiFno.date || "Latest"}):</b> Net Fut <b style="color:${fnCol};">${fn >= 0 ? "+" : ""}${fn.toLocaleString("en-IN")}</b> (${fn < 0 ? "Net Short" : "Net Long"}${lp != null ? ", " + lp.toFixed(1) + "% Long" : ""}) &nbsp;|&nbsp; Opt Buy: <b style="color:#6fd1b4;">CE ${cl.toLocaleString("en-IN")}</b> vs <b style="color:#f28a8a;">PE ${pl.toLocaleString("en-IN")}</b> (${skewTxt})${sqzTag}</div>`;
+          fiiNdpText = `FII F&O (${fiiFno.date || "Latest"}): Idx Fut ${fn >= 0 ? "+" : ""}${fn.toLocaleString("en-IN")} (${fn < 0 ? "Net Short" : "Net Long"}, ${lp != null ? lp.toFixed(1) + "% Long" : "-"}) | Opt Buy CE ${cl.toLocaleString("en-IN")} / PE ${pl.toLocaleString("en-IN")} (${skewTxt})`;
+        }
 
         const diff = bull - bear;
         let bias = "RANGE / CHOP", bCol = "#c9a15a", bBg = "#262117";
@@ -7694,6 +7772,7 @@
           <div style="margin-top:7px;font-size:10px;color:#8a8377;">
             <b>Drivers:</b> ${reasons.length ? reasons.slice(0, 5).join(" · ") : "Prev session close & OI walls"} &nbsp;|&nbsp; <b>Vol:</b> ${vixNote}.
           </div>
+          ${fiiNdpHtml}
           ${gapHtml}
           <div style="margin-top:3px;font-size:9.5px;color:#666b73;">
             Built from last completed session data — enter Expected Open / GIFT above before 9:15 AM to auto-adjust for gaps. Zero averaging down.
@@ -7708,6 +7787,7 @@
           `BEARISH: Below ${f0(bearTrig)} -> ${atm} PE | T1 ${f0(bearT1)} (-${sT1Pts}) / T2 ${f0(bearT2)} (-${sT2Pts}) | SL ${f0(bearSl)} (+${sSlPts})`,
           `CHOP ZONE: ${f0(bc)}-${f0(tc)} (wait for 15m close outside).`,
           `Drivers: ${reasons.join(", ") || "EOD session levels"} | ${vixNote}`,
+          ...(fiiNdpText ? [fiiNdpText] : []),
           ...(gapSummary ? [gapSummary] : []),
         ].join("\n");
       };
@@ -10931,6 +11011,69 @@
         return addWatchlistSymbol(symbol, meta);
       }
 
+      function parseBulkSymbols(rawText) {
+        if (!rawText) return [];
+        const tokens = String(rawText)
+          .replace(/[;|\t]+/g, ",")
+          .split(/[\r\n,\s]+/)
+          .map((t) => t.trim().toUpperCase())
+          .filter(Boolean);
+        const seen = new Set();
+        const out = [];
+        for (let tok of tokens) {
+          tok = tok.replace(/^["'\(\[]+|["'\)\]\.:]+$/g, "");
+          if (/^\d+[\.\)]?$/.test(tok)) continue; // skip numbering like "1." or "2)"
+          tok = tok.replace(/^(NSE|BSE):/i, "");
+          tok = tok.replace(/(\.NS|\.BO|-EQ|-BE|-BL)$/i, "");
+          tok = tok.replace(/[^A-Z0-9&-]/g, "");
+          if (tok.length < 2 || tok.length > 24 || /^\d+$/.test(tok)) continue;
+          if (!seen.has(tok)) {
+            seen.add(tok);
+            out.push(tok);
+          }
+        }
+        return out;
+      }
+
+      function addBulkWatchlistSymbols(rawText, optionalListName) {
+        const syms = parseBulkSymbols(rawText);
+        if (!syms.length) return { added: 0, total: 0, listName: "" };
+        const store = loadWatchlistStore();
+        const targetName = String(optionalListName || "").trim() || store.active;
+        if (!Array.isArray(store.lists[targetName])) store.lists[targetName] = [];
+        store.active = targetName;
+        const arr = store.lists[targetName];
+        const existingSet = new Set(arr.map((x) => x.symbol));
+        let added = 0;
+        for (const up of syms) {
+          if (existingSet.has(up)) continue;
+          const rMatch = findRadarMatch(up);
+          arr.push({
+            symbol: up,
+            name: "",
+            instrument_key: (rMatch && rMatch.row.instrument_key) || "",
+            isFno: rMatch ? rMatch.isFno : false,
+            sector: (rMatch && rMatch.row.sector) || "",
+            addedAt: Date.now(),
+          });
+          existingSet.add(up);
+          added++;
+        }
+        store.lists[targetName] = arr;
+        saveWatchlistStore(store);
+        syncWatchlistTabCount();
+        syncSocWlBtn(activeSocSymbol);
+        renderWatchlistTable();
+        const rData = getRadarDataSafe();
+        if (rData && typeof window.__sparrowRenderRadar === "function") window.__sparrowRenderRadar(rData);
+        const stEl = document.getElementById("wl-status-pill");
+        if (stEl) stEl.textContent = `Added ${added} stock${added === 1 ? "" : "s"} (${syms.length} parsed) — fetching live data...`;
+        if (getTokenSafe()) {
+          refreshWatchlistLive().catch(() => {});
+        }
+        return { added, total: syms.length, listName: targetName };
+      }
+
       async function checkStockIsFno(instrumentKey, token) {
         if (!instrumentKey || !token) return false;
         try {
@@ -11387,8 +11530,17 @@
       });
       if (searchAddWl) searchAddWl.addEventListener("click", async () => {
         const raw = (searchInp && searchInp.value.trim()) || (lastScreenedStock && lastScreenedStock.symbol) || "";
-        const sym = raw.toUpperCase().replace(/[^A-Z0-9&-]/g, "");
-        if (!sym) { alert("Type a stock symbol first (e.g. RELIANCE, M&M, HAL)."); return; }
+        const multi = parseBulkSymbols(raw);
+        if (multi.length > 1) {
+          addBulkWatchlistSymbols(raw, "");
+          if (searchInp) searchInp.value = "";
+          if (searchClear) searchClear.style.display = "none";
+          const tabWl = document.getElementById("radar-tab-watchlist");
+          if (tabWl) tabWl.click();
+          return;
+        }
+        const sym = multi.length === 1 ? multi[0] : raw.toUpperCase().replace(/[^A-Z0-9&-]/g, "");
+        if (!sym) { alert("Type a stock symbol or paste a comma-separated list (e.g. RELIANCE, TCS, HAL)."); return; }
         const token = getTokenSafe();
         const key = (lastScreenedStock && lastScreenedStock.symbol === sym && lastScreenedStock.instrument_key)
           ? lastScreenedStock.instrument_key
@@ -11433,6 +11585,30 @@
         saveWatchlistStore(store);
         renderWatchlistTable();
       });
+      const wlBulkBtn = document.getElementById("wl-bulk-btn");
+      const wlBulkPanel = document.getElementById("wl-bulk-panel");
+      const wlBulkName = document.getElementById("wl-bulk-name");
+      const wlBulkText = document.getElementById("wl-bulk-text");
+      const wlBulkCancel = document.getElementById("wl-bulk-cancel");
+      const wlBulkSubmit = document.getElementById("wl-bulk-submit");
+      if (wlBulkBtn && wlBulkPanel) wlBulkBtn.addEventListener("click", () => {
+        const show = wlBulkPanel.style.display === "none";
+        wlBulkPanel.style.display = show ? "block" : "none";
+        if (show && wlBulkText) wlBulkText.focus();
+      });
+      if (wlBulkCancel && wlBulkPanel) wlBulkCancel.addEventListener("click", () => {
+        wlBulkPanel.style.display = "none";
+      });
+      if (wlBulkSubmit && wlBulkText) wlBulkSubmit.addEventListener("click", () => {
+        const res = addBulkWatchlistSymbols(wlBulkText.value, wlBulkName ? wlBulkName.value : "");
+        if (!res.total) {
+          alert("Paste at least one valid NSE stock symbol (e.g. RELIANCE, TCS, INFY, M&M).");
+          return;
+        }
+        wlBulkText.value = "";
+        if (wlBulkName) wlBulkName.value = "";
+        if (wlBulkPanel) wlBulkPanel.style.display = "none";
+      });
       const wlDelBtn = document.getElementById("wl-del-btn");
       if (wlDelBtn) wlDelBtn.addEventListener("click", () => {
         const store = loadWatchlistStore();
@@ -11466,6 +11642,394 @@
           }
         });
       }
+
+
+      // =========================================================================
+      // v57: FII Index Futures Net Short Contracts & Index Option Buying Engine
+      // =========================================================================
+      const FII_FNO_CACHE_KEY = "sparrow-fii-fno-v1";
+      const FII_FNO_MANUAL_KEY = "sparrow-fii-fno-manual-v1";
+      const FII_FNO_TTL_MS = 6 * 60 * 60 * 1000;
+
+      function fmtIN(n) {
+        if (n == null || !Number.isFinite(Number(n))) return "—";
+        return Math.round(Number(n)).toLocaleString("en-IN");
+      }
+      function fmtSignedIN(n) {
+        if (n == null || !Number.isFinite(Number(n))) return "—";
+        const v = Math.round(Number(n));
+        return (v > 0 ? "+" : "") + v.toLocaleString("en-IN");
+      }
+      function fmtLakh(n) {
+        if (n == null || !Number.isFinite(Number(n))) return "—";
+        const v = Number(n);
+        const abs = Math.abs(v);
+        if (abs >= 100000) return (v >= 0 ? "+" : "-") + (abs / 100000).toFixed(2) + "L";
+        if (abs >= 1000) return (v >= 0 ? "+" : "-") + (abs / 1000).toFixed(1) + "k";
+        return (v >= 0 ? "+" : "") + Math.round(v).toString();
+      }
+
+      function parseNseParticipantOiCsv(csvText) {
+        if (!csvText || typeof csvText !== "string") return null;
+        const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        let hdrIdx = -1;
+        for (let i = 0; i < Math.min(lines.length, 10); i++) {
+          const low = lines[i].toLowerCase();
+          if (low.includes("client type") && low.includes("future index")) {
+            hdrIdx = i;
+            break;
+          }
+        }
+        if (hdrIdx < 0) return null;
+        const headers = lines[hdrIdx].split(",").map((h) => h.replace(/"/g, "").trim().toLowerCase());
+        const colIdx = (needle, fb) => {
+          const idx = headers.findIndex((h) => h.includes(needle));
+          return idx >= 0 ? idx : fb;
+        };
+        const iClient = colIdx("client type", 0);
+        const iFiL = colIdx("future index long", 1);
+        const iFiS = colIdx("future index short", 2);
+        const iOiCL = colIdx("option index call long", 5);
+        const iOiPL = colIdx("option index put long", 6);
+        const iOiCS = colIdx("option index call short", 7);
+        const iOiPS = colIdx("option index put short", 8);
+
+        const toInt = (arr, idx) => {
+          if (idx >= arr.length) return 0;
+          const v = parseFloat(String(arr[idx]).replace(/[",\s]/g, ""));
+          return Number.isFinite(v) ? Math.round(v) : 0;
+        };
+
+        for (let i = hdrIdx + 1; i < lines.length; i++) {
+          const parts = lines[i].split(",");
+          if (parts.length <= iOiPS) continue;
+          const ctype = String(parts[iClient] || "").replace(/"/g, "").trim().toUpperCase();
+          if (ctype === "FII") {
+            const fiL = toInt(parts, iFiL);
+            const fiS = toInt(parts, iFiS);
+            const fiNet = fiL - fiS;
+            const fiTot = fiL + fiS;
+            const fiLPct = fiTot > 0 ? Math.round((fiL / fiTot) * 1000) / 10 : 50.0;
+            const cl = toInt(parts, iOiCL);
+            const pl = toInt(parts, iOiPL);
+            const cs = toInt(parts, iOiCS);
+            const ps = toInt(parts, iOiPS);
+            return {
+              fut_idx_long: fiL,
+              fut_idx_short: fiS,
+              fut_idx_net: fiNet,
+              fut_idx_long_pct: fiLPct,
+              opt_idx_call_long: cl,
+              opt_idx_put_long: pl,
+              opt_idx_call_short: cs,
+              opt_idx_put_short: ps,
+              opt_idx_call_net: cl - cs,
+              opt_idx_put_net: pl - ps,
+              opt_idx_buy_total: cl + pl,
+              opt_idx_buy_skew: cl - pl,
+            };
+          }
+        }
+        return null;
+      }
+
+      function recentTradingDatesDMY(count) {
+        const out = [];
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const now = new Date();
+        // Anchor to IST
+        const ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000);
+        for (let back = 0; back < 12 && out.length < (count || 6); back++) {
+          const d = new Date(ist.getTime() - back * 86400000);
+          const dow = d.getDay();
+          if (dow === 0 || dow === 6) continue;
+          const dd = String(d.getDate()).padStart(2, "0");
+          const mm = String(d.getMonth() + 1).padStart(2, "0");
+          const yyyy = d.getFullYear();
+          out.push({
+            dmy: `${dd}${mm}${yyyy}`,
+            label: `${dd}-${months[d.getMonth()]}-${yyyy}`,
+          });
+        }
+        return out;
+      }
+
+      function renderFiiFnoCard(data, sourceLabel) {
+        const body = document.getElementById("fii-fno-body");
+        const pill = document.getElementById("fii-fno-pill");
+        if (!body) return;
+        if (!data || data.fut_idx_net == null) {
+          if (pill) {
+            pill.textContent = "Awaiting NSE Participant OI";
+            pill.style.color = "#c9a15a";
+            pill.style.borderColor = "#c9a15a66";
+            pill.style.background = "#262117";
+          }
+          body.innerHTML = `<div style="color:#b8b2a6;">Could not auto-fetch NSE Participant OI CSV right now (NSE archives sometimes throttle browser proxies). Tap <b>↻ Refresh FII</b> to retry, or tap <b>✎ Manual</b> to enter today's FII Index Futures &amp; Options contracts from <a href="https://www.nseindia.com/all-reports-derivatives" target="_blank" rel="noopener" style="color:#5fa8e8;">NSE Derivatives Reports ↗</a>.</div>`;
+          return;
+        }
+
+        window.__sparrowFiiFnoData = data;
+        const fiNet = Number(data.fut_idx_net);
+        const fiL = Number(data.fut_idx_long || 0);
+        const fiS = Number(data.fut_idx_short || 0);
+        const fiLPct = data.fut_idx_long_pct != null ? Number(data.fut_idx_long_pct) : (fiL + fiS > 0 ? Math.round((fiL / (fiL + fiS)) * 1000) / 10 : 50);
+        const fiSPct = Math.round((100 - fiLPct) * 10) / 10;
+
+        const cl = Number(data.opt_idx_call_long || 0);
+        const pl = Number(data.opt_idx_put_long || 0);
+        const cs = Number(data.opt_idx_call_short || 0);
+        const ps = Number(data.opt_idx_put_short || 0);
+        const cNet = data.opt_idx_call_net != null ? Number(data.opt_idx_call_net) : (cl - cs);
+        const pNet = data.opt_idx_put_net != null ? Number(data.opt_idx_put_net) : (pl - ps);
+        const buyTot = cl + pl;
+        const buySkew = cl - pl;
+
+        const isNetShort = fiNet < 0;
+        const isExtremeShort = isNetShort && fiLPct <= 20;
+        const futCol = isNetShort ? "#f28a8a" : "#6fd1b4";
+        const futTag = isExtremeShort
+          ? "EXTREME NET SHORT · SQUEEZE RISK"
+          : (fiNet <= -25000 ? "NET SHORT · BEARISH" : (fiNet >= 25000 ? "NET LONG · BULLISH" : "NEUTRAL"));
+
+        const optBias = cl > pl * 1.12
+          ? { txt: "CE BUY HEAVY", col: "#6fd1b4", bg: "#142620" }
+          : (pl > cl * 1.12
+            ? { txt: "PE BUY HEAVY", col: "#f28a8a", bg: "#2a1719" }
+            : { txt: "HEDGED / TWO-WAY", col: "#f2c464", bg: "#262117" });
+
+        if (pill) {
+          pill.textContent = `${data.date || "Latest"} · ${isNetShort ? "NET SHORT " + fmtLakh(fiNet) : "NET LONG " + fmtLakh(fiNet)} (${fiLPct.toFixed(1)}% L)`;
+          pill.style.color = futCol;
+          pill.style.borderColor = futCol + "88";
+          pill.style.background = isNetShort ? "#2a1719" : "#142620";
+        }
+
+        const futChgHtml = data.fut_idx_net_chg != null
+          ? `<span style="color:${data.fut_idx_net_chg >= 0 ? "#6fd1b4" : "#f28a8a"};">1D Δ ${fmtSignedIN(data.fut_idx_net_chg)} (${data.fut_idx_net_chg >= 0 ? "Short Cover / Long Add" : "Fresh Shorts"})</span>`
+          : `<span style="color:#8a8377;">Source: ${sourceLabel || "NSE Participant OI"}</span>`;
+
+        const clChgHtml = data.opt_idx_call_long_chg != null
+          ? ` <span style="font-size:9.5px;color:${data.opt_idx_call_long_chg >= 0 ? "#6fd1b4" : "#f28a8a"};">(${fmtSignedIN(data.opt_idx_call_long_chg)})</span>` : "";
+        const plChgHtml = data.opt_idx_put_long_chg != null
+          ? ` <span style="font-size:9.5px;color:${data.opt_idx_put_long_chg >= 0 ? "#f28a8a" : "#6fd1b4"};">(${fmtSignedIN(data.opt_idx_put_long_chg)})</span>` : "";
+
+        // Cash flow context if available from radar
+        const fd = window.__sparrowRadarFiiDii || {};
+        const cashLine = (fd.fii_net_cr != null || fd.dii_net_cr != null)
+          ? `Cash: <b style="color:${(fd.fii_net_cr || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">FII ${fd.fii_net_cr != null ? (fd.fii_net_cr >= 0 ? "+" : "") + "₹" + fd.fii_net_cr + "Cr" : "—"}</b> / <b style="color:${(fd.dii_net_cr || 0) >= 0 ? "#6fd1b4" : "#f28a8a"};">DII ${fd.dii_net_cr != null ? (fd.dii_net_cr >= 0 ? "+" : "") + "₹" + fd.dii_net_cr + "Cr" : "—"}</b>`
+          : "Cash FII/DII updates with EOD scan";
+
+        // Actionable synthesis
+        let takeaway = "";
+        if (isExtremeShort && cl >= pl) {
+          takeaway = "FIIs are heavily Net Short in Index Futures (&le;20% Long) while buying Index Calls as hedge — watch for sharp short-covering squeeze if Nifty sustains above CPR TC / VWAP.";
+        } else if (isExtremeShort) {
+          takeaway = "FIIs are heavily Net Short (&le;20% Long) with Put buying protection — trend stays Sell-on-Rise below VWAP/ST, but respect hard SL against sudden short-covering spikes.";
+        } else if (isNetShort && pl > cl) {
+          takeaway = "FIIs hold Net Short Index Futures backed by heavier Index Put Buying — bearish institutional bias; prefer PE setups below intraday support.";
+        } else if (isNetShort && cl > pl) {
+          takeaway = "FIIs are Net Short Index Futures but actively buying Index Calls (hedging upside) — expect two-way swings; trade breakouts outside CPR.";
+        } else if (!isNetShort && cl >= pl) {
+          takeaway = "FIIs are Net Long Index Futures with Index Call Buying support — bullish institutional tailwind; prefer CE setups on dips near VWAP/Demand.";
+        } else {
+          takeaway = "FIIs are Net Long Index Futures with Put Buying hedges — constructive trend with downside hedging; respect trailing SL.";
+        }
+
+        body.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px;">
+            <div style="background:#161a20;border:1px solid ${futCol}55;border-radius:8px;padding:8px 10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;">
+                <span style="font-size:9.5px;color:#8a8377;text-transform:uppercase;">FII Index Futures (Net Contracts)</span>
+                <span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;background:${isNetShort ? "#2a1719" : "#142620"};color:${futCol};border:1px solid ${futCol}55;">${futTag}</span>
+              </div>
+              <div style="font-size:15px;font-weight:800;color:${futCol};">${fmtSignedIN(fiNet)} <span style="font-size:10.5px;font-weight:600;">${isNetShort ? "Net Short" : "Net Long"}</span></div>
+              <div style="margin:5px 0 4px;height:6px;background:#2a1719;border-radius:999px;overflow:hidden;border:1px solid #2b313b;">
+                <div style="width:${Math.max(2, Math.min(98, fiLPct))}%;height:100%;background:#3fa88a;"></div>
+              </div>
+              <div style="font-size:10px;color:#c8c2b6;">Long <b style="color:#6fd1b4;">${fmtIN(fiL)}</b> (${fiLPct.toFixed(1)}%) · Short <b style="color:#f28a8a;">${fmtIN(fiS)}</b> (${fiSPct.toFixed(1)}%)</div>
+              <div style="font-size:9.5px;margin-top:3px;">${futChgHtml}</div>
+            </div>
+
+            <div style="background:#161a20;border:1px solid #5fa8e855;border-radius:8px;padding:8px 10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;">
+                <span style="font-size:9.5px;color:#8a8377;text-transform:uppercase;">FII Index Option Buying (Long OI)</span>
+                <span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;background:${optBias.bg};color:${optBias.col};border:1px solid ${optBias.col}55;">${optBias.txt}</span>
+              </div>
+              <div style="font-size:12px;color:#e7e2d8;margin-bottom:3px;">
+                Call Buy (CE): <b style="color:#6fd1b4;">${fmtIN(cl)}</b>${clChgHtml}
+              </div>
+              <div style="font-size:12px;color:#e7e2d8;margin-bottom:4px;">
+                Put Buy (PE): <b style="color:#f28a8a;">${fmtIN(pl)}</b>${plChgHtml}
+              </div>
+              <div style="font-size:10px;color:#b8b2a6;">Total Opt Buy: <b>${fmtIN(buyTot)}</b> · Skew (CE−PE): <b style="color:${buySkew >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtSignedIN(buySkew)}</b></div>
+              ${(cs || ps) ? `<div style="font-size:9.5px;color:#8a8377;margin-top:2px;">Net CE (L−S): <b style="color:${cNet >= 0 ? "#6fd1b4" : "#f28a8a"};">${fmtSignedIN(cNet)}</b> · Net PE (L−S): <b style="color:${pNet >= 0 ? "#f28a8a" : "#6fd1b4"};">${fmtSignedIN(pNet)}</b></div>` : ""}
+            </div>
+          </div>
+
+          <div style="background:#14181e;border:1px solid #2b313b;border-radius:7px;padding:6px 9px;font-size:10.5px;color:#d6d0c4;">
+            <b style="color:#f2c464;">Institutional Takeaway:</b> ${takeaway}
+            <div style="font-size:9.5px;color:#8a8377;margin-top:3px;">${cashLine} · As of <b>${data.date || "Latest"}</b>${data.prev_date ? ` (vs ${data.prev_date})` : ""} · Analytical &amp; educational research only.</div>
+          </div>
+        `;
+
+        // Refresh Next-Day Game Plan so it picks up FII F&O drivers immediately
+        if (typeof window.renderNextDayPlan === "function") {
+          try { window.renderNextDayPlan(); } catch (_e) {}
+        }
+      }
+
+      window.__sparrowRenderFiiFno = renderFiiFnoCard;
+      window.__sparrowParseParticipantOiCsv = parseNseParticipantOiCsv;
+
+      async function fetchLiveFiiFno(forceRefresh) {
+        const pill = document.getElementById("fii-fno-pill");
+        // 1. Check manual override first unless forceRefresh explicitly cleared it
+        if (!forceRefresh) {
+          try {
+            const man = JSON.parse(localStorage.getItem(FII_FNO_MANUAL_KEY) || "null");
+            if (man && man.fut_idx_net != null) {
+              renderFiiFnoCard(man, "Manual Entry");
+              return man;
+            }
+          } catch (_e) {}
+        }
+
+        // 2. Check Radar EOD JSON if already loaded and not forcing live fetch
+        if (!forceRefresh && window.__sparrowRadarFiiFno && window.__sparrowRadarFiiFno.fut_idx_net != null) {
+          renderFiiFnoCard(window.__sparrowRadarFiiFno, "EOD Scan");
+          return window.__sparrowRadarFiiFno;
+        }
+
+        // 3. Check 6h localStorage cache
+        if (!forceRefresh) {
+          try {
+            const cached = JSON.parse(localStorage.getItem(FII_FNO_CACHE_KEY) || "null");
+            if (cached && cached.data && cached.data.fut_idx_net != null && (Date.now() - cached.ts) < FII_FNO_TTL_MS) {
+              renderFiiFnoCard(cached.data, "Cached NSE OI");
+              return cached.data;
+            }
+          } catch (_e) {}
+        }
+
+        if (pill) {
+          pill.textContent = "Fetching NSE Participant OI...";
+          pill.style.color = "#5fa8e8";
+        }
+
+        // 4. Fetch latest 2 trading days from NSE Archives via CORS relay
+        const dates = recentTradingDatesDMY(6);
+        const found = [];
+        for (const d of dates) {
+          const url = `https://nsearchives.nseindia.com/content/nsccl/fao_participant_oi_${d.dmy}.csv`;
+          try {
+            const csv = await fetchWithCorsRelay(url, 6000);
+            const parsed = parseNseParticipantOiCsv(csv);
+            if (parsed) {
+              found.push({ label: d.label, data: parsed });
+              if (found.length >= 2) break;
+            }
+          } catch (_e) {}
+        }
+
+        if (found.length) {
+          const cur = Object.assign({}, found[0].data, { date: found[0].label });
+          if (found.length >= 2) {
+            const prev = found[1].data;
+            cur.prev_date = found[1].label;
+            cur.fut_idx_net_chg = cur.fut_idx_net - prev.fut_idx_net;
+            cur.opt_idx_call_long_chg = cur.opt_idx_call_long - prev.opt_idx_call_long;
+            cur.opt_idx_put_long_chg = cur.opt_idx_put_long - prev.opt_idx_put_long;
+            cur.opt_idx_call_net_chg = cur.opt_idx_call_net - prev.opt_idx_call_net;
+            cur.opt_idx_put_net_chg = cur.opt_idx_put_net - prev.opt_idx_put_net;
+          }
+          try {
+            localStorage.setItem(FII_FNO_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: cur }));
+          } catch (_e) {}
+          renderFiiFnoCard(cur, "NSE Live Archive");
+          return cur;
+        }
+
+        // Stale cache fallback
+        try {
+          const stale = JSON.parse(localStorage.getItem(FII_FNO_CACHE_KEY) || "null");
+          if (stale && stale.data && stale.data.fut_idx_net != null) {
+            renderFiiFnoCard(stale.data, "Cached NSE OI (Stale)");
+            return stale.data;
+          }
+        } catch (_e) {}
+
+        renderFiiFnoCard(null);
+        return null;
+      }
+
+      // Wire FII F&O Card controls
+      const fiiRefBtn = document.getElementById("fii-fno-refresh-btn");
+      if (fiiRefBtn) fiiRefBtn.addEventListener("click", () => {
+        fetchLiveFiiFno(true).catch(() => {});
+      });
+      const fiiEditBtn = document.getElementById("fii-fno-edit-btn");
+      const fiiManPanel = document.getElementById("fii-fno-manual-panel");
+      if (fiiEditBtn && fiiManPanel) {
+        fiiEditBtn.addEventListener("click", () => {
+          const open = fiiManPanel.style.display === "none";
+          fiiManPanel.style.display = open ? "block" : "none";
+          if (open && window.__sparrowFiiFnoData) {
+            const d = window.__sparrowFiiFnoData;
+            const setV = (id, v) => { const x = document.getElementById(id); if (x && v != null) x.value = String(v); };
+            setV("fii-m-fl", d.fut_idx_long);
+            setV("fii-m-fs", d.fut_idx_short);
+            setV("fii-m-cl", d.opt_idx_call_long);
+            setV("fii-m-pl", d.opt_idx_put_long);
+            setV("fii-m-cs", d.opt_idx_call_short);
+            setV("fii-m-ps", d.opt_idx_put_short);
+          }
+        });
+      }
+      const fiiCancelBtn = document.getElementById("fii-m-cancel-btn");
+      if (fiiCancelBtn && fiiManPanel) {
+        fiiCancelBtn.addEventListener("click", () => { fiiManPanel.style.display = "none"; });
+      }
+      const fiiSaveBtn = document.getElementById("fii-m-save-btn");
+      if (fiiSaveBtn) {
+        fiiSaveBtn.addEventListener("click", () => {
+          const num = (id) => { const v = parseFloat(document.getElementById(id)?.value || "0"); return Number.isFinite(v) ? Math.round(v) : 0; };
+          const fiL = num("fii-m-fl"), fiS = num("fii-m-fs");
+          const cl = num("fii-m-cl"), pl = num("fii-m-pl");
+          const cs = num("fii-m-cs"), ps = num("fii-m-ps");
+          if (!fiL && !fiS && !cl && !pl) return;
+          const fiTot = fiL + fiS;
+          const obj = {
+            date: "Manual (" + new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) + ")",
+            fut_idx_long: fiL,
+            fut_idx_short: fiS,
+            fut_idx_net: fiL - fiS,
+            fut_idx_long_pct: fiTot > 0 ? Math.round((fiL / fiTot) * 1000) / 10 : 50,
+            opt_idx_call_long: cl,
+            opt_idx_put_long: pl,
+            opt_idx_call_short: cs,
+            opt_idx_put_short: ps,
+            opt_idx_call_net: cl - cs,
+            opt_idx_put_net: pl - ps,
+            opt_idx_buy_total: cl + pl,
+            opt_idx_buy_skew: cl - pl,
+          };
+          try { localStorage.setItem(FII_FNO_MANUAL_KEY, JSON.stringify(obj)); } catch (_e) {}
+          if (fiiManPanel) fiiManPanel.style.display = "none";
+          renderFiiFnoCard(obj, "Manual Entry");
+        });
+      }
+      const fiiClearBtn = document.getElementById("fii-m-clear-btn");
+      if (fiiClearBtn) {
+        fiiClearBtn.addEventListener("click", () => {
+          try { localStorage.removeItem(FII_FNO_MANUAL_KEY); } catch (_e) {}
+          if (fiiManPanel) fiiManPanel.style.display = "none";
+          fetchLiveFiiFno(true).catch(() => {});
+        });
+      }
+
+      // Auto-load FII Index F&O on page boot (after brief delay so radar JSON settles first)
+      setTimeout(() => { fetchLiveFiiFno(false).catch(() => {}); }, 900);
 
       // Initialize Watchlist badge on load
       syncWatchlistTabCount();
