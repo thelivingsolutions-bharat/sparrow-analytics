@@ -498,6 +498,8 @@
             </div>
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
               <span id="wl-status-pill" class="mono" style="font-size:9.5px;color:#9aa3b2;">Tap Refresh for live LTP &amp; 30m/1H</span>
+              <button id="wl-sort-ready-btn" type="button" class="btn" style="padding:3px 8px;font-size:10px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a88;" title="Sort A+ Ready to top / Wait to bottom">A+ Ready &#9650;</button>
+              <button id="wl-sort-trend-btn" type="button" class="btn" style="padding:3px 8px;font-size:10px;font-weight:700;color:#5fa8e8;background:#142230;border-color:#5fa8e866;" title="Sort 30m &amp; 1H Trend Ascending / Descending">Trend &#8645;</button>
               <button id="wl-refresh-btn" type="button" class="btn" style="padding:3px 9px;font-size:10px;font-weight:700;color:#6fd1b4;background:#142822;border-color:#3fa88a;">&#8635; Refresh Watchlist</button>
             </div>
           </div>
@@ -519,12 +521,12 @@
             <table class="mono" style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.38;min-width:860px;">
               <thead>
                 <tr style="background:#161a20;color:#f2c464;text-align:left;border-bottom:1px solid #2b313b;">
-                  <th style="padding:6px 8px;">Stock</th>
+                  <th id="wl-th-ready" style="padding:6px 8px;cursor:pointer;user-select:none;" title="Click to sort A+ Ready up / Wait down">Stock · A+ Ready <span id="wl-th-ready-arrow" style="color:#6fd1b4;">&#9650;</span></th>
                   <th style="padding:6px 8px;">LTP</th>
                   <th style="padding:6px 8px;">Technical Setup</th>
                   <th style="padding:6px 8px;">Financials (MCap / P/E / Q2)</th>
                   <th style="padding:6px 8px;">Fresh Catalyst / News</th>
-                  <th style="padding:6px 8px;">Trend (30m &amp; 1H)</th>
+                  <th id="wl-th-trend" style="padding:6px 8px;cursor:pointer;user-select:none;" title="Click to sort Trend Ascending / Descending">Trend (30m &amp; 1H) <span id="wl-th-trend-arrow" style="color:#9aa3b2;">&#8645;</span></th>
                   <th style="padding:6px 8px;">Trigger / SL / Target (&#8377;)</th>
                 </tr>
               </thead>
@@ -11148,15 +11150,167 @@
         }
       }
 
+      // Default sort: A+ Ready ▲ (A+ Ready at top, Wait at bottom)
+      let wlSortState = { mode: "ready", dir: "desc" };
+
+      function computeExecReadiness(pro, t30, t1h, ltpVal) {
+        if (!pro && !t30 && !t1h) {
+          return { tier: 0, score: 0, side: "NONE", label: "WAIT", shortNote: "Loading data" };
+        }
+        const bullAligned = (t30 === "BULL" && t1h === "BULL");
+        const bearAligned = (t30 === "BEAR" && t1h === "BEAR");
+        if (!bullAligned && !bearAligned) {
+          const reason = (t30 && t1h) ? "Mixed 30m/1H" : "Pending 30m/1H";
+          return { tier: 1, score: 1, side: "NONE", label: "WAIT", shortNote: reason };
+        }
+        const side = bullAligned ? "BUY" : "SELL";
+        const spot = (ltpVal != null && ltpVal > 0) ? Number(ltpVal) : (pro && pro.spot ? Number(pro.spot) : 0);
+        const vwapOk = !!(pro && pro.vwap != null && spot > 0 && (bullAligned ? spot >= pro.vwap : spot <= pro.vwap));
+        const stOk = !!(pro && (bullAligned ? pro.stDir === "BULL" : pro.stDir === "BEAR"));
+        const adxVal = (pro && pro.adxObj && pro.adxObj.adx != null) ? Number(pro.adxObj.adx) : 0;
+        const adxOk = adxVal >= 22;
+        const volOk = !!(pro && (pro.isVolShocker || (pro.volRatio != null && Number(pro.volRatio) >= 1.5)));
+        const sqzOk = !!(pro && ((pro.cprWidthPct != null && Number(pro.cprWidthPct) <= 0.35) || /SQZ/i.test(String(pro.atrVerdict || ""))));
+        const fuelOk = volOk || sqzOk;
+        const score = 1 + (vwapOk ? 1 : 0) + (stOk ? 1 : 0) + (adxOk ? 1 : 0) + (fuelOk ? 1 : 0);
+        const checks = [
+          vwapOk ? "VWAP✓" : "VWAP✗",
+          stOk ? "ST✓" : "ST✗",
+          adxOk ? "ADX✓" : "",
+          volOk ? "Vol✓" : (sqzOk ? "SQZ✓" : ""),
+        ].filter(Boolean).join(" ");
+
+        if (vwapOk && stOk && score >= 4) {
+          return { tier: 3, score, side, label: `A+ READY`, shortNote: `${score}/5 · ${checks}` };
+        }
+        if (score >= 3 && (vwapOk || stOk)) {
+          return { tier: 2, score, side, label: "WATCH", shortNote: `${score}/5 · ${checks}` };
+        }
+        return { tier: 1, score, side: "NONE", label: "WAIT", shortNote: `${score}/5 · ${checks || "Weak setup"}` };
+      }
+
+      function computeTrendRank(t30, t1h) {
+        if (t30 === "BULL" && t1h === "BULL") return 5;
+        if ((t30 === "BULL" && t1h !== "BEAR") || (t1h === "BULL" && t30 !== "BEAR")) return 4;
+        if ((t30 === "BULL" && t1h === "BEAR") || (t30 === "BEAR" && t1h === "BULL")) return 3;
+        if (t30 === "BEAR" && t1h === "BEAR") return 1;
+        if ((t30 === "BEAR" && t1h !== "BULL") || (t1h === "BEAR" && t30 !== "BULL")) return 2;
+        return 0;
+      }
+
+      function syncWlSortUi() {
+        const bReady = document.getElementById("wl-sort-ready-btn");
+        const bTrend = document.getElementById("wl-sort-trend-btn");
+        const aReady = document.getElementById("wl-th-ready-arrow");
+        const aTrend = document.getElementById("wl-th-trend-arrow");
+        if (bReady) {
+          if (wlSortState.mode === "ready" && wlSortState.dir === "desc") {
+            bReady.innerHTML = "A+ Ready &#9650;";
+            bReady.style.borderColor = "#6fd1b4";
+            bReady.style.color = "#6fd1b4";
+            bReady.style.background = "#143025";
+          } else if (wlSortState.mode === "ready" && wlSortState.dir === "asc") {
+            bReady.innerHTML = "Wait &#9650; · Ready &#9660;";
+            bReady.style.borderColor = "#f2c464";
+            bReady.style.color = "#f2c464";
+            bReady.style.background = "#252014";
+          } else {
+            bReady.innerHTML = "A+ Ready &#8645;";
+            bReady.style.borderColor = "#3c4452";
+            bReady.style.color = "#9aa3b2";
+            bReady.style.background = "#161a20";
+          }
+        }
+        if (bTrend) {
+          if (wlSortState.mode === "trend" && wlSortState.dir === "desc") {
+            bTrend.innerHTML = "Trend &#9650; (Bull→Bear)";
+            bTrend.style.borderColor = "#6fd1b4";
+            bTrend.style.color = "#6fd1b4";
+            bTrend.style.background = "#143025";
+          } else if (wlSortState.mode === "trend" && wlSortState.dir === "asc") {
+            bTrend.innerHTML = "Trend &#9660; (Bear→Bull)";
+            bTrend.style.borderColor = "#f28a8a";
+            bTrend.style.color = "#f28a8a";
+            bTrend.style.background = "#2a1618";
+          } else {
+            bTrend.innerHTML = "Trend &#8645;";
+            bTrend.style.borderColor = "#5fa8e866";
+            bTrend.style.color = "#5fa8e8";
+            bTrend.style.background = "#142230";
+          }
+        }
+        if (aReady) {
+          aReady.innerHTML = wlSortState.mode === "ready" ? (wlSortState.dir === "desc" ? "&#9650;" : "&#9660;") : "&#8645;";
+          aReady.style.color = wlSortState.mode === "ready" ? (wlSortState.dir === "desc" ? "#6fd1b4" : "#f2c464") : "#9aa3b2";
+        }
+        if (aTrend) {
+          aTrend.innerHTML = wlSortState.mode === "trend" ? (wlSortState.dir === "desc" ? "&#9650;" : "&#9660;") : "&#8645;";
+          aTrend.style.color = wlSortState.mode === "trend" ? (wlSortState.dir === "desc" ? "#6fd1b4" : "#f28a8a") : "#9aa3b2";
+        }
+      }
+
+      function toggleWlSort(mode) {
+        if (wlSortState.mode !== mode) {
+          wlSortState = { mode, dir: "desc" };
+        } else if (wlSortState.dir === "desc") {
+          wlSortState = { mode, dir: "asc" };
+        } else {
+          wlSortState = { mode: "none", dir: "desc" };
+        }
+        syncWlSortUi();
+        renderWatchlistTable();
+      }
+
+      window.__sparrowComputeExecReadiness = computeExecReadiness;
+      window.__sparrowComputeTrendRank = computeTrendRank;
+
       function renderWatchlistTable() {
         syncWatchlistTabCount();
+        syncWlSortUi();
         const tbody = document.getElementById("radar-watchlist-tbody");
         if (!tbody) return;
-        const items = getActiveWatchlistItems();
-        if (!items.length) {
+        const rawItems = getActiveWatchlistItems();
+        if (!rawItems.length) {
           tbody.innerHTML = '<tr><td colspan="7" style="padding:12px 8px;color:#9aa3b2;text-align:center;">Your watchlist is empty. Search any stock above or tap &#9734; on any Radar stock to add it.</td></tr>';
           return;
         }
+        // Precompute readiness & trend rank for sorting
+        const enriched = rawItems.map((item, origIdx) => {
+          const rMatch = findRadarMatch(item.symbol);
+          const rRow = rMatch ? rMatch.row : null;
+          const live = wlLiveCache[item.symbol] || {};
+          const pro = live.pro_tech || (rRow && rRow.pro_tech) || proTechCache[item.symbol] || null;
+          const ltpVal = live.ltp != null ? live.ltp : (rRow && rRow.live_ltp != null ? rRow.live_ltp : (rRow ? rRow.close : null));
+          const t30 = live.trend_30m || (rRow && rRow.trend_30m) || (pro && pro.trend_30m) || null;
+          const t1h = live.trend_1h || (rRow && rRow.trend_1h) || (pro && pro.trend_1h) || null;
+          const ready = computeExecReadiness(pro, t30, t1h, ltpVal);
+          const trendRank = computeTrendRank(t30, t1h);
+          return { item, origIdx, rMatch, rRow, live, pro, ltpVal, t30, t1h, ready, trendRank };
+        });
+
+        if (wlSortState.mode === "ready") {
+          enriched.sort((a, b) => {
+            const ka = a.ready.tier * 10 + a.ready.score;
+            const kb = b.ready.tier * 10 + b.ready.score;
+            if (ka !== kb) return wlSortState.dir === "desc" ? (kb - ka) : (ka - kb);
+            if (a.trendRank !== b.trendRank) return b.trendRank - a.trendRank;
+            return a.origIdx - b.origIdx;
+          });
+        } else if (wlSortState.mode === "trend") {
+          enriched.sort((a, b) => {
+            // Keep pending/0 at bottom in both directions
+            if (a.trendRank === 0 && b.trendRank !== 0) return 1;
+            if (b.trendRank === 0 && a.trendRank !== 0) return -1;
+            if (a.trendRank !== b.trendRank) {
+              return wlSortState.dir === "desc" ? (b.trendRank - a.trendRank) : (a.trendRank - b.trendRank);
+            }
+            const ka = a.ready.tier * 10 + a.ready.score;
+            const kb = b.ready.tier * 10 + b.ready.score;
+            if (ka !== kb) return kb - ka;
+            return a.origIdx - b.origIdx;
+          });
+        }
+
         const tPill = (lbl, dir) => {
           if (!dir) return "";
           const st = dir === "BULL"
@@ -11164,11 +11318,8 @@
             : (dir === "BEAR" ? "background:#331818;color:#f28a8a;border:1px solid #d96b6b88;" : "background:#252218;color:#f2c464;border:1px solid #c9a15a66;");
           return `<span style="padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;${st}">${lbl} ${dir}</span>`;
         };
-        tbody.innerHTML = items.map((item, i) => {
-          const rMatch = findRadarMatch(item.symbol);
-          const rRow = rMatch ? rMatch.row : null;
-          const live = wlLiveCache[item.symbol] || {};
-          const pro = live.pro_tech || (rRow && rRow.pro_tech) || proTechCache[item.symbol] || null;
+        tbody.innerHTML = enriched.map((row, i) => {
+          const { item, rMatch, rRow, live, pro, ready } = row;
           const isFno = live.isFno != null ? live.isFno : (rMatch ? rMatch.isFno : !!item.isFno);
           const secBadge = typeof window.__sparrowRenderSectorPill === "function" ? window.__sparrowRenderSectorPill(item.symbol, item.sector || (rRow && rRow.sector)) : "";
 
@@ -11179,6 +11330,13 @@
           const segTag = isFno
             ? `<span style="padding:1px 4px;border-radius:4px;font-size:8.5px;font-weight:700;background:#142230;color:#5fa8e8;border:1px solid #5fa8e866;">F&amp;O</span>`
             : `<span style="padding:1px 4px;border-radius:4px;font-size:8.5px;font-weight:700;background:#1e232b;color:#c8c2b6;border:1px solid #3c4452;">SWING</span>`;
+          const readyBadge = ready.tier === 3
+            ? (ready.side === "BUY"
+              ? `<div style="margin-top:3px;"><span title="${safeEsc(ready.shortNote)}" style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:8.5px;font-weight:800;background:#123828;color:#6fd1b4;border:1px solid #6fd1b4;">&#9650; A+ READY BUY</span><span style="font-size:8px;color:#8faea3;margin-left:4px;">${safeEsc(ready.shortNote)}</span></div>`
+              : `<div style="margin-top:3px;"><span title="${safeEsc(ready.shortNote)}" style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:8.5px;font-weight:800;background:#3a1618;color:#f28a8a;border:1px solid #f28a8a;">&#9660; A+ READY SELL</span><span style="font-size:8px;color:#c99696;margin-left:4px;">${safeEsc(ready.shortNote)}</span></div>`)
+            : (ready.tier === 2
+              ? `<div style="margin-top:3px;"><span title="${safeEsc(ready.shortNote)}" style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:8.5px;font-weight:700;background:#262115;color:#f2c464;border:1px solid #c9a15a88;">&#9679; WATCH ${safeEsc(ready.side)}</span><span style="font-size:8px;color:#a89b7e;margin-left:4px;">${safeEsc(ready.shortNote)}</span></div>`
+              : `<div style="margin-top:3px;"><span title="${safeEsc(ready.shortNote)}" style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:8.5px;font-weight:700;background:#1a1e24;color:#8a92a0;border:1px solid #303744;">&#9660; WAIT</span><span style="font-size:8px;color:#747c8a;margin-left:4px;">${safeEsc(ready.shortNote)}</span></div>`);
 
           // Col 2: LTP
           const ltpVal = live.ltp != null ? live.ltp : (rRow && rRow.live_ltp != null ? rRow.live_ltp : (rRow ? rRow.close : null));
@@ -11245,6 +11403,7 @@
                 ${segTag}
                 <button type="button" class="wl-rem-btn" data-symbol="${safeEsc(item.symbol)}" title="Remove from Watchlist" style="background:none;border:none;color:#f28a8a;cursor:pointer;font-size:10px;padding:0 3px;">&#10005;</button>
               </div>
+              ${readyBadge}
               <div style="font-size:9px;color:#8a8377;">${safeEsc(item.sector || (rRow && rRow.sector) || "NSE Equity")}${rRow && rRow.score ? ` · <b style="color:#f2c464;">${rRow.score}/100</b>` : ""}</div>
               ${secBadge}
             </td>
@@ -11793,6 +11952,14 @@
         if (wlBulkName) wlBulkName.value = "";
         if (wlBulkPanel) wlBulkPanel.style.display = "none";
       });
+      const wlSortReadyBtn = document.getElementById("wl-sort-ready-btn");
+      if (wlSortReadyBtn) wlSortReadyBtn.addEventListener("click", () => toggleWlSort("ready"));
+      const wlSortTrendBtn = document.getElementById("wl-sort-trend-btn");
+      if (wlSortTrendBtn) wlSortTrendBtn.addEventListener("click", () => toggleWlSort("trend"));
+      const wlThReady = document.getElementById("wl-th-ready");
+      if (wlThReady) wlThReady.addEventListener("click", () => toggleWlSort("ready"));
+      const wlThTrend = document.getElementById("wl-th-trend");
+      if (wlThTrend) wlThTrend.addEventListener("click", () => toggleWlSort("trend"));
       const wlClearBtn = document.getElementById("wl-clear-btn");
       if (wlClearBtn) wlClearBtn.addEventListener("click", () => clearActiveWatchlist());
       const wlDelBtn = document.getElementById("wl-del-btn");
