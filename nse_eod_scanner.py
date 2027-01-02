@@ -347,10 +347,16 @@ def _parse_participant_oi_csv(text: str) -> dict[str, Any] | None:
     i_client = col_idx("client type", 0)
     i_fi_l = col_idx("future index long", 1)
     i_fi_s = col_idx("future index short", 2)
+    i_fs_l = col_idx("future stock long", 3)
+    i_fs_s = col_idx("future stock short", 4)
     i_oi_cl = col_idx("option index call long", 5)
     i_oi_pl = col_idx("option index put long", 6)
     i_oi_cs = col_idx("option index call short", 7)
     i_oi_ps = col_idx("option index put short", 8)
+    i_os_cl = col_idx("option stock call long", 9)
+    i_os_pl = col_idx("option stock put long", 10)
+    i_os_cs = col_idx("option stock call short", 11)
+    i_os_ps = col_idx("option stock put short", 12)
 
     def to_int(parts: list[str], idx: int) -> int:
         if idx >= len(parts):
@@ -372,15 +378,28 @@ def _parse_participant_oi_csv(text: str) -> dict[str, Any] | None:
             fi_net = fi_l - fi_s
             fi_tot = fi_l + fi_s
             fi_lpct = round((fi_l / fi_tot) * 100.0, 1) if fi_tot > 0 else 50.0
+            fs_l = to_int(parts, i_fs_l)
+            fs_s = to_int(parts, i_fs_s)
+            fs_net = fs_l - fs_s
+            fs_tot = fs_l + fs_s
+            fs_lpct = round((fs_l / fs_tot) * 100.0, 1) if fs_tot > 0 else 50.0
             cl = to_int(parts, i_oi_cl)
             pl = to_int(parts, i_oi_pl)
             cs = to_int(parts, i_oi_cs)
             ps = to_int(parts, i_oi_ps)
+            scl = to_int(parts, i_os_cl)
+            spl = to_int(parts, i_os_pl)
+            scs = to_int(parts, i_os_cs)
+            sps = to_int(parts, i_os_ps)
             return {
                 "fut_idx_long": fi_l,
                 "fut_idx_short": fi_s,
                 "fut_idx_net": fi_net,
                 "fut_idx_long_pct": fi_lpct,
+                "fut_stk_long": fs_l,
+                "fut_stk_short": fs_s,
+                "fut_stk_net": fs_net,
+                "fut_stk_long_pct": fs_lpct,
                 "opt_idx_call_long": cl,
                 "opt_idx_put_long": pl,
                 "opt_idx_call_short": cs,
@@ -389,6 +408,14 @@ def _parse_participant_oi_csv(text: str) -> dict[str, Any] | None:
                 "opt_idx_put_net": pl - ps,
                 "opt_idx_buy_total": cl + pl,
                 "opt_idx_buy_skew": cl - pl,
+                "opt_stk_call_long": scl,
+                "opt_stk_put_long": spl,
+                "opt_stk_call_short": scs,
+                "opt_stk_put_short": sps,
+                "opt_stk_call_net": scl - scs,
+                "opt_stk_put_net": spl - sps,
+                "opt_stk_buy_total": scl + spl,
+                "opt_stk_buy_skew": scl - spl,
             }
     return None
 
@@ -428,6 +455,9 @@ def fetch_fii_fno_participant_oi(sess: requests.Session, cand_dates: list[dateti
         out["opt_idx_put_long_chg"] = cur["opt_idx_put_long"] - prev["opt_idx_put_long"]
         out["opt_idx_call_net_chg"] = cur["opt_idx_call_net"] - prev["opt_idx_call_net"]
         out["opt_idx_put_net_chg"] = cur["opt_idx_put_net"] - prev["opt_idx_put_net"]
+        out["fut_stk_net_chg"] = cur["fut_stk_net"] - prev["fut_stk_net"]
+        out["opt_stk_call_long_chg"] = cur["opt_stk_call_long"] - prev["opt_stk_call_long"]
+        out["opt_stk_put_long_chg"] = cur["opt_stk_put_long"] - prev["opt_stk_put_long"]
 
     fi_net = out["fut_idx_net"]
     fi_lpct = out["fut_idx_long_pct"]
@@ -453,6 +483,74 @@ def fetch_fii_fno_participant_oi(sess: requests.Session, cand_dates: list[dateti
         f"Idx Opt Buy CE {cl:,} / PE {pl:,}"
     )
     return out
+
+
+
+def fetch_fii_derivatives_stats_cr(sess: requests.Session, cand_dates: list[datetime]) -> dict[str, Any]:
+    """Fetch NSE daily FII Derivatives Stats XLS for Net Buy/Sell in Rs. Cr (Idx Fut, Idx Opt, Stk Fut, Stk Opt)."""
+    seen: set[str] = set()
+    for d in cand_dates:
+        dstr = d.strftime("%d-%b-%Y")
+        if dstr in seen:
+            continue
+        seen.add(dstr)
+        url = f"https://nsearchives.nseindia.com/content/fo/fii_stats_{dstr}.xls"
+        try:
+            r = sess.get(url, timeout=15)
+            if r.status_code != 200 or len(r.content) < 500:
+                continue
+            df = None
+            try:
+                df = pd.read_excel(io.BytesIO(r.content), header=None)
+            except Exception:
+                try:
+                    tables = pd.read_html(io.BytesIO(r.content))
+                    if tables:
+                        df = tables[0]
+                except Exception:
+                    df = None
+            if df is None or df.empty:
+                continue
+
+            res: dict[str, Any] = {"date": dstr}
+            label_map = {
+                "INDEX FUTURES": "idx_fut_cr",
+                "INDEX OPTIONS": "idx_opt_cr",
+                "STOCK FUTURES": "stk_fut_cr",
+                "STOCK OPTIONS": "stk_opt_cr",
+            }
+            for _, row in df.iterrows():
+                vals = [str(x).strip() for x in row.tolist()]
+                if not vals:
+                    continue
+                first = vals[0].upper()
+                for key, field in label_map.items():
+                    if first == key or first.startswith(key):
+                        nums: list[float] = []
+                        for cell in vals[1:]:
+                            clean = cell.replace(",", "").strip()
+                            try:
+                                v = float(clean)
+                                if pd.notna(v):
+                                    nums.append(v)
+                            except Exception:
+                                pass
+                        # NSE fii_stats columns: Buy Contracts, Buy Amt (Cr), Sell Contracts, Sell Amt (Cr), OI Contracts, OI Amt (Cr)
+                        if len(nums) >= 4:
+                            buy_cr = nums[1]
+                            sell_cr = nums[3]
+                            res[field] = round(buy_cr - sell_cr, 2)
+                            res[field + "_buy"] = round(buy_cr, 2)
+                            res[field + "_sell"] = round(sell_cr, 2)
+            if any(k in res for k in ("idx_fut_cr", "idx_opt_cr", "stk_fut_cr", "stk_opt_cr")):
+                print(
+                    f"[OK] FII Deriv Stats Cr ({dstr}): IdxFut {res.get('idx_fut_cr')} | "
+                    f"IdxOpt {res.get('idx_opt_cr')} | StkFut {res.get('stk_fut_cr')} | StkOpt {res.get('stk_opt_cr')}"
+                )
+                return res
+        except Exception as e:
+            print(f"[WARN] FII Deriv Stats XLS fetch failed ({dstr}): {e}")
+    return {}
 
 
 def fetch_bulk_block_buyers(sess: requests.Session) -> dict[str, list[str]]:
@@ -1336,6 +1434,9 @@ def run_eod_scan(out_path: str) -> None:
     fno_set, oi_map = fetch_fno_oi_map(sess, [scan_dt] + cand_dates)
     fii_flow = fetch_fii_dii_activity(sess)
     fii_fno = fetch_fii_fno_participant_oi(sess, [scan_dt] + cand_dates)
+    fii_stats_cr = fetch_fii_derivatives_stats_cr(sess, [scan_dt] + cand_dates)
+    if fii_stats_cr:
+        fii_fno['stats_cr'] = fii_stats_cr
     bulk_buyers = fetch_bulk_block_buyers(sess)
     ann_map = fetch_corporate_announcements(sess, scan_dt)
     nifty = fetch_nifty_snapshot()
