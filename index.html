@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <!--
   Sparrow Analytics v1.0 (Commercial Trial Edition)
@@ -4950,9 +4949,9 @@
           window.__sparrowRadarFiiDii = fd;
           if (data.fii_fno && data.fii_fno.fut_idx_net != null) {
             window.__sparrowRadarFiiFno = data.fii_fno;
-            if (typeof window.__sparrowRenderFiiFno === "function") {
-              try { window.__sparrowRenderFiiFno(data.fii_fno, "EOD Scan"); } catch (_e) {}
-            }
+          }
+          if (typeof window.__sparrowRenderFiiFno === "function") {
+            try { window.__sparrowRenderFiiFno(window.__sparrowFiiFnoData || window.__sparrowRadarFiiFno || null, "EOD Scan"); } catch (_e) {}
           }
           const ff = (data.fii_fno && data.fii_fno.fut_idx_net != null) ? data.fii_fno : (window.__sparrowFiiFnoData || null);
           const fiiFnoTxt = (ff && ff.fut_idx_net != null)
@@ -6936,13 +6935,6 @@
               (() => {
                 if (!s || s.spotNum == null) return row("15g. Trade Plan", `<span style="color:#8a8377;">—</span>`, "Waiting for live spot", "quick-summary-container");
                 const spot = Number(s.spotNum);
-        if (spot > 1000 && String(sym).toUpperCase().includes("NIFTY") && !String(sym).toUpperCase().includes("BANK")) {
-          const nfSpan = document.getElementById("radar-nifty-live-span");
-          if (nfSpan) {
-            const cPct = s.chgPct != null && Number.isFinite(Number(s.chgPct)) ? ` (${Number(s.chgPct) >= 0 ? "+" : ""}${Number(s.chgPct).toFixed(2)}%)` : "";
-            nfSpan.innerHTML = `NIFTY 50: <b style="color:#6fd1b4;">${spot.toFixed(2)}</b>${cPct}`;
-          }
-        }
                 const wPct = s.weightedPct != null ? Number(s.weightedPct) : 0;
                 const st = String(s.st5m || "");
                 const stLvl = s.st5mLevel != null ? Number(s.st5mLevel) : null;
@@ -7630,6 +7622,13 @@
 
         const sym = s.symbolLabel || "INDEX";
         const spot = Number(s.spotNum);
+        if (spot > 1000 && String(sym).toUpperCase().includes("NIFTY") && !String(sym).toUpperCase().includes("BANK")) {
+          const nfSpan = document.getElementById("radar-nifty-live-span");
+          if (nfSpan) {
+            const cPct = s.chgPct != null && Number.isFinite(Number(s.chgPct)) ? ` (${Number(s.chgPct) >= 0 ? "+" : ""}${Number(s.chgPct).toFixed(2)}%)` : "";
+            nfSpan.innerHTML = `NIFTY 50: <b style="color:#6fd1b4;">${spot.toFixed(2)}</b>${cPct}`;
+          }
+        }
         const f1 = (v) => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(1) : "—";
         const f0 = (v) => (v != null && Number.isFinite(Number(v))) ? Math.round(Number(v)).toString() : "—";
 
@@ -11812,14 +11811,51 @@
         const body = document.getElementById("fii-fno-body");
         const pill = document.getElementById("fii-fno-pill");
         if (!body) return;
+        const fdNow = window.__sparrowRadarFiiDii || {};
+        const scNow = (data && data.stats_cr) ? data.stats_cr : {};
+        const buildCrTable = (fdObj, scObj, dateLbl) => {
+          const rows = [
+            { lbl: "FII CM*", val: fdObj.fii_net_cr != null ? Number(fdObj.fii_net_cr) : null },
+            { lbl: "DII CM*", val: fdObj.dii_net_cr != null ? Number(fdObj.dii_net_cr) : null },
+            { lbl: "FII Idx Fut", val: scObj.idx_fut_cr != null ? Number(scObj.idx_fut_cr) : null },
+            { lbl: "FII Idx Opt", val: scObj.idx_opt_cr != null ? Number(scObj.idx_opt_cr) : null },
+            { lbl: "FII Stk Fut", val: scObj.stk_fut_cr != null ? Number(scObj.stk_fut_cr) : null },
+            { lbl: "FII Stk Opt", val: scObj.stk_opt_cr != null ? Number(scObj.stk_opt_cr) : null },
+          ];
+          const vals = rows.map((r) => r.val).filter((v) => v != null && Number.isFinite(v));
+          const maxAbs = Math.max(100, ...vals.map((v) => Math.abs(v)));
+          const rHtml = rows.map((r) => {
+            const hasV = r.val != null && Number.isFinite(r.val);
+            const col = !hasV ? "#666b73" : (r.val >= 0 ? "#6fd1b4" : "#f28a8a");
+            const vStr = hasV ? (r.val > 0 ? "+" : "") + r.val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "— (Run EOD / Manual)";
+            const pct = hasV ? Math.max(3, Math.min(100, Math.round((Math.abs(r.val) / maxAbs) * 100))) : 0;
+            const bar = hasV
+              ? (r.val < 0
+                ? `<div style="display:flex;align-items:center;justify-content:flex-end;width:50%;padding-right:2px;"><div style="height:7px;width:${pct}%;background:#e05252;border-radius:999px 0 0 999px;"></div></div><div style="width:1px;height:12px;background:#3c4556;"></div><div style="width:50%;"></div>`
+                : `<div style="width:50%;"></div><div style="width:1px;height:12px;background:#3c4556;"></div><div style="display:flex;align-items:center;width:50%;padding-left:2px;"><div style="height:7px;width:${pct}%;background:#3fa88a;border-radius:0 999px 999px 0;"></div></div>`)
+              : `<div style="width:100%;text-align:center;color:#555b66;font-size:9px;">·</div>`;
+            return `<div style="display:grid;grid-template-columns:86px 110px 1fr;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #222730;">
+              <span style="color:#d6d0c4;font-weight:600;font-size:10.5px;">${r.lbl}</span>
+              <span style="text-align:right;font-weight:700;color:${col};font-size:10.5px;">${vStr}</span>
+              <div style="display:flex;align-items:center;height:12px;">${bar}</div>
+            </div>`;
+          }).join("");
+          return `<div style="background:#161a20;border:1px solid #2b313b;border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:9.5px;color:#8a8377;text-transform:uppercase;">
+              <span>Daily Institutional Net Flow (${scObj.date || fdObj.date || dateLbl || "Latest"})</span>
+              <span>Net Figure (₹ Cr.)</span>
+            </div>
+            ${rHtml}
+          </div>`;
+        };
         if (!data || data.fut_idx_net == null) {
           if (pill) {
-            pill.textContent = "Awaiting NSE Participant OI";
+            pill.textContent = (fdNow.fii_net_cr != null) ? `Cash FII ₹${fdNow.fii_net_cr}Cr · F&O Pending` : "Awaiting NSE Participant OI";
             pill.style.color = "#c9a15a";
             pill.style.borderColor = "#c9a15a66";
             pill.style.background = "#262117";
           }
-          body.innerHTML = `<div style="color:#b8b2a6;">Could not auto-fetch NSE Participant OI CSV right now (NSE archives sometimes throttle browser proxies). Tap <b>↻ Refresh FII</b> to retry, or tap <b>✎ Manual</b> to enter today's FII Index Futures &amp; Options contracts from <a href="https://www.nseindia.com/all-reports-derivatives" target="_blank" rel="noopener" style="color:#5fa8e8;">NSE Derivatives Reports ↗</a>.</div>`;
+          body.innerHTML = buildCrTable(fdNow, scNow, "Latest") + `<div style="color:#b8b2a6;font-size:10.5px;">NSE Participant OI CSV (contracts) &amp; FII Derivatives ₹ Cr populate automatically after the next GitHub Actions EOD run (or tap <b>↻ Refresh FII</b> / <b>✎ Manual</b>).</div>`;
           return;
         }
 
