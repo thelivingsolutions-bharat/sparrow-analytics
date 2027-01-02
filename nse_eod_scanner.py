@@ -326,6 +326,135 @@ def fetch_fii_dii_activity(sess: requests.Session) -> dict[str, Any]:
     return out
 
 
+def _parse_participant_oi_csv(text: str) -> dict[str, Any] | None:
+    """Parse NSE fao_participant_oi_DDMMYYYY.csv and extract FII Index Futures & Options contracts."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    hdr_idx = -1
+    for i, ln in enumerate(lines[:10]):
+        if "client type" in ln.lower() and "future index" in ln.lower():
+            hdr_idx = i
+            break
+    if hdr_idx < 0:
+        return None
+    headers = [h.strip().strip('"').lower() for h in lines[hdr_idx].split(",")]
+
+    def col_idx(name: str, fallback: int) -> int:
+        for idx, h in enumerate(headers):
+            if name in h:
+                return idx
+        return fallback
+
+    i_client = col_idx("client type", 0)
+    i_fi_l = col_idx("future index long", 1)
+    i_fi_s = col_idx("future index short", 2)
+    i_oi_cl = col_idx("option index call long", 5)
+    i_oi_pl = col_idx("option index put long", 6)
+    i_oi_cs = col_idx("option index call short", 7)
+    i_oi_ps = col_idx("option index put short", 8)
+
+    def to_int(parts: list[str], idx: int) -> int:
+        if idx >= len(parts):
+            return 0
+        raw = parts[idx].strip().strip('"').replace(",", "")
+        try:
+            return int(round(float(raw)))
+        except Exception:
+            return 0
+
+    for ln in lines[hdr_idx + 1:]:
+        parts = [p.strip() for p in ln.split(",")]
+        if len(parts) <= i_oi_ps:
+            continue
+        ctype = parts[i_client].strip().strip('"').upper()
+        if ctype == "FII":
+            fi_l = to_int(parts, i_fi_l)
+            fi_s = to_int(parts, i_fi_s)
+            fi_net = fi_l - fi_s
+            fi_tot = fi_l + fi_s
+            fi_lpct = round((fi_l / fi_tot) * 100.0, 1) if fi_tot > 0 else 50.0
+            cl = to_int(parts, i_oi_cl)
+            pl = to_int(parts, i_oi_pl)
+            cs = to_int(parts, i_oi_cs)
+            ps = to_int(parts, i_oi_ps)
+            return {
+                "fut_idx_long": fi_l,
+                "fut_idx_short": fi_s,
+                "fut_idx_net": fi_net,
+                "fut_idx_long_pct": fi_lpct,
+                "opt_idx_call_long": cl,
+                "opt_idx_put_long": pl,
+                "opt_idx_call_short": cs,
+                "opt_idx_put_short": ps,
+                "opt_idx_call_net": cl - cs,
+                "opt_idx_put_net": pl - ps,
+                "opt_idx_buy_total": cl + pl,
+                "opt_idx_buy_skew": cl - pl,
+            }
+    return None
+
+
+def fetch_fii_fno_participant_oi(sess: requests.Session, cand_dates: list[datetime]) -> dict[str, Any]:
+    """Fetch latest 2 trading days of NSE Participant-Wise OI CSV for FII Index Futures & Option Buying."""
+    snapshots: list[tuple[datetime, dict[str, Any]]] = []
+    seen_dates: set[str] = set()
+    for d in cand_dates:
+        dmy = d.strftime("%d%m%Y")
+        if dmy in seen_dates:
+            continue
+        seen_dates.add(dmy)
+        url = f"https://nsearchives.nseindia.com/content/nsccl/fao_participant_oi_{dmy}.csv"
+        try:
+            r = sess.get(url, timeout=15)
+            if r.status_code == 200 and "Future Index Long" in r.text:
+                parsed = _parse_participant_oi_csv(r.text)
+                if parsed:
+                    snapshots.append((d, parsed))
+                    if len(snapshots) >= 2:
+                        break
+        except Exception as e:
+            print(f"[WARN] Participant OI fetch failed ({dmy}): {e}")
+
+    if not snapshots:
+        return {}
+
+    cur_dt, cur = snapshots[0]
+    out = dict(cur)
+    out["date"] = cur_dt.strftime("%d-%b-%Y")
+    if len(snapshots) >= 2:
+        prev_dt, prev = snapshots[1]
+        out["prev_date"] = prev_dt.strftime("%d-%b-%Y")
+        out["fut_idx_net_chg"] = cur["fut_idx_net"] - prev["fut_idx_net"]
+        out["opt_idx_call_long_chg"] = cur["opt_idx_call_long"] - prev["opt_idx_call_long"]
+        out["opt_idx_put_long_chg"] = cur["opt_idx_put_long"] - prev["opt_idx_put_long"]
+        out["opt_idx_call_net_chg"] = cur["opt_idx_call_net"] - prev["opt_idx_call_net"]
+        out["opt_idx_put_net_chg"] = cur["opt_idx_put_net"] - prev["opt_idx_put_net"]
+
+    fi_net = out["fut_idx_net"]
+    fi_lpct = out["fut_idx_long_pct"]
+    if fi_net < 0 and fi_lpct <= 20.0:
+        out["fut_verdict"] = "EXTREME NET SHORT (Squeeze Risk)"
+    elif fi_net <= -25000:
+        out["fut_verdict"] = "NET SHORT (Bearish)"
+    elif fi_net >= 25000:
+        out["fut_verdict"] = "NET LONG (Bullish)"
+    else:
+        out["fut_verdict"] = "NEUTRAL"
+
+    cl, pl = out["opt_idx_call_long"], out["opt_idx_put_long"]
+    if cl > pl * 1.12:
+        out["opt_buy_verdict"] = "CE BUY HEAVY"
+    elif pl > cl * 1.12:
+        out["opt_buy_verdict"] = "PE BUY HEAVY"
+    else:
+        out["opt_buy_verdict"] = "HEDGED / TWO-WAY"
+
+    print(
+        f"[OK] FII F&O ({out['date']}): Idx Fut Net {fi_net:+,} ({fi_lpct}% Long) | "
+        f"Idx Opt Buy CE {cl:,} / PE {pl:,}"
+    )
+    return out
+
+
 def fetch_bulk_block_buyers(sess: requests.Session) -> dict[str, list[str]]:
     """Fetch NSE recent Bulk/Block deal institutional buyers by symbol."""
     buyers: dict[str, list[str]] = {}
@@ -1206,6 +1335,7 @@ def run_eod_scan(out_path: str) -> None:
     isin_map = fetch_isin_map(sess)
     fno_set, oi_map = fetch_fno_oi_map(sess, [scan_dt] + cand_dates)
     fii_flow = fetch_fii_dii_activity(sess)
+    fii_fno = fetch_fii_fno_participant_oi(sess, [scan_dt] + cand_dates)
     bulk_buyers = fetch_bulk_block_buyers(sess)
     ann_map = fetch_corporate_announcements(sess, scan_dt)
     nifty = fetch_nifty_snapshot()
@@ -1352,6 +1482,7 @@ def run_eod_scan(out_path: str) -> None:
         "fno_ban_list": ban_list,
         "nifty": nifty,
         "fii_dii": fii_flow,
+        "fii_fno": fii_fno,
         "scoring_model": "FNO_4PILLAR_100PT_V2",
         "regime": "BEARISH" if bearish_regime else "CONSTRUCTIVE",
         "regime_warning": regime_warning,
