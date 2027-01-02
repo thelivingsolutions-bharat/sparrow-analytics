@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <!--
   Sparrow Analytics v1.0 (Commercial Trial Edition)
@@ -592,7 +593,7 @@
           <label class="mono" title="Skip 12:00-13:15 IST chop & after 15:10 IST" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c8c2b6;background:#161a20;border:1px solid #2b313b;border-radius:6px;padding:3px 6px;cursor:pointer;">
             <input id="pt-chop-chk" type="checkbox" checked style="accent-color:#c9a15a;" /> Chop Guard
           </label>
-          <input id="pt-qty-inp" type="number" min="1" step="1" value="75" title="Paper Qty / Lot size" class="inp mono" style="width:54px;font-size:10.5px;padding:3px 5px;" />
+          <span id="pt-qty-mode-badge" class="mono" title="Automatic Lot Size for Index/F&amp;O &amp; Share Qty (numbers) for Swing within ₹1,00,000 capital" style="font-size:9.5px;color:#c9a15a;background:#161a20;border:1px solid #c9a15a55;border-radius:6px;padding:3px 7px;">Auto Lot/Qty</span>
           <label class="mono" title="Auto Paper Trade NIFTY / Index" style="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#6fd1b4;background:#142620;border:1px solid #3fa88a55;border-radius:6px;padding:3px 6px;cursor:pointer;">
             <input id="pt-seg-nifty-chk" type="checkbox" checked style="accent-color:#3fa88a;" /> NIFTY
           </label>
@@ -8033,6 +8034,7 @@
           lastBarTs: null,
           cooldownUntilIdx: 0,
           cooldownUntilMs: 0,
+          resumeAfterIdx: 0,
         };
       }
 
@@ -8134,6 +8136,7 @@
                 lastBarTs: p.lastBarTs || null,
                 cooldownUntilIdx: Number(p.cooldownUntilIdx || 0),
                 cooldownUntilMs: Number(p.cooldownUntilMs || 0),
+                resumeAfterIdx: Number(p.resumeAfterIdx || 0),
               };
             }
           }
@@ -8249,10 +8252,38 @@
         // Skip opening 5m noise (< 09:20), midday chop (12:00-13:15), and late session (> 15:05)
         return hm < 920 || (hm >= 1200 && hm <= 1315) || hm > 1505;
       }
-      function ptGetQty() {
-        const v = Number(document.getElementById("pt-qty-inp")?.value || 75);
-        return (Number.isFinite(v) && v > 0) ? Math.round(v) : 75;
+      function ptGetQty(symOverride) {
+        return ptDefaultLotFor(symOverride || ptGetSym());
       }
+      function ptSyncAutoLotBadge() {
+        const elB = document.getElementById("pt-qty-mode-badge");
+        if (!elB) return;
+        const sym = ptGetSym();
+        const lot = ptDefaultLotFor(sym);
+        elB.textContent = `Auto: ${sym} 1L (${lot}) · F&O Lot · Swing Qty`;
+      }
+      // Count trailing consecutive SL exits since the last resume anchor (any TP/BE/profit resets streak to 0)
+      function ptCountConsecutiveSl(state) {
+        const trades = Array.isArray(state && state.trades) ? state.trades : [];
+        const startIdx = Math.max(0, Number((state && state.resumeAfterIdx) || 0));
+        let streak = 0;
+        for (let i = trades.length - 1; i >= startIdx; i--) {
+          const t = trades[i];
+          if (!t) continue;
+          if (String(t.reason || "").toUpperCase() === "SL") streak++;
+          else break;
+        }
+        return streak;
+      }
+      window.resumePaperAutoAfterPause = function resumePaperAutoAfterPause() {
+        const st = ptLoad();
+        st.resumeAfterIdx = (st.trades || []).length;
+        st.cooldownUntilMs = 0;
+        ptSave(st);
+        const diagEl = document.getElementById("pt-diag-strip");
+        if (diagEl) diagEl.innerHTML = `<span style="color:#6fd1b4;font-weight:700;">&#9654; Auto Resumed</span> · Consecutive-SL streak reset after mistake review.`;
+        window.renderPaperReport();
+      };
       function ptGetSym() {
         const opt = document.getElementById("upstox-instrument")?.selectedOptions?.[0];
         return opt ? opt.text.replace(/\s*\(.*\)/, "").trim() : "NIFTY";
@@ -8398,15 +8429,8 @@
       }
 
       // Auto-sync lot size when user changes index dropdown
-      document.getElementById("upstox-instrument")?.addEventListener("change", () => {
-        const inp = document.getElementById("pt-qty-inp");
-        if (inp) inp.value = String(ptDefaultLotFor(ptGetSym()));
-      });
-      // Initial sync on load
-      (() => {
-        const inp = document.getElementById("pt-qty-inp");
-        if (inp) inp.value = String(ptDefaultLotFor(ptGetSym()));
-      })();
+      document.getElementById("upstox-instrument")?.addEventListener("change", () => ptSyncAutoLotBadge());
+      (() => { ptSyncAutoLotBadge(); })();
 
       // Honest, conservative backtest on currently loaded 5m bars (EMA 9/21/50 + ST(7,2) + RSI + ADX + 1R BE Trail + SL-first + Costs)
       window.runPaperBacktest5m = function runPaperBacktest5m() {
@@ -8654,11 +8678,9 @@
           else if (hCloses[hi] < hE20[hi] && (hE9[hi] <= hE20[hi] || hSt[hi] === -1)) htfTrend = "BEAR";
         }
 
-        // Daily Discipline Cap: max 3 LIVE trades/day or stop after 2 live SL losses today
-        const todayMmDd = liveTsDisp.slice(0, 5);
-        const todayLive = (state.trades || []).filter((t) => String(t.src || "").startsWith("HTF") && String(t.time || "").startsWith(todayMmDd));
-        const todaySlCount = todayLive.filter((t) => t.reason === "SL").length;
-        const dailyCapHit = todayLive.length >= 3 || todaySlCount >= 2;
+        // Pro-Psychology Guard: Unlimited opportunities allowed; pause ONLY on 3 consecutive SL hits
+        const consecSl = ptCountConsecutiveSl(state);
+        const dailyCapHit = consecSl >= 3;
         const inCooldown = Boolean(state.cooldownUntilMs && Date.now() < Number(state.cooldownUntilMs));
 
         // OI Wall Clearance Check: avoid buying right under Call wall or selling right into Put wall
@@ -8722,7 +8744,7 @@
           } else if (!autoOn) {
             diagEl.textContent = `Auto OFF · Use + Paper BUY / SELL for manual paper trade, or enable Auto.`;
           } else if (dailyCapHit) {
-            diagEl.innerHTML = `<span style="color:#f28a8a;">🛑 Daily Cap reached</span> (${todayLive.length}/3 live trades · ${todaySlCount}/2 SL) — protecting capital for today`;
+            diagEl.innerHTML = `<span style="color:#f28a8a;font-weight:700;">🛑 AUTO PAUSED (3 Consecutive SL Hits)</span> · Evaluate mistake before continuing · <button type="button" onclick="window.resumePaperAutoAfterPause()" class="btn" style="padding:1px 7px;font-size:9.5px;color:#6fd1b4;border-color:#3fa88a88;">Resume Auto</button>`;
           } else if (wallBlockedMsg) {
             diagEl.innerHTML = `<span style="color:#f2c464;">🧱 ${wallBlockedMsg}</span> (needs ≥0.22% room to OI wall)`;
           } else if (chopBlocked) {
@@ -8882,9 +8904,19 @@
           }
         });
 
-        // 2) Scan for fresh A+ READY BUY / SELL entries (charge-aware & ₹1L capital capped)
-        const stockTradesToday = (state.trades || []).filter((t) => t.segment === "FNO" || t.segment === "SWING").length;
-        if (!inChopWindow && stockTradesToday < 10) {
+        // 2) Scan for fresh A+ READY BUY / SELL entries (unlimited opportunities; pauses ONLY on 3 consecutive SL hits)
+        const consecSlStock = ptCountConsecutiveSl(state);
+        if (consecSlStock >= 3) {
+          const dEl = document.getElementById("pt-diag-strip");
+          if (dEl) dEl.innerHTML = `<span style="color:#f28a8a;font-weight:700;">🛑 AUTO PAUSED (3 Consecutive SL Hits)</span> · Review last 3 SL trades to fix mistake · <button type="button" onclick="window.resumePaperAutoAfterPause()" class="btn" style="padding:1px 7px;font-size:9.5px;color:#6fd1b4;border-color:#3fa88a88;">Resume Auto</button>`;
+        }
+        // NIFTY Regime Sync: avoid buying stocks into a strong bearish NIFTY tide (or shorting into strong bullish tide)
+        const snapReg = window.__sparrowSnapshot || null;
+        const niftyVerdict = String((snapReg && snapReg.verdict) || "").toUpperCase();
+        const niftyBearBlockBuy = !forceMarketOpen && (niftyVerdict.includes("STRONG BEAR") || niftyVerdict === "BEARISH");
+        const niftyBullBlockSell = !forceMarketOpen && (niftyVerdict.includes("STRONG BULL") || niftyVerdict === "BULLISH");
+
+        if (!inChopWindow && consecSlStock < 3) {
           const openArr = Object.values(state.openStocks);
           let openFnoCnt = openArr.filter((p) => p.segment === "FNO").length;
           let openSwingCnt = openArr.filter((p) => p.segment === "SWING").length;
@@ -8911,6 +8943,8 @@
             else if (c.segment === "FNO" && ready.tier === 3 && ready.side === "SELL") side = "SELL";
             else if (c.liveStatus === "TRIGGERED" && c.t30 === "BULL" && c.t1h === "BULL" && c.trigger && c.ltp >= c.trigger && c.ltp <= c.trigger * 1.015) side = "BUY";
             if (!side) continue;
+            if (side === "BUY" && niftyBearBlockBuy) continue;
+            if (side === "SELL" && niftyBullBlockSell) continue;
 
             const cap = ptComputeCapitalState(state);
             const slotBudget = Math.min(PT_ALLOC_SLOTS[c.segment] || 30000, cap.free);
@@ -9110,7 +9144,7 @@
             const mtmInr = mtmPts * Number(pos.qty || 1);
             const segCol = pos.segment === "FNO" ? "#5fa8e8" : "#f2c464";
             openRowsHtml.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px;background:${pos.side === "BUY" ? "#142620" : "#2a1719"};border:1px solid ${pos.side === "BUY" ? "#3fa88a77" : "#e0525277"};border-radius:7px;padding:6px 8px;font-size:10.5px;color:#e7e2d8;">
-              <span><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;background:#141a22;color:${segCol};border:1px solid ${segCol}66;margin-right:4px;">${pos.segment}</span><b>${pos.sym}</b> <b style="color:${pos.side === "BUY" ? "#6fd1b4" : "#f28a8a"};">${pos.side}</b> (${pos.qty} qty · ₹${Math.round(pos.capitalUsed || 0).toLocaleString("en-IN")}) @ <b>₹${pos.entry.toFixed(1)}</b> · SL <b>₹${pos.sl.toFixed(1)}</b>${pos.beMoved ? " (BE)" : ""} · Tgt <b>₹${pos.tp.toFixed(1)}</b> · MTM <b style="color:${mtmInr >= 0 ? "#3fa88a" : "#e05252"};">${mtmInr >= 0 ? "+" : "-"}₹${Math.abs(Math.round(mtmInr)).toLocaleString("en-IN")}</b></span>
+              <span><span style="padding:1px 5px;border-radius:4px;font-size:8.5px;background:#141a22;color:${segCol};border:1px solid ${segCol}66;margin-right:4px;">${pos.segment}</span><b>${pos.sym}</b> <b style="color:${pos.side === "BUY" ? "#6fd1b4" : "#f28a8a"};">${pos.side}</b> (${pos.qty} ${pos.segment === "SWING" ? "shares" : "qty"} · ₹${Math.round(pos.capitalUsed || 0).toLocaleString("en-IN")}) @ <b>₹${pos.entry.toFixed(1)}</b> · SL <b>₹${pos.sl.toFixed(1)}</b>${pos.beMoved ? " (BE)" : ""} · Tgt <b>₹${pos.tp.toFixed(1)}</b> · MTM <b style="color:${mtmInr >= 0 ? "#3fa88a" : "#e05252"};">${mtmInr >= 0 ? "+" : "-"}₹${Math.abs(Math.round(mtmInr)).toLocaleString("en-IN")}</b></span>
               <button type="button" onclick="window.closeStockPaperTrade('${pos.sym}')" class="btn" style="padding:2px 8px;font-size:10px;color:#f2c464;border-color:#c9a15a88;">Close</button>
             </div>`);
           });
@@ -12637,3 +12671,4 @@
   </script>
 </body>
 </html>
+```
